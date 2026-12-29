@@ -1,0 +1,28 @@
+# sorane (`sorane-dev/sorane`)
+
+`sorane-dev` エコシステム全体の横断アーキテクチャ設計・ADR の正本であり、将来の **統一 Rust CLI (`sorane`)**・**統合 MCP サーバ (`sorane mcp`)**・**AI ネイティブ文書ワークベンチ (`sorane studio`)**・クロスリポ統合 E2E 検証を収めるアンブレラリポジトリです。
+
+> This repository is the umbrella home for `sorane-dev` cross-repo architecture, ADRs, and the planned unified Rust CLI (`sorane`), integrated MCP server (`sorane mcp`), AI-native document workbench (`sorane studio`), and cross-repo integration tests.
+
+## 現在の構成
+
+| パス | 内容 |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | 横断アーキテクチャ設計書（17 リポジトリ・4 層マップ、統一 CLI、`sorane studio`、Cloudflare Artifacts 統合、`mikaki` / `moji` / `sites` 棲み分け、ロードマップ） |
+| [docs/adr/0001-ecosystem-boundaries-and-docs-separation.md](docs/adr/0001-ecosystem-boundaries-and-docs-separation.md) | ADR-0001: エコシステム境界・ライセンス境界・`docs` 分離方針 |
+| [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `34bc30f8`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
+
+## 今後の実装対象（予定）
+
+- **統一 Rust CLI `sorane`**: `sorane studio`, `sorane mcp`, `sorane build` / `typeset`, `sorane audit` / `disarm`, `sorane verify` / `sign`, `sorane gov`, `sorane send`, `sorane moji`, `sorane sites`
+- **`sorane studio`**: 1 つの静的 Strict-CSP SPA + Wasm フロントエンドを **Zero-Backend (PWA)** / **Local Web Server** / **Cloudflare Deploy (`env.ARTIFACTS` + Remote MCP + `mikaki` OIDC)** の 3 モードで動かす AI ネイティブ文書ワークベンチ
+- **クロスリポ統合・E2E 検証**: Layer 0/1 クレート群のバージョン整合・契約テスト
+
+## License
+
+Dual-licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT License ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
