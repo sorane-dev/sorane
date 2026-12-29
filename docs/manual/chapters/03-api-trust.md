@@ -46,3 +46,16 @@ let validator = CertificateValidator::new(&opts)?;
 `eIDAS` 向けの標準設定は `CertificateValidationOptions::with_eidas_defaults()` で一括適用できます。
 
 > **セキュリティ原則**: `TrustListPool` や `CertificateValidator` は、呼び出し側が署名と `NextUpdate` を検証済みのアンカーのみを受け入れる前提です。クレート内部から外部 HTTP 取得は一切行いません。
+
+## ワークスペースクレート `sorane-trust-artifacts`（`v0.1.0`）
+
+`sorane-dev/trust` ワークスペースには、非 X.509 暗号成果物のオフライン検査・暗号化を担うコンパニオンクレート `sorane-trust-artifacts`（`MIT OR Apache-2.0`・`#![forbid(unsafe_code)]`・`Sans-IO`・`wasm32-unknown-unknown` 対応）が同梱されています（[ADR-0002](https://github.com/sorane-dev/sorane/blob/main/docs/adr/0002-phase1b-gov-and-trust-migration.md)）。
+
+| Feature | Default | 主なモジュール・機能 |
+| --- | --- | --- |
+| `keys` | Yes | `keys`: JWK / JWKS、OpenSSH 公開鍵・証明書のオフライン検査（秘密鍵・対称鍵フィールドは表示時に伏字化） |
+| `attestation` | Yes | `attestation`: Sigstore Bundle（`v0.1`–`v0.3`、`.intoto.jsonl`）、DSSE エンベロープ、in-toto / SLSA Provenance 検査（埋め込み X.509 は `sorane-trust::parse_x509_der` で解析） |
+| `openpgp-sym` | Yes | `openpgp_armor` / `openpgp_sym`: RFC 9580 OpenPGP v6 SKESK + v2 SEIPD（AES-256-GCM AEAD）暗号化・復号と ASCII Armor / パケット検査 |
+| `age` | Yes | `age_crypto`: `age-encryption.org/v1`（`age1...` X25519、`ssh-ed25519`、および耐量子ハイブリッド `age1pq1...` ML-KEM-768）暗号化・復号（乱数は呼び出し側注入） |
+
+統一エントリポイント `inspect_artifact(data: &[u8])` は、`attestation` → `keys` の順に入力を判定し、構造化レポート `ArtifactInspection` を返します。OS 乱数依存や rPGP によるレガシー v4 OpenPGP 公開鍵暗号は意図的に分離し、`wasm32-unknown-unknown` 互換性を維持しています。
