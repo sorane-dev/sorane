@@ -1,8 +1,8 @@
 # Sorane エコシステム横断アーキテクチャ設計書
 
-- **最終更新**: 2026-12-29
+- **最終更新**: 2026-12-30
 - **正本リポジトリ**: `sorane-dev/sorane`
-- **関連文書**: [ADR-0001: エコシステム境界と `docs` 分離方針](adr/0001-ecosystem-boundaries-and-docs-separation.md) / [`docs` 棚卸し・移行監査](docs-audit.md)
+- **関連文書**: [ADR-0001: エコシステム境界と `docs` 分離方針](adr/0001-ecosystem-boundaries-and-docs-separation.md) / [ADR-0002: Phase 1B 移管設計](adr/0002-phase1b-gov-and-trust-migration.md) / [`docs` 棚卸し・移行監査](docs-audit.md)
 
 ---
 
@@ -26,20 +26,20 @@
 ```mermaid
 flowchart TB
   subgraph L0["Layer 0: Pure-Rust / Sans-IO / Wasm コア (MIT OR Apache-2.0)"]
-    trust["sorane-trust v0.2.0\nX.509 / PKI / CAdES / RFC 3161\neIDAS・LoTE / JAdES / C2PA / PQC"]
-    pdf["sorane-pdf v0.1.0\nInspect / Strict-CSP SVG / Audit\nCDR / PDF/A-3 / PAdES"]
-    xml["sorane-xml v1.2.0\nXML Audit / CDR / XSLT 1.0\nXMLDSig・XAdES / ASiC / 公文書IR\n(+ 将来 sorane-gov)"]
-    mark["sorane-mark v1.1.0\nMarkdown / 図表 / Spec-suite / LSP"]
-    typeset["sorane-typeset v1.2.0\nCSS Paged Media → PDF / EPUB 3.3"]
+    trust["sorane-trust v0.2.1\nX.509 / PKI / CAdES B-LT・LTA\nRFC 3161 / eIDAS・LoTE / JAdES / C2PA・COSE"]
+    pdf["sorane-pdf v0.2.0\nInspect / Strict-CSP SVG / Audit\nCDR / PDF/A-3 / PAdES / CFF2・AcroForm"]
+    xml["sorane-xml v1.3.0\nXML Audit / CDR / XSLT 1.0\nXMLDSig・XAdES / ASiC / 公文書IR\n(+ Phase 1B sorane-gov)"]
+    mark["sorane-mark v1.1.0 (v1.2.0 prep)\nMarkdown / 図表 / 法務XML / Spec-suite / LSP"]
+    typeset["sorane-typeset v1.3.0\nCSS Paged Media → PDF / EPUB 3.3"]
     font["sorane-font v0.1.0\nWOFF2 サブセット (ルビ・IVS)"]
     okfc["sorane-okfc v0.1.0\nOKFC (SQLite + FTS5) リーダ"]
   end
 
   subgraph L1["Layer 1: ドメイン基盤・公開サービス (MIT OR Apache-2.0)"]
-    send["send v0.1.0-preview.1\nE2E 文書配送 / Relay / MCP"]
+    send["send v0.1.0 (prep)\nE2E 文書配送 / Relay / MCP AuthZEN"]
     mikaki["mikaki\nPasskey / OIDC / Owner Vault\n旅券CSCA・HAIP / AI同意"]
-    sites["sites v1.0.0\nOKF-native SSG / Workers\n(sorane.dev / faq / pp2026 / pqc)"]
-    moji["moji bunsen-v0.25.0-preview.1\n文選書体 / 外字検索・レビュー / KAGE"]
+    sites["sites v1.0.0+\nOKF-native SSG / Viewer Attestation\n(sorane.dev / faq / pp2026 / pqc)"]
+    moji["moji (明朝 1.0 RC / ゴシック v0.25-preview.2)\n文選書体 / 外字検索・レビュー / KAGE"]
   end
 
   subgraph L2["Layer 2: 統合エントリポイント・ワークベンチ (新設: MIT OR Apache-2.0)"]
@@ -62,27 +62,29 @@ flowchart TB
   L1 -.->|"crates.io / プロトコル消費"| Down
 ```
 
-### 全 17 リポジトリ一覧（2026-12-29 時点）
+### 全 17 リポジトリ一覧（2026-12-30 時点）
 
 | 層 | リポジトリ | 現行版 / 状態 | 主な役割 |
 | --- | --- | --- | --- |
-| L0 | `sorane-dev/trust` | `v0.2.0`（crates.io `0.2.0`） | Sans-IO X.509 / PKI / CMS・CAdES / RFC 3161 / eIDAS TLv6・LoTE / JAdES / C2PA・COSE / PQC / 日本公的 CA |
-| L0 | `sorane-dev/pdf` | `v0.1.0`（crates.io `0.1.0`） | PDF 検査・Strict-CSP SVG 描画・監査/CDR・PDF/A-3 埋込・PAdES（現在 `sorane-trust 0.1.0` 依存 → `0.2.0` 追従予定） |
-| L0 | `sorane-dev/xml` | `v1.2.0`（crates.io `1.2.0`） | XML 監査/CDR・XSLT 1.0・XMLDSig/XAdES・ASiC・公文書 IR・公文書ビューア（現在 `sorane-trust 0.1.0` / `sorane-pdf 0.1.0` 依存 → ワークスペース内に `sorane-gov` 追加予定） |
-| L0 | `sorane-dev/mark` | `v1.1.0`（crates.io `1.1.0`） | Markdown + 図表/仕様書/`glyph-table`/`ivs-map`/`[spec-suite]`/LSP/preview（Wasm 対応） |
-| L0 | `sorane-dev/typeset` | `v1.2.0`（crates.io `1.2.0`） | Pure Rust CSS Paged Media → 決定的 PDF 生成 + EPUB 3.3（日本語縦書き対応） |
+| L0 | `sorane-dev/trust` | `v0.2.1`（crates.io `0.2.1`） | Sans-IO X.509 / PKI / CMS・CAdES B-LT/B-LTA / RFC 3161 / eIDAS TLv6・LoTE / JAdES / C2PA・`COSE_Sign1` 2-phase builder / PQC / 日本公的 CA（`#7`–`#8`） |
+| L0 | `sorane-dev/pdf` | `v0.2.0`（crates.io `0.2.0`） | PDF 検査・Strict-CSP SVG 描画・監査/CDR・PDF/A-3・PAdES・CFF2/pattern/AcroForm（`sorane-trust 0.2.0` 依存、`#5` で SHA-384 `wasmIntegrity` 追加） |
+| L0 | `sorane-dev/xml` | `v1.3.0`（crates.io `1.3.0`） | XML 監査/CDR・XSLT 1.0・XMLDSig/XAdES・ASiC・TrustListPool / 2段 LOTL→TSL・ETSI TS 119 102-2 ValidationReport・Strict-CSP WASM SHA-384 & Embed Protocol v2（`sorane-trust 0.2.0` + `sorane-pdf 0.2.0` 依存、`#44`–`#47`）。ワークスペース内に `sorane-gov` 追加予定 |
+| L0 | `sorane-dev/mark` | `v1.1.0`（crates.io `1.1.0`、`v1.2.0` 準備済み） | Markdown + 図表/仕様書/`glyph-table`/`ivs-map`/`[spec-suite]`/PDF/A-3/Typst IR/LSP/preview（`#156` で内部ワークスペース分割 ADR-001 追加、`src/spec/law.rs` に法務データモデル・e-Gov/Akoma Ntoso XML を実装済み） |
+| L0 | `sorane-dev/typeset` | `v1.3.0`（crates.io `1.3.0`） | Pure Rust CSS Paged Media → 決定的 PDF 生成 + EPUB 3.3（W3C EPUBCheck 監査・自動目次・`target-counter(s)`・縦書きリーダー、`#20`–`#23`） |
 | L0 | `sorane-dev/font` | `v0.1.0` | ルビ・IVS 対応のページ別 WOFF2 サブセット生成 |
 | L0 | `sorane-dev/okfc` | `v0.1.0` | OKFC（SQLite + FTS5）知識コンテナリーダ / CLI |
-| L1 | `sorane-dev/send` | `v0.1.0-preview.1` | 暗号アジリティ・ケイパビリティベースの分散文書配送（Rust + Workers + MCP） |
-| L1 | `sorane-dev/mikaki` | タグ未付与（12/20 移管） | Passkey / WebAuthn / OIDC / 暗号化 Owner Vault / AI 権限委譲・同意 / 旅券 CSCA・HAIP |
-| L1 | `sorane-dev/sites` | `v1.0.0` | OKF ネイティブ SSG（空音）+ Cloudflare Workers 群（`admin-worker` / `ssg-worker` / `public-worker`）。※ `@sorane/cli` は外部利用が少ないため統一 Rust CLI `sorane` の命名制約にしない |
-| L1 | `sorane-dev/moji` | `bunsen-v0.25.0-preview.1` | 行政事務標準文字・外字検索/レビュー・文選書体ファミリー・Rust 版 KAGE Engine |
+| L1 | `sorane-dev/send` | `v0.1.0` 準備（`#215`–`#221`） | 暗号アジリティ・ケイパビリティベースの分散文書配送（MCP AuthZEN PDP・SSF interop・Android マイナ Wallet preview・ML-DSA-87 公開鍵ピン） |
+| L1 | `sorane-dev/mikaki` | タグ未付与（12/20 移管、`#399`） | Passkey / WebAuthn / OIDC / 暗号化 Owner Vault / AI 権限委譲・同意 / 旅券 CSCA・HAIP |
+| L1 | `sorane-dev/sites` | `v1.0.0+`（`#111`–`#115`） | OKF ネイティブ SSG（空音）+ Cloudflare Workers 群 + SHA-384 viewer authenticity / `sorane verify-viewer`（Ed25519/ML-DSA manifest 署名）/ `soraneDocs` attestation & Pre-handoff Gate。※ `@sorane/cli` は外部利用が少ないため統一 Rust CLI `sorane` の命名制約にしない |
+| L1 | `sorane-dev/moji` | 文選明朝 1.0 RC / `bunsen-gothic-v0.25.0-preview.2` | 行政事務標準文字・外字検索/レビュー・文選書体ファミリー・Rust 版 KAGE Engine（`#145`–`#147`） |
 | L1 | `sorane-dev/sorane.dev` | `@sorane/{cli,search} 1.0.0` | 公式サイト |
 | L1 | `sorane-dev/faq` | `@sorane/{core,okf,search} 1.0.0` | くらしの行政 FAQ（`faq.sorane.dev`） |
 | L1 | `sorane-dev/pp2026` | CI checkout (`sites`/`mark`) | 2026 年デジタル重点計画サイト（`pp2026.sorane.dev`） |
 | L1 | `sorane-dev/pqc` | CI checkout (`sites`/`mark`) | PQC 移行メモ・日次ニュース |
 | L2 | `sorane-dev/sorane` | 新設（本リポ） | 横断設計・ADR の正本、統一 Rust CLI `sorane`、統合 `sorane mcp`、`sorane studio`、統合 E2E |
-| 下流 | `sorane-dev/docs` | `sorane` branch（`34bc30f8`） | `ibis-office` フォーク（`AGPL-3.0-only`）。OOXML / GPUI Office + 薄い `sorane` スタックアダプタ |
+| 下流 | `sorane-dev/docs` | `sorane` branch（`730059b5`） | `ibis-office` フォーク（`AGPL-3.0-only`）。OOXML / GPUI Office + `sorane-xml 1.2.0` / `sorane-mark 1.1.0` / `sorane-typeset 1.2.0` 統合（`#636`） |
+
+> 補足: `sorane-dev/mark` には既に `src/spec/law.rs`（法務データモデルおよび e-Gov / Akoma Ntoso XML 出力・改正差分ロジック）が実装されているため、`docs/crates/ibis-lawtext` を無条件にコア側へ再実装する必要性は低い。
 
 ---
 
@@ -201,11 +203,13 @@ sequenceDiagram
 
 ### Track 1: スタック統一と `docs` スリム化（新リポなし）
 - **Phase 1A（足元のバージョン整合）**
-  - `sorane-dev/pdf`・`sorane-dev/xml` の `sorane-trust` 依存を `0.1.0 → 0.2.0` へ更新（`ADR-002` の `TrustListSnapshot` 接続を完了）。
-  - `sorane-dev/docs` の crates.io 依存を最新化（`sorane-trust 0.2`, `sorane-pdf 0.1`, `sorane-xml 1.2`, `sorane-typeset 1.2`, `sorane-mark 1.1`）。
-  - `sorane-dev/mikaki` の `@sorane/*` を `0.5.0 → 1.0.0` 系へ更新。
-- **Phase 1B（はみ出しクレートの既存リポ移管）**
-  - `sorane-dev/xml` ワークスペースに `crates/sorane-gov` を追加し、`egov-filing` / `etax` / `egov-law` / `egov_preflight` の機能を統合（重複 XMLDSig 署名も `sorane-xml` に統一）。
+  - [x] `sorane-dev/pdf` の `sorane-trust` 依存を `0.1.0 → 0.2.0` へ更新（`pdf#3` / `v0.2.0`）。
+  - [x] `sorane-dev/xml` の `sorane-trust` / `sorane-pdf` 依存を `0.2.0` へ更新し `TrustListPool`・2段 LOTL→TSL・CAdES・eIDAS を統合（`xml#44` / `v1.3.0`）。
+  - [x] `sorane-dev/docs` を `sorane-xml 1.2.0` / `sorane-mark 1.1.0` / `sorane-typeset 1.2.0` へ更新（`docs#636`）。
+  - [ ] `sorane-dev/docs` を `sorane-xml 1.3.0` / `sorane-typeset 1.3.0` へ更新し、`sorane-trust 0.2.x` 系へ一本化する。
+  - [ ] `sorane-dev/mikaki` の `@sorane/*` を `0.9.1 → 1.0.0` 系へ更新（`mikaki#401` リベース・CI 確認中）。
+- **Phase 1B（はみ出しクレートの既存リポ移管 — 詳細は [ADR-0002](adr/0002-phase1b-gov-and-trust-migration.md)）**
+  - `sorane-dev/xml` ワークスペースに `crates/sorane-gov` を追加し、`egov-filing` / `etax` / `egov-law` の機能を統合（重複 XMLDSig 署名も `sorane-xml` に統一）。
   - `sorane-dev/trust` の workspace / optional feature に `sorane-pki` 由来の非 X.509 検査（OpenPGP / age / Sigstore / JWK / OpenSSH）および `c2pa_inspect` 相当を収容。
   - `sorane-dev/pdf` に `pdfa_validation` / `pdf_redaction` 相当を取り込む（`docs` の `ibis-pdf` 本体は触らない）。
 - **Phase 1C（`docs` 内の重複削減）**

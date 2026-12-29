@@ -10,7 +10,8 @@
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | 横断アーキテクチャ設計書（17 リポジトリ・4 層マップ、統一 CLI、`sorane studio`、Cloudflare Artifacts 統合、`mikaki` / `moji` / `sites` 棲み分け、ロードマップ） |
 | [docs/adr/0001-ecosystem-boundaries-and-docs-separation.md](docs/adr/0001-ecosystem-boundaries-and-docs-separation.md) | ADR-0001: エコシステム境界・ライセンス境界・`docs` 分離方針 |
-| [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `34bc30f8`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
+| [docs/adr/0002-phase1b-gov-and-trust-migration.md](docs/adr/0002-phase1b-gov-and-trust-migration.md) | ADR-0002: Phase 1B 移管設計（`crates/sorane-gov`・`sorane-trust` 統合・`docs` 薄いアダプタ化） |
+| [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `730059b5`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
 
 ## 今後の実装対象（予定）
 

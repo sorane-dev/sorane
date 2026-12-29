@@ -1,27 +1,27 @@
 # `sorane-dev/docs` 棚卸し・移行監査
 
-- **監査基準日**: 2026-12-29
+- **監査基準日**: 2026-12-30（2026-12-29 初回監査を最新化）
 - **比較対象**:
-  - `docs` `HEAD` (`sorane` branch): `34bc30f8`（2026-12-28）
+  - `docs` `HEAD` (`sorane` branch): `730059b5`（`#636` マージ済み）
   - `upstream/main` (`ibisjp/ibis-office`): `b500bf0f`（2026-12-25 / `version.txt 0.8.14`）
-  - **差分規模**: `0 behind / 3,579 ahead`
-- **関連文書**: [横断アーキテクチャ設計書](architecture.md) / [ADR-0001](adr/0001-ecosystem-boundaries-and-docs-separation.md)
+- **関連文書**: [横断アーキテクチャ設計書](architecture.md) / [ADR-0001](adr/0001-ecosystem-boundaries-and-docs-separation.md) / [ADR-0002](adr/0002-phase1b-gov-and-trust-migration.md)
 
 ---
 
-## 1. 現行の crates.io 依存ドリフト（P0: Phase 1A で即時整合）
+## 1. 現行の crates.io 依存ドリフト（Phase 1A 進捗・残課題）
 
-| リポジトリ | 依存先 | 現行指定 | 最新 crates.io | 備考 |
+| リポジトリ | 依存先 | 現行指定 | 最新 crates.io | 状態・備考 |
 | --- | --- | --- | --- | --- |
-| `pdf` | `sorane-trust` | `0.1.0` | `0.2.0` | `trust 0.2.0` 追従が必要 |
-| `xml` | `sorane-trust` | `0.1.0` | `0.2.0` | `ADR-002` の `TrustListSnapshot` 接続を完了 |
-| `docs` (`ibis-formats`) | `sorane-xml` | `1.1.0` | `1.2.0` | `xml 1.2.0`（ASiC/TSL 拡張含む）に未追従 |
-| `docs` (`ibis-formats`, `ibis-office-shell`) | `sorane-mark` | `1.0.0` | `1.1.0` | `glyph-table`/`ivs-map`/`[spec-suite]` 未反映 |
-| `docs` (`ibis-formats`) | `sorane-typeset` | `1.0.0`（optional） | `1.2.0` | EPUB 3.3 出力等を含む最新版に未追従 |
-| `docs` (`ibis-formats`, 他) | `sorane-trust` | **未使用** | `0.2.0` | `sorane-pki` / `c2pa_inspect` 等と重複 |
-| `docs` (`ibis-formats`, 他) | `sorane-pdf` | **未使用** | `0.1.0` | `pdfa_validation` / `pdf_redaction` 等と重複 |
-| `docs` (`sorane-send-adapter`) | `send-{client,crypto,types}` | git rev `a1a28fcdc` 固定 | `v0.1.0-preview.1` 以降 | 定期的な追従・crates.io 化検討 |
-| `mikaki` | `@sorane/{cli,core,okf}` | `0.5.0` | `1.0.0` | `sites v1.0.0` から大幅遅れ |
+| `pdf` | `sorane-trust` | `0.2.0` | `0.2.1` | `0.2.0` 追従済み（`pdf#3` / `v0.2.0`） |
+| `xml` | `sorane-trust` | `0.2.0` | `0.2.1` | `0.2.0` 追従・`TrustListPool` 統合済み（`xml#44` / `v1.3.0`） |
+| `xml` | `sorane-pdf` | `0.2.0` | `0.2.0` | 整合済み（`xml#44` / `v1.3.0`） |
+| `docs` (`ibis-formats`) | `sorane-xml` | `1.2.0` | `1.3.0` | `1.2.0` 追従済み（`#636`）→ **`1.3.0` 追従で `sorane-trust 0.2.x` 統一へ** |
+| `docs` (`ibis-formats`, `ibis-office-shell`) | `sorane-mark` | `1.1.0` | `1.1.0`（`v1.2.0` 準備済み） | crates.io 最新に整合済み（`#636`） |
+| `docs` (`ibis-formats`) | `sorane-typeset` | `1.2.0`（optional） | `1.3.0` | `1.2.0` 追従済み（`#636`）→ `1.3.0` 追従予定 |
+| `docs` (`ibis-formats`, 他) | `sorane-trust` | 直接未使用（推移的 `0.1.0`） | `0.2.1` | `sorane-xml 1.3.0` 追従後に `0.2.x` へ一本化・`sorane-pki` / `c2pa_inspect` 統合 |
+| `docs` (`ibis-formats`, 他) | `sorane-pdf` | **未使用** | `0.2.0` | `pdfa_validation` / `pdf_redaction` 等と重複 |
+| `docs` (`sorane-send-adapter`) | `send-{client,crypto,types}` | git rev `a1a28fcdc` 固定 | `v0.1.0` 準備中 | 定期的な追従・crates.io 化検討 |
+| `mikaki` | `@sorane/{cli,core,okf}` | `0.9.1`（`#399`） | `1.0.0` | PR `#401` で `1.0.0` へ更新（`#399` へのリベース対応） |
 
 ---
 
@@ -48,11 +48,11 @@
 
 | クレート | LOC | 著作権・CLA | 優先度 | 移行先・扱い |
 | --- | ---: | --- | --- | --- |
-| `sorane-pki` | 10,525 | AGPL（要ファイル単位確認） | **P1** | X.509/CAdES/TSL 重複は `sorane-trust v0.2+` で置換。非 X.509 検査（`openpgp_*`, `age_crypto`, `attestation`, `keys`）は `sorane-dev/trust` の workspace/feature へ統合 |
-| `ibis-c2pa-web` | 379 | AGPL | **P1** | `sorane-trust v0.2` の C2PA/COSE へ集約検討 |
-| `sorane-egov-filing` | 5,543 | AGPL（単独領域確認） | **P1** | `sorane-dev/xml` workspace の `crates/sorane-gov` へ移管（`ibis-ooxml` 依存は `miniz_oxide` 等へ置換、重複 XMLDSig 署名は `sorane-xml` に統一） |
-| `sorane-etax` | 1,826 | AGPL（単独領域確認） | **P1** | 同上（`crates/sorane-gov`） |
-| `sorane-egov-law` | 435 | AGPL（`masanork`） | **P1** | 同上（`crates/sorane-gov`） |
+| `sorane-pki` | 10,525 | AGPL（非 X.509 モジュール `age_crypto.rs` / `openpgp_certificate.rs` / `attestation.rs` / `keys.rs` は `masanork` 単独、`ibis inc.`/CLA ヘッダなし） | **P1** | X.509/CAdES/TSL 重複は `sorane-trust v0.2.1+` で置換。非 X.509 検査（`openpgp_*`, `age_crypto`, `attestation`, `keys`）は `sorane-dev/trust` の workspace/feature へ統合（[ADR-0002](adr/0002-phase1b-gov-and-trust-migration.md)） |
+| `ibis-c2pa-web` | 379 | AGPL | **P1** | `sorane-trust v0.2.1+` の C2PA/COSE へ集約検討 |
+| `sorane-egov-filing` | 5,543 | AGPL（`ibis inc.`/CLA ヘッダなし・単独領域確認済み） | **P1** | `sorane-dev/xml` workspace の `crates/sorane-gov` へ移管（`ibis-ooxml` 依存は `miniz_oxide` 等へ置換、重複 XMLDSig 署名は `sorane-xml` に統一。[ADR-0002](adr/0002-phase1b-gov-and-trust-migration.md)） |
+| `sorane-etax` | 1,826 | AGPL（`ibis inc.`/CLA ヘッダなし・単独領域確認済み） | **P1** | 同上（`crates/sorane-gov`） |
+| `sorane-egov-law` | 435 | AGPL（`Copyright (c) masanork` 確認済み） | **P1** | 同上（`crates/sorane-gov`） |
 | `sorane-identity` | 5,064 | AGPL（`ibis inc. and masanork` CLA） | **P2** | コピー禁止。`mikaki/crates/identity` + `sorane-trust` 側を正本として仕様ベースで統合し、`docs` は消費側へ |
 | `sorane-vc` | 2,494 | AGPL（`ibis inc. and masanork` CLA） | **P2** | コピー禁止。`ibis-vc` 本体は触らず、`mikaki` / `sorane-trust` 側の共通層と整理 |
 | `ibis-lawtext` + `ibis-law-viewer` | 9,391 + 32 | AGPL（`ibis inc. and masanork` CLA） | **P2** | コピー禁止。AI ネイティブ法令執筆の需要次第で `sorane-dev/xml` 内に `sorane-law` を clean-room 実装するか判断 |
