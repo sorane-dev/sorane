@@ -1,0 +1,66 @@
+[spec-suite]
+id = "SORANE-STACK-MANUAL"
+title = "Sorane Stack マニュアル & API リファレンス"
+version = "2026.12"
+status = "living"
+lang = "ja"
+author = "sorane-dev"
+size = "A4"
+margin = "20mm 18mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "目次"
+pdf_standard = "pdf-a3b-ua1"
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Stack Specification IR"]
+
+[[spec-suite.components]]
+id = "overview"
+title = "第1部 概要・アーキテクチャ"
+root = "."
+chapters = [
+  "chapters/01-introduction.md",
+  "chapters/02-architecture.md",
+]
+
+[[spec-suite.components]]
+id = "trust"
+title = "第2部 トラスト・署名基盤 (sorane-trust)"
+root = "."
+chapters = [
+  "chapters/03-api-trust.md",
+]
+
+[[spec-suite.components]]
+id = "pdf"
+title = "第3部 PDF スタック (sorane-pdf)"
+root = "."
+chapters = [
+  "chapters/04-api-pdf.md",
+]
+
+[[spec-suite.components]]
+id = "xml"
+title = "第4部 XML・公文書・ビューア (sorane-xml)"
+root = "."
+chapters = [
+  "chapters/05-api-xml.md",
+]
+
+[[spec-suite.components]]
+id = "gov"
+title = "第5部 電子申請・e-Tax・法令 API (sorane-gov)"
+root = "."
+chapters = [
+  "chapters/06-api-gov.md",
+]
+
+[[spec-suite.components]]
+id = "publishing-and-services"
+title = "第6部 組版・出版・認証・配送・ワークベンチ"
+root = "."
+chapters = [
+  "chapters/07-publishing-and-services.md",
+]

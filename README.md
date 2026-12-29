@@ -12,6 +12,8 @@
 | [docs/adr/0001-ecosystem-boundaries-and-docs-separation.md](docs/adr/0001-ecosystem-boundaries-and-docs-separation.md) | ADR-0001: エコシステム境界・ライセンス境界・`docs` 分離方針 |
 | [docs/adr/0002-phase1b-gov-and-trust-migration.md](docs/adr/0002-phase1b-gov-and-trust-migration.md) | ADR-0002: Phase 1B 移管設計（`crates/sorane-gov`・`sorane-trust` 統合・`docs` 薄いアダプタ化） |
 | [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `730059b5`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
+| [docs/manual/spec-suite.toml](docs/manual/spec-suite.toml) | Sorane Stack マニュアル & API リファレンス（`sorane-mark --spec-suite` + `sorane-typeset` で HTML / PDF/A-3b+UA-1 / EPUB 3.3 を生成） |
+| [scripts/build-manual.sh](scripts/build-manual.sh) | マニュアル一括ビルドスクリプト（`./scripts/build-manual.sh dist/manual`） |
 
 ## 今後の実装対象（予定）
 
