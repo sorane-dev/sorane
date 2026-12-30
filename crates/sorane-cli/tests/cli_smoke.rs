@@ -89,7 +89,7 @@ fn audit_xml_returns_0_for_safe_and_2_for_xxe() {
         .collect();
     assert_eq!(lines.len(), 3);
     let list: Value = serde_json::from_str(lines[1]).unwrap();
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 11);
     let read: Value = serde_json::from_str(lines[2]).unwrap();
     assert!(
         read["result"]["content"][0]["text"]

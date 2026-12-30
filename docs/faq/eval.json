@@ -1,0 +1,21 @@
+{
+  "schema": "sorane.faq.eval.v1",
+  "cases": [
+    { "query": "Sorane Project とは何ですか？", "expected_id": "faq-sorane-overview-project" },
+    { "query": "リポジトリ構成と4層マップ", "expected_id": "faq-sorane-overview-repos" },
+    { "query": "ライセンス方針は MIT Apache ですか？", "expected_id": "faq-sorane-governance-license" },
+    { "query": "ADR と Phase 1B の移行方針", "expected_id": "faq-sorane-governance-adr" },
+    { "query": "Strict CSP と unsafe 禁止ルール", "expected_id": "faq-sorane-security-csp" },
+    { "query": "PQC ハイブリッド暗号と SHA-256 ピン留め", "expected_id": "faq-sorane-security-pqc" },
+    { "query": "Sorane に参加登録する流れ", "expected_id": "faq-sorane-onboarding-flow" },
+    { "query": "マイナンバーの個人番号12桁は収集しますか？", "expected_id": "faq-sorane-onboarding-mynumber" },
+    { "query": "GitHub アカウントの所有確認 OAuth PKCE", "expected_id": "faq-sorane-onboarding-github" },
+    { "query": "Contributor VC には実名が入りますか？", "expected_id": "faq-sorane-committer-vc" },
+    { "query": "コミッタの SSH ML-DSA-87 公開鍵を登録したい", "expected_id": "faq-sorane-committer-keys" },
+    { "query": "OKFC Schema 1 と定期再ビルドの責任分界", "expected_id": "faq-sorane-okfc-pipeline" },
+    { "query": "faq_lint と faq_propose による AI FAQ 調製", "expected_id": "faq-sorane-okfc-curation" },
+    { "query": "明日の東京の天気と降水確率を教えて", "out_of_scope": true },
+    { "query": "おすすめのカレーの作り方レシピ", "out_of_scope": true },
+    { "query": "サッカーワールドカップの優勝チーム", "out_of_scope": true }
+  ]
+}

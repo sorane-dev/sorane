@@ -2,7 +2,7 @@
 
 - **最終更新**: 2026-12-30
 - **正本リポジトリ**: `sorane-dev/sorane`
-- **関連文書**: [ADR-0001: エコシステム境界と `docs` 分離方針](adr/0001-ecosystem-boundaries-and-docs-separation.md) / [ADR-0002: Phase 1B 移管設計](adr/0002-phase1b-gov-and-trust-migration.md) / [`docs` 棚卸し・移行監査](docs-audit.md)
+- **関連文書**: [ADR-0001: エコシステム境界と `docs` 分離方針](adr/0001-ecosystem-boundaries-and-docs-separation.md) / [ADR-0002: Phase 1B 移管設計](adr/0002-phase1b-gov-and-trust-migration.md) / [ADR-0003: OKFC 手続きポータル連携・AI FAQ 調製パイプライン](adr/0003-okfc-procedure-portal-and-ai-faq-pipeline.md) / [`docs` 棚卸し・移行監査](docs-audit.md)
 
 ---
 
@@ -195,6 +195,7 @@ sequenceDiagram
 
 ### `sites`（公開サイト生成・CMS との棲み分け）
 - `sites`（`admin-worker` / `ssg-worker` / `public-worker`）は **公開静的サイト生成・CMS 運用** に専念させる。
+- [ADR-0003](adr/0003-okfc-procedure-portal-and-ai-faq-pipeline.md) に基づき、`sites` が OKF FAQ／手続き定義マスターの編集・承認・深夜／リリース時再ビルド・未署名 `.okfc` パック生成を担い、`send` は主催者署名・`/app/guide/` 対話申請・E2EE 提出・台帳回収に専念する。
 - `studio` は Git / Artifacts ベースの **汎用 AI 文書ワークベンチ** として棲み分け、`admin-worker` を置き換えない。
 
 ---
