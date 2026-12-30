@@ -11,6 +11,8 @@
 use serde_json::{Value, json};
 use sorane_workspace::WorkspaceBackend;
 
+pub mod faq;
+
 /// MCP protocol version advertised by [`McpServer`].
 pub const MCP_PROTOCOL_VERSION: &str = "2025-03-26";
 
@@ -87,6 +89,10 @@ impl<B: WorkspaceBackend> McpServer<B> {
             "xml_audit" => self.tool_xml_audit(args),
             "pdf_audit" => self.tool_pdf_audit(args),
             "trust_inspect_x509" => self.tool_trust_inspect_x509(args),
+            "faq_diff_sources" => self.tool_faq_diff_sources(args),
+            "faq_lint" => self.tool_faq_lint(args),
+            "faq_eval" => self.tool_faq_eval(args),
+            "faq_propose" => self.tool_faq_propose(args),
             _ => return error_response(id, -32602, &format!("unknown tool: {name}")),
         };
 
@@ -186,6 +192,34 @@ impl<B: WorkspaceBackend> McpServer<B> {
         let bytes = self.load_bytes_arg(args, "pem_or_base64")?;
         let summaries = inspect_x509_bytes(&bytes)?;
         serde_json::to_string_pretty(&summaries).map_err(|e| e.to_string())
+    }
+
+    fn tool_faq_diff_sources(&self, args: &Value) -> Result<String, String> {
+        let req: faq::FaqDiffRequest = serde_json::from_value(args.clone())
+            .map_err(|e| format!("invalid faq_diff_sources arguments: {e}"))?;
+        let report = faq::faq_diff_sources(&self.workspace, &req)?;
+        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
+    }
+
+    fn tool_faq_lint(&self, args: &Value) -> Result<String, String> {
+        let req: faq::FaqLintRequest = serde_json::from_value(args.clone())
+            .map_err(|e| format!("invalid faq_lint arguments: {e}"))?;
+        let report = faq::faq_lint(&self.workspace, &req)?;
+        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
+    }
+
+    fn tool_faq_eval(&self, args: &Value) -> Result<String, String> {
+        let req: faq::FaqEvalRequest = serde_json::from_value(args.clone())
+            .map_err(|e| format!("invalid faq_eval arguments: {e}"))?;
+        let report = faq::faq_eval(&self.workspace, &req)?;
+        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
+    }
+
+    fn tool_faq_propose(&self, args: &Value) -> Result<String, String> {
+        let req: faq::FaqProposeRequest = serde_json::from_value(args.clone())
+            .map_err(|e| format!("invalid faq_propose arguments: {e}"))?;
+        let report = faq::faq_propose(&self.workspace, &req)?;
+        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
     }
 }
 
@@ -311,6 +345,66 @@ pub fn tool_definitions() -> Value {
                     "path": { "type": "string", "description": "Workspace-relative certificate file path." }
                 }
             }
+        },
+        {
+            "name": "faq_diff_sources",
+            "description": "Detect impacted, stale/unverified, uncovered, and broken OKF v0.3 FAQ source citations.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "faq_dir": { "type": "string", "description": "Workspace-relative FAQ directory (default: docs/faq)." },
+                    "changed_paths": { "type": "array", "items": { "type": "string" }, "description": "Changed source file paths." },
+                    "source_dirs": { "type": "array", "items": { "type": "string" }, "description": "Directories to scan for uncovered docs." },
+                    "today": { "type": "string", "description": "Reference ISO date YYYY-MM-DD." }
+                }
+            }
+        },
+        {
+            "name": "faq_lint",
+            "description": "Deterministically lint OKF v0.3 FAQ files for structure, sources, links, procedure IDs, AI disclosure, verification, and PII.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "faq_dir": { "type": "string", "description": "Workspace-relative FAQ directory (default: docs/faq)." },
+                    "path": { "type": "string", "description": "Optional single workspace-relative FAQ file path." },
+                    "markdown": { "type": "string", "description": "Optional inline FAQ Markdown to lint." },
+                    "known_procedure_ids": { "type": "array", "items": { "type": "string" } },
+                    "require_verified": { "type": "boolean" },
+                    "today": { "type": "string", "description": "Reference ISO date YYYY-MM-DD." }
+                }
+            }
+        },
+        {
+            "name": "faq_eval",
+            "description": "Evaluate golden FAQ queries and out-of-scope prompts against deterministic closed-world search.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "faq_dir": { "type": "string", "description": "Workspace-relative FAQ directory (default: docs/faq)." },
+                    "eval_path": { "type": "string", "description": "Workspace-relative eval dataset JSON (default: docs/faq/eval.json)." },
+                    "eval_cases": { "type": "array", "items": { "type": "object" } },
+                    "min_top1": { "type": "number" },
+                    "min_top3": { "type": "number" },
+                    "min_out_of_scope_accuracy": { "type": "number" }
+                }
+            }
+        },
+        {
+            "name": "faq_propose",
+            "description": "Validate an unverified AI FAQ draft via lint + eval and return isolated PR proposal metadata without publishing.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["target_path", "proposed_markdown"],
+                "properties": {
+                    "target_path": { "type": "string", "description": "Target FAQ path under faq_dir." },
+                    "proposed_markdown": { "type": "string", "description": "Complete proposed OKF v0.3 FAQ Markdown." },
+                    "faq_dir": { "type": "string" },
+                    "eval_path": { "type": "string" },
+                    "known_procedure_ids": { "type": "array", "items": { "type": "string" } },
+                    "today": { "type": "string" },
+                    "proposal_dir": { "type": "string" }
+                }
+            }
         }
     ])
 }
@@ -360,7 +454,7 @@ mod tests {
             .handle_json(r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#)
             .unwrap();
         let list: Value = serde_json::from_str(&list_raw).unwrap();
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 7);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 11);
     }
 
     #[test]
@@ -445,5 +539,88 @@ mod tests {
             .unwrap();
         let unknown: Value = serde_json::from_str(&unknown_raw).unwrap();
         assert_eq!(unknown["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn executes_faq_curation_tools_via_mcp() {
+        let ws = MemoryBackend::new("faq-mcp")
+            .with_file("docs/architecture.md", b"# Arch\n".to_vec())
+            .unwrap()
+            .with_file(
+                "docs/faq/guide.md",
+                br#"---
+type: faq
+profile: sorane-okf/0.3
+title: Guide
+id: faq-guide
+keywords: ["sorane", "license"]
+updated: "2026-12-30"
+verified:
+  by: human:maintainer
+  at: "2026-12-30T00:00:00Z"
+sources:
+  - resource: docs/architecture.md
+---
+
+## What is Sorane's license?
+
+Dual-licensed under MIT OR Apache-2.0.
+"#
+                .to_vec(),
+            )
+            .unwrap()
+            .with_file(
+                "docs/faq/eval.json",
+                r#"{"cases":[{"query":"Sorane license","expected_id":"faq-guide"},{"query":"明日の東京の天気","out_of_scope":true}]}"#
+                    .as_bytes()
+                    .to_vec(),
+            )
+            .unwrap();
+        let srv = McpServer::new(ws);
+
+        for (id, name, args) in [
+            (
+                20,
+                "faq_diff_sources",
+                json!({ "changed_paths": ["docs/architecture.md"], "today": "2026-12-30" }),
+            ),
+            (
+                21,
+                "faq_lint",
+                json!({ "require_verified": true, "today": "2026-12-30" }),
+            ),
+            (22, "faq_eval", json!({})),
+        ] {
+            let req = json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": "tools/call",
+                "params": { "name": name, "arguments": args }
+            })
+            .to_string();
+            let raw = srv.handle_json(&req).unwrap();
+            let resp: Value = serde_json::from_str(&raw).unwrap();
+            assert_eq!(resp["result"]["isError"], false, "{name} failed: {resp}");
+        }
+
+        let prop_req = json!({
+            "jsonrpc": "2.0",
+            "id": 23,
+            "method": "tools/call",
+            "params": {
+                "name": "faq_propose",
+                "arguments": {
+                    "target_path": "docs/faq/new-draft.md",
+                    "proposed_markdown": "---\ntype: faq\nprofile: sorane-okf/0.3\ntitle: Draft\nid: faq-draft\ngenerated:\n  by: ai:agent\n  at: \"2026-12-30T00:00:00Z\"\nverified: null\naiDisclosureNote: Drafted by AI for human review.\nsources:\n  - resource: docs/architecture.md\n---\n\n## How are docs organized?\n\nInside docs/ directory.\n"
+                }
+            }
+        })
+        .to_string();
+        let prop_raw = srv.handle_json(&prop_req).unwrap();
+        let prop_resp: Value = serde_json::from_str(&prop_raw).unwrap();
+        let prop_body: Value =
+            serde_json::from_str(prop_resp["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(prop_body["ok"], true);
     }
 }

@@ -11,13 +11,18 @@
 | [docs/architecture.md](docs/architecture.md) | 横断アーキテクチャ設計書（17 リポジトリ・4 層マップ、統一 CLI、`sorane studio`、Cloudflare Artifacts 統合、`mikaki` / `moji` / `sites` 棲み分け、ロードマップ） |
 | [docs/adr/0001-ecosystem-boundaries-and-docs-separation.md](docs/adr/0001-ecosystem-boundaries-and-docs-separation.md) | ADR-0001: エコシステム境界・ライセンス境界・`docs` 分離方針 |
 | [docs/adr/0002-phase1b-gov-and-trust-migration.md](docs/adr/0002-phase1b-gov-and-trust-migration.md) | ADR-0002: Phase 1B 移管設計（`crates/sorane-gov`・`sorane-trust` 統合・`docs` 薄いアダプタ化） |
+| [docs/adr/0003-okfc-procedure-portal-and-ai-faq-pipeline.md](docs/adr/0003-okfc-procedure-portal-and-ai-faq-pipeline.md) | ADR-0003: OKFC 手続きポータル連携・定期再ビルド・AI FAQ 調製パイプライン（`okfc` / `sites` / `send` / `sorane` 責任分界） |
+| [docs/faq/eval.json](docs/faq/eval.json) | Sorane Project 参加案内向け OKF v0.3 FAQ マスター（`docs/faq/*.md`）と検索評価ゴールデンセット |
 | [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `730059b5`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
 | [docs/manual/spec-suite.toml](docs/manual/spec-suite.toml) | Sorane Stack マニュアル & API リファレンス（`sorane-mark --spec-suite` + `sorane-typeset` で HTML / PDF/A-3b+UA-1 / EPUB 3.3 を生成） |
 | [scripts/build-manual.sh](scripts/build-manual.sh) | マニュアル一括ビルドスクリプト（`./scripts/build-manual.sh dist/manual`） |
+| [docs/security/spec-suite.toml](docs/security/spec-suite.toml) | AI駆動型セキュア設計・開発ガイドライン `SORANE-SEC-GL`（表紙＋まえがき＋全10章、DS シリーズ下書き構成・外部 Informative / Sorane 適用 Normative、納品成果物一覧、マルチ CSP・PQC・データ最小化） |
+| [scripts/build-security-standard.sh](scripts/build-security-standard.sh) | セキュリティ基準一括ビルド & 検証スクリプト（WebPub / `spec-ir.json` / 依存グラフ / AI Markdown / FEEL 決定表検証 / SARIF / PDF/A-3b+UA-1 / EPUB 3.3） |
 | [crates/sorane-workspace](crates/sorane-workspace/Cargo.toml) | `WorkspaceBackend` 抽象（`MemoryBackend`、`LocalFsBackend`、Cloudflare Artifacts 記述子、`wasm32-unknown-unknown` 対応） |
-| [crates/sorane-mcp](crates/sorane-mcp/Cargo.toml) | Sans-IO 統合 MCP サーバ `McpServer`（`workspace_list`/`read`, `mark_render`/`lint`, `xml_audit`, `pdf_audit`, `trust_inspect_x509`、`wasm32-unknown-unknown` 対応） |
-| [crates/sorane-cli](crates/sorane-cli/Cargo.toml) | 統一 Rust CLI `sorane`（`info`, `audit`, `verify x509`, `render`, `lint`, `mcp`） |
+| [crates/sorane-mcp](crates/sorane-mcp/Cargo.toml) | Sans-IO 統合 MCP サーバ `McpServer`（`workspace_list`/`read`, `mark_render`/`lint`, `xml_audit`, `pdf_audit`, `trust_inspect_x509`, `faq_diff_sources`/`lint`/`eval`/`propose`、`wasm32-unknown-unknown` 対応） |
+| [crates/sorane-cli](crates/sorane-cli/Cargo.toml) | 統一 Rust CLI `sorane`（`info`, `audit`, `verify x509`, `render`, `lint`, `faq {diff|lint|eval|propose}`, `mcp`） |
 | [.github/workflows/ci.yml](.github/workflows/ci.yml) | ワークスペース CI（`fmt`, `clippy -D warnings`, `rustdoc -D warnings`, `wasm32`, `cargo test`） |
+| [.github/workflows/faq-nightly.yml](.github/workflows/faq-nightly.yml) | 深夜 Cron・設計書更新時 FAQ 検証ワークフロー（`faq lint --require-verified` / `faq eval` / `faq diff`） |
 
 ## クイックスタート
 
@@ -27,6 +32,9 @@ cargo run -p sorane-cli -- audit path/to/doc.xml --json
 cargo run -p sorane-cli -- verify x509 path/to/cert.pem --json
 cargo run -p sorane-cli -- render path/to/doc.md -o out.html
 cargo run -p sorane-cli -- lint path/to/doc.md --json
+cargo run -p sorane-cli -- faq lint --faq-dir docs/faq --require-verified --json
+cargo run -p sorane-cli -- faq eval --faq-dir docs/faq --eval docs/faq/eval.json --json
+cargo run -p sorane-cli -- faq diff --faq-dir docs/faq --since HEAD~1 --json
 cargo run -p sorane-cli -- mcp --workspace .
 ```
 

@@ -9,9 +9,13 @@
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 use serde_json::json;
+use sorane_mcp::faq::{
+    FaqDiffRequest, FaqEvalRequest, FaqLintRequest, FaqProposeRequest, faq_diff_sources, faq_eval,
+    faq_lint, faq_propose,
+};
 use sorane_mcp::{McpServer, inspect_x509_bytes};
 use sorane_workspace::{LocalFsBackend, MAX_WORKSPACE_FILE_BYTES};
 
@@ -24,6 +28,10 @@ USAGE:
   sorane verify x509 <file> [--json]
   sorane render <input.md> [-o <output.html>]
   sorane lint <input.md> [--json]
+  sorane faq diff [--workspace <dir>] [--faq-dir <dir>] [--changed <p1,p2>] [--since <git-ref>] [--source-dirs <d1,d2>] [--today <YYYY-MM-DD>] [--json]
+  sorane faq lint [--workspace <dir>] [--faq-dir <dir>] [--procedures <id1,id2>] [--require-verified] [--today <YYYY-MM-DD>] [--json]
+  sorane faq eval [--workspace <dir>] [--faq-dir <dir>] [--eval <path>] [--min-top1 <f>] [--min-top3 <f>] [--min-oos <f>] [--json]
+  sorane faq propose --target <relpath> --input <file.md> [--workspace <dir>] [--faq-dir <dir>] [--eval <path>] [--procedures <id1,id2>] [--proposal-dir <dir>] [--write-proposal <dir>] [--json]
   sorane mcp [--workspace <dir>]
   sorane --help | --version
 ";
@@ -59,6 +67,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         "verify" => cmd_verify(rest),
         "render" => cmd_render(rest),
         "lint" => cmd_lint(rest),
+        "faq" => cmd_faq(rest),
         "mcp" => cmd_mcp(rest),
         other => Err(format!("unknown subcommand '{other}'\n\n{USAGE}")),
     }
@@ -77,7 +86,7 @@ fn cmd_info(args: &[String]) -> Result<ExitCode, String> {
             "sorane-trust": "0.2.1",
             "sorane-xml": "1.3.0"
         },
-        "capabilities": ["workspace", "mcp", "audit", "verify", "render", "lint"]
+        "capabilities": ["workspace", "mcp", "audit", "verify", "render", "lint", "faq"]
     });
     if as_json {
         println!(
@@ -86,7 +95,7 @@ fn cmd_info(args: &[String]) -> Result<ExitCode, String> {
         );
     } else {
         println!("sorane {}", env!("CARGO_PKG_VERSION"));
-        println!("Capabilities: workspace, mcp, audit, verify, render, lint");
+        println!("Capabilities: workspace, mcp, audit, verify, render, lint, faq");
         println!(
             "Linked core crates: sorane-mark 1.1.0, sorane-pdf 0.2.0, sorane-trust 0.2.1, sorane-xml 1.3.0"
         );
@@ -260,6 +269,345 @@ fn cmd_lint(args: &[String]) -> Result<ExitCode, String> {
         println!("{}: {} issue(s)", path, report.issues.len());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn split_csv(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn next_flag_value<'a>(args: &'a [String], idx: &mut usize, flag: &str) -> Result<&'a str, String> {
+    *idx += 1;
+    args.get(*idx)
+        .map(String::as_str)
+        .ok_or_else(|| format!("missing value after {flag}"))
+}
+
+fn git_changed_paths(workspace_dir: &str, since_ref: &str) -> Result<Vec<String>, String> {
+    let range = format!("{since_ref}..HEAD");
+    let output = Command::new("git")
+        .args(["-C", workspace_dir, "diff", "--name-only", &range])
+        .output()
+        .map_err(|e| format!("failed to run git diff: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("git diff {range} failed: {}", stderr.trim()));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Ok(stdout
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+fn cmd_faq(args: &[String]) -> Result<ExitCode, String> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err("usage: sorane faq <diff|lint|eval|propose> [options]".into());
+    };
+    let rest = &args[1..];
+    match sub {
+        "diff" => cmd_faq_diff(rest),
+        "lint" => cmd_faq_lint(rest),
+        "eval" => cmd_faq_eval(rest),
+        "propose" => cmd_faq_propose(rest),
+        other => Err(format!(
+            "unknown faq subcommand '{other}' (expected diff, lint, eval, or propose)"
+        )),
+    }
+}
+
+fn cmd_faq_diff(args: &[String]) -> Result<ExitCode, String> {
+    let mut workspace_dir = ".".to_owned();
+    let mut faq_dir: Option<String> = None;
+    let mut changed_paths = Vec::new();
+    let mut source_dirs = Vec::new();
+    let mut since_ref: Option<String> = None;
+    let mut today: Option<String> = None;
+    let mut as_json = false;
+    let mut idx = 0;
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--workspace" => workspace_dir = next_flag_value(args, &mut idx, "--workspace")?.into(),
+            "--faq-dir" => faq_dir = Some(next_flag_value(args, &mut idx, "--faq-dir")?.into()),
+            "--changed" => {
+                changed_paths.extend(split_csv(next_flag_value(args, &mut idx, "--changed")?));
+            }
+            "--since" => since_ref = Some(next_flag_value(args, &mut idx, "--since")?.into()),
+            "--source-dirs" => {
+                source_dirs.extend(split_csv(next_flag_value(args, &mut idx, "--source-dirs")?));
+            }
+            "--today" => today = Some(next_flag_value(args, &mut idx, "--today")?.into()),
+            "--json" => as_json = true,
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+        idx += 1;
+    }
+    if let Some(git_ref) = &since_ref {
+        changed_paths.extend(git_changed_paths(&workspace_dir, git_ref)?);
+    }
+    let backend = LocalFsBackend::open(&workspace_dir).map_err(|e| e.to_string())?;
+    let report = faq_diff_sources(
+        &backend,
+        &FaqDiffRequest {
+            faq_dir,
+            changed_paths,
+            source_dirs,
+            today,
+        },
+    )?;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?
+        );
+    } else {
+        println!(
+            "FAQ diff: checked={}, impacted={}, stale={}, uncovered={}, broken={}",
+            report.checked_faqs,
+            report.impacted_faqs.len(),
+            report.stale_faqs.len(),
+            report.uncovered_sources.len(),
+            report.broken_sources.len()
+        );
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn cmd_faq_lint(args: &[String]) -> Result<ExitCode, String> {
+    let mut workspace_dir = ".".to_owned();
+    let mut faq_dir: Option<String> = None;
+    let mut known_procedure_ids = Vec::new();
+    let mut require_verified = false;
+    let mut today: Option<String> = None;
+    let mut as_json = false;
+    let mut idx = 0;
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--workspace" => workspace_dir = next_flag_value(args, &mut idx, "--workspace")?.into(),
+            "--faq-dir" => faq_dir = Some(next_flag_value(args, &mut idx, "--faq-dir")?.into()),
+            "--procedures" => {
+                known_procedure_ids.extend(split_csv(next_flag_value(
+                    args,
+                    &mut idx,
+                    "--procedures",
+                )?));
+            }
+            "--require-verified" => require_verified = true,
+            "--today" => today = Some(next_flag_value(args, &mut idx, "--today")?.into()),
+            "--json" => as_json = true,
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+        idx += 1;
+    }
+    let backend = LocalFsBackend::open(&workspace_dir).map_err(|e| e.to_string())?;
+    let report = faq_lint(
+        &backend,
+        &FaqLintRequest {
+            faq_dir,
+            known_procedure_ids,
+            require_verified,
+            today,
+            ..Default::default()
+        },
+    )?;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?
+        );
+    } else {
+        println!(
+            "FAQ lint: ok={}, files={}, entries={}, errors={}, warnings={}",
+            report.ok,
+            report.checked_files,
+            report.checked_entries,
+            report.error_count,
+            report.warning_count
+        );
+    }
+    Ok(if report.ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
+}
+
+fn cmd_faq_eval(args: &[String]) -> Result<ExitCode, String> {
+    let mut workspace_dir = ".".to_owned();
+    let mut faq_dir: Option<String> = None;
+    let mut eval_path: Option<String> = None;
+    let mut min_top1: Option<f64> = None;
+    let mut min_top3: Option<f64> = None;
+    let mut min_oos: Option<f64> = None;
+    let mut as_json = false;
+    let mut idx = 0;
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--workspace" => workspace_dir = next_flag_value(args, &mut idx, "--workspace")?.into(),
+            "--faq-dir" => faq_dir = Some(next_flag_value(args, &mut idx, "--faq-dir")?.into()),
+            "--eval" => eval_path = Some(next_flag_value(args, &mut idx, "--eval")?.into()),
+            "--min-top1" => {
+                let raw = next_flag_value(args, &mut idx, "--min-top1")?;
+                min_top1 = Some(
+                    raw.parse::<f64>()
+                        .map_err(|e| format!("invalid --min-top1: {e}"))?,
+                );
+            }
+            "--min-top3" => {
+                let raw = next_flag_value(args, &mut idx, "--min-top3")?;
+                min_top3 = Some(
+                    raw.parse::<f64>()
+                        .map_err(|e| format!("invalid --min-top3: {e}"))?,
+                );
+            }
+            "--min-oos" => {
+                let raw = next_flag_value(args, &mut idx, "--min-oos")?;
+                min_oos = Some(
+                    raw.parse::<f64>()
+                        .map_err(|e| format!("invalid --min-oos: {e}"))?,
+                );
+            }
+            "--json" => as_json = true,
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+        idx += 1;
+    }
+    let backend = LocalFsBackend::open(&workspace_dir).map_err(|e| e.to_string())?;
+    let report = faq_eval(
+        &backend,
+        &FaqEvalRequest {
+            faq_dir,
+            eval_path,
+            min_top1,
+            min_top3,
+            min_out_of_scope_accuracy: min_oos,
+            ..Default::default()
+        },
+    )?;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?
+        );
+    } else {
+        println!(
+            "FAQ eval: passed={}, top1={:.1}%, top3={:.1}%, oos={:.1}%",
+            report.passed,
+            report.top1_rate * 100.0,
+            report.top3_rate * 100.0,
+            report.out_of_scope_rate * 100.0
+        );
+    }
+    Ok(if report.passed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
+}
+
+fn cmd_faq_propose(args: &[String]) -> Result<ExitCode, String> {
+    let mut workspace_dir = ".".to_owned();
+    let mut target_path: Option<String> = None;
+    let mut input_path: Option<String> = None;
+    let mut faq_dir: Option<String> = None;
+    let mut eval_path: Option<String> = None;
+    let mut proposal_dir: Option<String> = None;
+    let mut write_proposal_dir: Option<String> = None;
+    let mut known_procedure_ids = Vec::new();
+    let mut as_json = false;
+    let mut idx = 0;
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--workspace" => workspace_dir = next_flag_value(args, &mut idx, "--workspace")?.into(),
+            "--target" => target_path = Some(next_flag_value(args, &mut idx, "--target")?.into()),
+            "--input" => input_path = Some(next_flag_value(args, &mut idx, "--input")?.into()),
+            "--faq-dir" => faq_dir = Some(next_flag_value(args, &mut idx, "--faq-dir")?.into()),
+            "--eval" => eval_path = Some(next_flag_value(args, &mut idx, "--eval")?.into()),
+            "--procedures" => {
+                known_procedure_ids.extend(split_csv(next_flag_value(
+                    args,
+                    &mut idx,
+                    "--procedures",
+                )?));
+            }
+            "--proposal-dir" => {
+                proposal_dir = Some(next_flag_value(args, &mut idx, "--proposal-dir")?.into());
+            }
+            "--write-proposal" => {
+                write_proposal_dir =
+                    Some(next_flag_value(args, &mut idx, "--write-proposal")?.into());
+            }
+            "--json" => as_json = true,
+            other => return Err(format!("unexpected argument '{other}'")),
+        }
+        idx += 1;
+    }
+    let target = target_path.ok_or("missing required --target <relpath>")?;
+    let input = input_path.ok_or("missing required --input <file.md>")?;
+    let bytes = read_bounded(&input)?;
+    let proposed_markdown =
+        String::from_utf8(bytes).map_err(|_| format!("'{input}' is not valid UTF-8"))?;
+
+    let backend = LocalFsBackend::open(&workspace_dir).map_err(|e| e.to_string())?;
+    let result = faq_propose(
+        &backend,
+        &FaqProposeRequest {
+            target_path: target.clone(),
+            proposed_markdown: proposed_markdown.clone(),
+            faq_dir,
+            eval_path,
+            known_procedure_ids,
+            proposal_dir,
+            ..Default::default()
+        },
+    )?;
+
+    if result.ok
+        && let Some(out_dir) = &write_proposal_dir
+    {
+        fs::create_dir_all(out_dir)
+            .map_err(|e| format!("failed to create proposal dir '{out_dir}': {e}"))?;
+        let file_name = Path::new(&target)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("proposal.md");
+        let stem = file_name.strip_suffix(".md").unwrap_or(file_name);
+        let md_out = Path::new(out_dir).join(file_name);
+        let meta_out = Path::new(out_dir).join(format!("{stem}.proposal.json"));
+        fs::write(&md_out, proposed_markdown.as_bytes())
+            .map_err(|e| format!("failed to write '{}': {e}", md_out.display()))?;
+        let meta_json = serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?;
+        fs::write(&meta_out, meta_json.as_bytes())
+            .map_err(|e| format!("failed to write '{}': {e}", meta_out.display()))?;
+    }
+
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?
+        );
+    } else if result.ok {
+        println!(
+            "FAQ proposal ready: branch={} artifact={}",
+            result.branch_name.as_deref().unwrap_or("-"),
+            result.proposal_path.as_deref().unwrap_or("-")
+        );
+    } else {
+        println!(
+            "FAQ proposal rejected: {}",
+            result.rejection_reason.as_deref().unwrap_or("gate failed")
+        );
+    }
+    Ok(if result.ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    })
 }
 
 fn cmd_mcp(args: &[String]) -> Result<ExitCode, String> {

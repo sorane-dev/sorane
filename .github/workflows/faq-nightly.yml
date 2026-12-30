@@ -1,0 +1,98 @@
+name: FAQ nightly lint, eval & diff
+
+on:
+  schedule:
+    # 03:00 JST (18:00 UTC) nightly
+    - cron: "0 18 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "docs/architecture.md"
+      - "docs/adr/**"
+      - "docs/faq/**"
+      - "docs/manual/**"
+  pull_request:
+    paths:
+      - "docs/architecture.md"
+      - "docs/adr/**"
+      - "docs/faq/**"
+  workflow_dispatch:
+    inputs:
+      since_ref:
+        description: "Git ref to diff against for impacted FAQ detection"
+        required: false
+        default: "HEAD~1"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: faq-nightly-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  verify-faq:
+    name: faq lint, eval & source diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal
+          rustup override set 1.96.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: "sorane-faq-nightly"
+      - name: Build sorane CLI
+        run: cargo build --locked -p sorane-cli
+      - name: Run FAQ lint, eval, and source diff
+        env:
+          INPUT_SINCE_REF: ${{ github.event.inputs.since_ref || 'HEAD~1' }}
+        run: |
+          TODAY="$(date -u +%Y-%m-%d)"
+          echo "## FAQ Nightly Verification ($TODAY)" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "### Lint" >> "$GITHUB_STEP_SUMMARY"
+          LINT_OUT="$(./target/debug/sorane faq lint \
+            --faq-dir docs/faq \
+            --procedures sorane-contributor-onboarding-v1,sorane-committer-key-v1 \
+            --require-verified \
+            --today "$TODAY" \
+            --json)"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$LINT_OUT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          echo "### Eval" >> "$GITHUB_STEP_SUMMARY"
+          EVAL_OUT="$(./target/debug/sorane faq eval \
+            --faq-dir docs/faq \
+            --eval docs/faq/eval.json \
+            --json)"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$EVAL_OUT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+          echo "### Source Diff" >> "$GITHUB_STEP_SUMMARY"
+          if git rev-parse --verify "$INPUT_SINCE_REF" >/dev/null 2>&1; then
+            DIFF_OUT="$(./target/debug/sorane faq diff \
+              --faq-dir docs/faq \
+              --since "$INPUT_SINCE_REF" \
+              --today "$TODAY" \
+              --json)"
+          else
+            DIFF_OUT="$(./target/debug/sorane faq diff \
+              --faq-dir docs/faq \
+              --today "$TODAY" \
+              --json)"
+          fi
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$DIFF_OUT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
