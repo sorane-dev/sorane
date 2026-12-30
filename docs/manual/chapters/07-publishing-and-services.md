@@ -34,4 +34,14 @@ Layer 0 の組版・検索資産と Layer 1 の公開サービス群が組み合
 1. `sorane-render --no-config --spec-suite docs/manual/spec-suite.toml` → `WebPub`（HTML + `toc.html` + `publication.json` + `spec-ir.json` + `llms.txt`）
 2. `sorane-typeset --webpub --auto-fonts --highlight --pdf-standard pdf-a3b-ua1 --attach spec-ir.json` → 決定的 PDF/A-3b + PDF/UA-1
 3. `sorane-typeset --webpub --highlight` → 決定的 EPUB 3.3
-4. `sorane-dev/sorane.dev`（`scripts/postbuild.mjs`）→ `/manual.html` と `/manual/*`、および SHA-256 検証済み `viewer.html`（`v{{xml_version}}`）を統合配信
+4. `sorane-dev/sorane.dev`（`.github/workflows/site.yml` + `scripts/postbuild.mjs`）→ `/manual.html` と `/manual/*`、および SHA-256 検証済み `viewer.html`（`v{{xml_version}}`）を統合配信
+
+## 統一 CLI `sorane` と統合 `sorane mcp`（Phase 2A）
+
+`sorane-dev/sorane` の Rust ワークスペース（`sorane-workspace` / `sorane-mcp` / `sorane-cli`）が、Layer 0 クレートを横断して操作する統一エントリポイントを提供します。
+
+- `sorane info [--json]` — 同梱スタックのバージョン・機能一覧を表示
+- `sorane audit <file> [--json]` — PDF / XML を自動判定し静的セキュリティ監査を実行（リスク検出時は終了コード `2`）
+- `sorane verify x509 <file> [--json]` — PEM / Base64 / DER 形式の X.509 証明書メタデータを検査
+- `sorane render <input.md> [-o <output.html>]` / `sorane lint <input.md> [--json]` — `sorane-mark` による変換・静的検査
+- `sorane mcp [--workspace <dir>]` — stdio JSON-RPC 2.0 経由で 7 つのツール（`workspace_list`, `workspace_read`, `mark_render`, `mark_lint`, `xml_audit`, `pdf_audit`, `trust_inspect_x509`）を提供。同じ `McpServer` は `wasm32-unknown-unknown` 互換で Cloudflare Workers 版 Remote MCP にも再利用されます。

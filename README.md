@@ -14,11 +14,26 @@
 | [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `730059b5`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
 | [docs/manual/spec-suite.toml](docs/manual/spec-suite.toml) | Sorane Stack マニュアル & API リファレンス（`sorane-mark --spec-suite` + `sorane-typeset` で HTML / PDF/A-3b+UA-1 / EPUB 3.3 を生成） |
 | [scripts/build-manual.sh](scripts/build-manual.sh) | マニュアル一括ビルドスクリプト（`./scripts/build-manual.sh dist/manual`） |
+| [crates/sorane-workspace](crates/sorane-workspace/Cargo.toml) | `WorkspaceBackend` 抽象（`MemoryBackend`、`LocalFsBackend`、Cloudflare Artifacts 記述子、`wasm32-unknown-unknown` 対応） |
+| [crates/sorane-mcp](crates/sorane-mcp/Cargo.toml) | Sans-IO 統合 MCP サーバ `McpServer`（`workspace_list`/`read`, `mark_render`/`lint`, `xml_audit`, `pdf_audit`, `trust_inspect_x509`、`wasm32-unknown-unknown` 対応） |
+| [crates/sorane-cli](crates/sorane-cli/Cargo.toml) | 統一 Rust CLI `sorane`（`info`, `audit`, `verify x509`, `render`, `lint`, `mcp`） |
+| [.github/workflows/ci.yml](.github/workflows/ci.yml) | ワークスペース CI（`fmt`, `clippy -D warnings`, `rustdoc -D warnings`, `wasm32`, `cargo test`） |
+
+## クイックスタート
+
+```bash
+cargo run -p sorane-cli -- info --json
+cargo run -p sorane-cli -- audit path/to/doc.xml --json
+cargo run -p sorane-cli -- verify x509 path/to/cert.pem --json
+cargo run -p sorane-cli -- render path/to/doc.md -o out.html
+cargo run -p sorane-cli -- lint path/to/doc.md --json
+cargo run -p sorane-cli -- mcp --workspace .
+```
 
 ## 今後の実装対象（予定）
 
-- **統一 Rust CLI `sorane`**: `sorane studio`, `sorane mcp`, `sorane build` / `typeset`, `sorane audit` / `disarm`, `sorane verify` / `sign`, `sorane gov`, `sorane send`, `sorane moji`, `sorane sites`
-- **`sorane studio`**: 1 つの静的 Strict-CSP SPA + Wasm フロントエンドを **Zero-Backend (PWA)** / **Local Web Server** / **Cloudflare Deploy (`env.ARTIFACTS` + Remote MCP + `mikaki` OIDC)** の 3 モードで動かす AI ネイティブ文書ワークベンチ
+- **`sorane studio`（Phase 2B/2C）**: 1 つの静的 Strict-CSP SPA + Wasm フロントエンドを **Zero-Backend (PWA)** / **Local Web Server** / **Cloudflare Deploy (`env.ARTIFACTS` + Remote MCP + `mikaki` OIDC)** の 3 モードで動かす AI ネイティブ文書ワークベンチ
+- **CLI サブコマンド拡張**: `sorane gov`, `sorane send`, `sorane moji`, `sorane sites`, `sorane typeset`, `sorane sign` / `disarm`
 - **クロスリポ統合・E2E 検証**: Layer 0/1 クレート群のバージョン整合・契約テスト
 
 ## License

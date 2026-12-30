@@ -206,16 +206,16 @@ sequenceDiagram
   - [x] `sorane-dev/pdf` の `sorane-trust` 依存を `0.1.0 → 0.2.0` へ更新（`pdf#3` / `v0.2.0`）。
   - [x] `sorane-dev/xml` の `sorane-trust` / `sorane-pdf` 依存を `0.2.0` へ更新し `TrustListPool`・2段 LOTL→TSL・CAdES・eIDAS を統合（`xml#44` / `v1.3.0`）。
   - [x] `sorane-dev/docs` を `sorane-xml 1.2.0` / `sorane-mark 1.1.0` / `sorane-typeset 1.2.0` へ更新（`docs#636`）。
-  - [ ] `sorane-dev/docs` を `sorane-xml 1.3.0` / `sorane-typeset 1.3.0` へ更新し、`sorane-trust 0.2.x` 系へ一本化する。
-  - [ ] `sorane-dev/mikaki` の `@sorane/*` を `0.9.1 → 1.0.0` 系へ更新（`mikaki#401` リベース・CI 確認中）。
+  - [ ] `sorane-dev/docs` を `sorane-xml 1.3.0` / `sorane-typeset 1.3.0` へ更新し、`sorane-trust 0.2.x` 系へ一本化する（`docs#638` CI 確認中）。
+  - [x] `sorane-dev/mikaki` の `@sorane/*` を `0.9.1 → 1.0.0` 系へ更新（`mikaki#401` マージ済み）。
 - **Phase 1B（はみ出しクレートの既存リポ移管 — 詳細は [ADR-0002](adr/0002-phase1b-gov-and-trust-migration.md)）**
-  - `sorane-dev/xml` ワークスペースに `crates/sorane-gov` を追加し、`egov-filing` / `etax` / `egov-law` の機能を統合（重複 XMLDSig 署名も `sorane-xml` に統一）。
-  - `sorane-dev/trust` の workspace / optional feature に `sorane-pki` 由来の非 X.509 検査（OpenPGP / age / Sigstore / JWK / OpenSSH）および `c2pa_inspect` 相当を収容。
-  - `sorane-dev/pdf` に `pdfa_validation` / `pdf_redaction` 相当を取り込む（`docs` の `ibis-pdf` 本体は触らない）。
+  - [x] `sorane-dev/xml` ワークスペースに `crates/sorane-gov` を追加し、`egov-filing` / `etax` / `egov-law` を移管（`xml#48` マージ済み）。
+  - [x] `sorane-dev/trust` ワークスペースに `crates/sorane-trust-artifacts` を追加し、`sorane-pki` 由来の非 X.509 検査・暗号化（`keys` / `attestation` / `openpgp-sym` / `age`）を収容（`trust#9` マージ済み）。
+  - [ ] `sorane-dev/pdf` に `pdfa_validation` / `pdf_redaction` 相当を取り込む（`docs` の `ibis-pdf` 本体は触らない）。
 - **Phase 1C（`docs` 内の重複削減）**
-  - 移管完了した `docs` 側の重複クレート・`ibis-formats/src/` 独自モジュールを crates.io 消費の薄いアダプタに縮退させ、`upstream/main` との差分面積を最小化する。
+  - 移管完了した `docs` 側の重複クレート・`ibis-formats/src/` 独自モジュールを crates.io 公開後に薄いアダプタに縮退させ、`upstream/main` との差分面積を最小化する。
 
 ### Track 2: `sorane-dev/sorane`（統一 CLI / MCP / Studio）
-- **Phase 2A（基盤）**: 本リポに Rust workspace を構築し、Layer 0/1 クレートを束ねる統一 CLI `sorane` と統合 `sorane mcp`、`WorkspaceBackend` 抽象を実装する。
+- **Phase 2A（基盤 — 初期実装完了）**: 本リポに Rust workspace（`sorane-workspace`, `sorane-mcp`, `sorane-cli`）および CI を構築し、Layer 0 クレート（`mark` / `pdf` / `trust` / `xml`）を束ねる統一 CLI `sorane` と Sans-IO 統合 `sorane mcp`、`WorkspaceBackend` 抽象（`MemoryBackend` / `LocalFsBackend` / Cloudflare Artifacts 記述子）を実装した。
 - **Phase 2B（ローカル + PWA Studio）**: 静的 Strict-CSP SPA + Wasm UI（軽量 Markdown/OKF/Lawtext 編集 + `mark`/`typeset`/`pdf`/`xml`/`trust`/`moji` プレビュー・監査・文選明朝組込）と `sorane studio` ローカル Web サーバを実装する。
 - **Phase 2C（Cloudflare Deploy）**: `env.ARTIFACTS` バインディング、Git Smart-HTTP 書き込みヘルパ、`cf.artifacts.repo.pushed` 自動検査パイプライン、`mikaki` OIDC / Passkey 承認ゲートを統合する。

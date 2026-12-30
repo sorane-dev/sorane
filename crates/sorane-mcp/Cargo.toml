@@ -1,0 +1,18 @@
+[package]
+name = "sorane-mcp"
+description = "Sans-IO, wasm32-compatible unified Model Context Protocol (MCP) server exposing Sorane workspace, Markdown, XML, PDF, and X.509 trust tools."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sorane-mark = { version = "1.1.0", default-features = false }
+sorane-pdf = { version = "0.2.0", default-features = false }
+sorane-trust = { version = "0.2.1", default-features = false }
+sorane-workspace = { path = "../sorane-workspace" }
+sorane-xml = { version = "1.3.0", default-features = false }
