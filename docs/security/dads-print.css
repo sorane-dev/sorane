@@ -1,0 +1,470 @@
+/* Digital Agency Design System (DADS v2.1) print & PDF stylesheet for SORANE-SEC-STD */
+:root {
+  --dads-blue-900: #0017c1;
+  --dads-blue-1000: #00118f;
+  --dads-blue-50: #e8f1fe;
+  --dads-blue-100: #d9e6ff;
+  --dads-blue-200: #c5d7fb;
+  --dads-gray-900: #1a1a1a;
+  --dads-gray-700: #4d4d4d;
+  --dads-gray-200: #cccccc;
+  --dads-gray-50: #f2f2f2;
+  --dads-green-800: #197a4b;
+  --dads-orange-800: #c74700;
+  --dads-red-900: #ce0000;
+}
+
+body {
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  color: var(--dads-gray-900);
+  font-size: 9.8pt;
+  line-height: 1.65;
+}
+
+/* Cover page styling (fits cleanly on A4 Page 1) */
+@page cover {
+  margin: 18mm 16mm 16mm 16mm;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+[role="doc-cover"] {
+  page: cover;
+  break-after: page;
+  page-break-after: always;
+  border-top: 6pt solid var(--dads-blue-900);
+  padding-top: 12pt;
+}
+
+[role="doc-cover"] h1 {
+  font-size: 20pt;
+  line-height: 1.3;
+  border-bottom: 2.5pt solid var(--dads-blue-900);
+  padding-bottom: 6pt;
+  margin-top: 8pt;
+  margin-bottom: 8pt;
+  color: var(--dads-blue-1000);
+}
+
+[role="doc-cover"] h2 {
+  font-size: 10.2pt;
+  border-left: 3pt solid var(--dads-blue-900);
+  padding-left: 6pt;
+  margin-top: 10pt;
+  margin-bottom: 4pt;
+}
+
+[role="doc-cover"] table {
+  font-size: 8pt;
+  line-height: 1.35;
+  margin-block: 3pt 6pt;
+}
+
+[role="doc-cover"] th,
+[role="doc-cover"] td {
+  padding: 3pt 5pt;
+}
+
+[role="doc-cover"] td:first-child {
+  white-space: nowrap;
+}
+
+[role="doc-cover"] .sorane-lead {
+  padding: 7pt 10pt;
+  font-size: 9pt;
+  line-height: 1.48;
+  margin-block: 6pt 10pt;
+}
+
+[role="doc-cover"] .sorane-informative {
+  padding: 6pt 9pt;
+  font-size: 7.9pt;
+  line-height: 1.42;
+  margin-top: 8pt;
+}
+
+.cover-meta-bar {
+  display: block;
+  margin-bottom: 6pt;
+  font-size: 8.5pt;
+  line-height: 1.5;
+}
+
+.cover-doc-id,
+.cover-status-badge,
+.cover-class-badge {
+  display: inline;
+  padding: 2pt 6pt;
+  border-radius: 3px;
+  font-weight: 700;
+  margin-right: 6pt;
+}
+
+.cover-doc-id {
+  background: var(--dads-blue-900);
+  color: #ffffff;
+  font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+}
+
+.cover-status-badge {
+  background: #fff3e6;
+  color: var(--dads-orange-800);
+  border: 1pt solid var(--dads-orange-800);
+}
+
+.cover-class-badge {
+  background: var(--dads-blue-50);
+  color: var(--dads-blue-1000);
+  border: 1pt solid var(--dads-blue-200);
+}
+
+.cover-subtitle {
+  font-size: 10pt;
+  line-height: 1.55;
+  color: var(--dads-gray-700);
+  background: var(--dads-blue-50);
+  border-left: 4pt solid var(--dads-blue-900);
+  padding: 8pt 10pt;
+  margin: 8pt 0 12pt 0;
+  border-radius: 3px;
+}
+
+.cover-version-policy {
+  font-size: 8.2pt;
+  line-height: 1.48;
+  color: var(--dads-gray-700);
+  background: var(--dads-gray-50);
+  border: 1pt solid var(--dads-gray-200);
+  padding: 6pt 8pt;
+  border-radius: 3px;
+  margin-top: 8pt;
+}
+
+.cover-footer-note {
+  font-size: 7.9pt;
+  line-height: 1.45;
+  color: var(--dads-gray-700);
+  border-top: 1pt solid var(--dads-blue-200);
+  padding-top: 6pt;
+  margin-top: 10pt;
+}
+
+h1 {
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  font-weight: 700;
+  color: var(--dads-blue-1000);
+  border-bottom: 3px solid var(--dads-blue-900);
+  padding-bottom: 6pt;
+  margin-top: 0;
+  margin-bottom: 12pt;
+  font-size: 19pt;
+  line-height: 1.35;
+}
+
+h2 {
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  font-weight: 700;
+  color: var(--dads-blue-1000);
+  border-left: 4px solid var(--dads-blue-900);
+  padding-left: 8pt;
+  margin-top: 16pt;
+  margin-bottom: 8pt;
+  font-size: 13pt;
+  line-height: 1.4;
+}
+
+h3 {
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  font-weight: 700;
+  color: var(--dads-gray-900);
+  margin-top: 12pt;
+  margin-bottom: 5pt;
+  font-size: 10.8pt;
+}
+
+a {
+  color: var(--dads-blue-900);
+}
+
+code, pre, kbd, samp {
+  font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+}
+
+code {
+  background: var(--dads-gray-50);
+  border: 1px solid #e6e6e6;
+  border-radius: 3px;
+  padding: 0 2pt;
+  font-size: 0.9em;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 8.6pt;
+  line-height: 1.45;
+  margin-block: 8pt;
+}
+
+th {
+  background: var(--dads-blue-50);
+  color: var(--dads-blue-1000);
+  font-weight: 700;
+  border: 1px solid var(--dads-blue-200);
+  padding: 4pt 5pt;
+  text-align: left;
+  vertical-align: top;
+}
+
+td {
+  border: 1px solid #d9d9d9;
+  padding: 4pt 5pt;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+figure table,
+figure th,
+figure td,
+.sorane-bilingual-table th,
+.sorane-bilingual-table td {
+  text-align: left;
+}
+
+tbody tr:nth-child(even) td {
+  background: #fafafa;
+}
+
+.sorane-lead {
+  background: var(--dads-blue-50);
+  border-left: 4px solid var(--dads-blue-900);
+  padding: 10pt 12pt;
+  border-radius: 4px;
+  color: var(--dads-gray-900);
+}
+
+.sorane-card {
+  background: #ffffff;
+  border: 1px solid var(--dads-blue-200);
+  border-top: 3px solid var(--dads-blue-900);
+  border-radius: 4px;
+  padding: 8pt 10pt;
+}
+
+.sorane-card-title {
+  color: var(--dads-blue-1000);
+  font-weight: 700;
+  margin-bottom: 4pt;
+}
+
+.sorane-policy-card {
+  background: #ffffff;
+  border: 1px solid var(--dads-blue-200);
+  border-left: 4px solid var(--dads-blue-900);
+  border-radius: 4px;
+  padding: 7pt 10pt;
+  margin-bottom: 7pt;
+}
+
+.sorane-policy-title {
+  color: var(--dads-blue-1000);
+  margin: 0 0 3pt 0;
+  font-size: 9.8pt;
+}
+
+.sorane-policy-id {
+  background: var(--dads-blue-900);
+  color: #ffffff;
+  padding: 1pt 5pt;
+  border-radius: 3px;
+  font-family: "Noto Sans Mono CJK JP", "Noto Sans Mono", monospace;
+  font-size: 8pt;
+  margin-right: 4pt;
+}
+
+.sorane-requirement {
+  background: #f8faff;
+  border: 1px solid var(--dads-blue-200);
+  border-left: 4px solid var(--dads-blue-900);
+  border-radius: 4px;
+  margin-block: 7pt;
+}
+
+.sorane-requirement.sorane-req-should,
+.sorane-requirement.sorane-req-should-not,
+.sorane-requirement.sorane-req-recommended {
+  border-left-color: var(--dads-orange-800);
+  background: #fffaf5;
+}
+
+.sorane-req-header,
+.sorane-issue-header,
+.sorane-normativity-header,
+.sorane-algo-header {
+  display: block;
+  background: var(--dads-blue-50);
+  border-bottom: 1px solid var(--dads-blue-200);
+  padding: 5pt 8pt;
+  font-size: 8.2pt;
+  line-height: 1.75;
+}
+
+.sorane-issue-header {
+  background: #fff3e6;
+  border-bottom: 1px solid #f4c89b;
+}
+
+.sorane-normativity-header {
+  background: transparent;
+  border-bottom: 1px solid var(--dads-gray-200);
+  padding: 0 0 4pt 0;
+  margin-bottom: 5pt;
+}
+
+.sorane-req-id,
+.sorane-req-level,
+.sorane-req-title,
+.sorane-req-chip,
+.sorane-req-basis,
+.sorane-req-meta,
+.sorane-issue-id,
+.sorane-issue-status,
+.sorane-issue-title,
+.sorane-issue-owner,
+.sorane-algo-badge,
+.sorane-algo-id,
+.sorane-normativity-badge,
+.sorane-normativity-title {
+  display: inline;
+  white-space: normal;
+  margin-right: 5pt;
+}
+
+.sorane-req-level {
+  background: var(--dads-blue-900);
+  color: #ffffff;
+  border: none;
+  border-radius: 3px;
+  padding: 1pt 5pt;
+  font-size: 7.4pt;
+  font-weight: 700;
+}
+
+.sorane-requirement.sorane-req-should .sorane-req-level {
+  background: var(--dads-orange-800);
+}
+
+.sorane-req-chip {
+  background: #ffffff;
+  border: 1px solid var(--dads-blue-200);
+  border-radius: 3px;
+  padding: 0.5pt 4pt;
+  font-size: 7.4pt;
+  color: var(--dads-gray-700);
+}
+
+.sorane-normativity-badge {
+  background: var(--dads-gray-50);
+  border: 1px solid var(--dads-gray-200);
+  color: var(--dads-gray-700);
+  font-size: 7.4pt;
+  font-weight: 700;
+  padding: 1pt 5pt;
+  border-radius: 3px;
+}
+
+.sorane-issue-status {
+  background: var(--dads-orange-800);
+  color: #ffffff;
+  font-size: 7.4pt;
+  font-weight: 700;
+  padding: 1pt 5pt;
+  border-radius: 3px;
+}
+
+.sorane-informative {
+  background: var(--dads-gray-50);
+  border: 1px solid var(--dads-gray-200);
+  border-left: 4px solid var(--dads-blue-900);
+  border-radius: 4px;
+  padding: 8pt 10pt;
+}
+
+.sorane-algorithm {
+  background: #f8faff;
+  border: 1px solid var(--dads-blue-200);
+  border-left: 4px solid var(--dads-blue-1000);
+  border-radius: 4px;
+}
+
+.sorane-issue {
+  background: #fffaf5;
+  border: 1px solid #f4c89b;
+  border-left: 4px solid var(--dads-orange-800);
+  border-radius: 4px;
+}
+
+.sorane-steps {
+  border-left: 3px solid var(--dads-blue-900);
+  padding-left: 10pt;
+}
+
+figure {
+  margin: 8pt 0;
+  text-align: center;
+}
+
+figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+figcaption {
+  font-size: 8.4pt;
+  color: var(--dads-gray-700);
+  margin-top: 3pt;
+}
+
+/* Print-safe DADS-harmonized syntax highlighting for code blocks */
+pre.sorane-code {
+  background: #f8faff;
+  border: 1px solid var(--dads-blue-200);
+  border-radius: 4px;
+  padding: 6pt 8pt;
+  font-size: 8.2pt;
+  line-height: 1.5;
+  color: var(--dads-gray-900);
+}
+
+pre.sorane-code code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+.sorane-code-line {
+  display: inline;
+  padding-inline: 0;
+  margin-inline: 0;
+}
+
+.sorane-code-line-hl {
+  display: inline;
+  background-color: #d9e6ff;
+}
+
+.hl-kw { color: #7c1999; font-weight: 700; }
+.hl-ty { color: #004c99; }
+.hl-str { color: #197a4b; }
+.hl-num { color: #b44100; }
+.hl-cm { color: #595959; font-style: italic; }
+.hl-fn { color: #0017c1; font-weight: 600; }
+.hl-attr { color: #0d6e6e; }
+.hl-tag { color: #b30000; }
+.hl-add { color: #145e3a; background-color: #e6f4ec; }
+.hl-del { color: #a10000; background-color: #fde8e8; }
+.hl-hdr { color: #0017c1; font-weight: 700; }

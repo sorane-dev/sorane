@@ -1,0 +1,213 @@
+id: SORANE-SEC-GL-SLIDES
+title: AI駆動型セキュア設計・開発ガイドライン
+subtitle: AI-Driven Secure-by-Design Architecture & Engineering Guidelines
+tagline: 図解で読むデータ・システムライフサイクル、ゼロトラスト、AI 俊敏防御、サプライチェーン保全、暗号アジリティー
+owner: Security Architecture Working Group
+positioning: "Sorane プロジェクト内部規範（Normative） ／ 外部参考利用（Informative）"
+full_guideline_url: "../toc.html"
+full_pdf_url: "../sorane-security-standard.pdf"
+slides_pdf_url: "./sorane-security-slides.pdf"
+site_url: "/security.html"
+
+slides:
+  - kind: cover
+    section: COVER
+    title: "AI駆動型セキュア設計・開発ガイドライン"
+    subtitle: "AI-Driven Secure-by-Design Architecture & Engineering Guidelines"
+    lead: "データ最小化・ゼロトラスト・セキュア実装・AI による俊敏な脆弱性修正・サプライチェーン保全・暗号アジリティーを、全 25 図のビジュアルで俯瞰するエグゼクティブ＆エンジニア向けスライドデッキ"
+    points:
+      - "位置づけ: Sorane プロジェクト内部規範（Normative）／ 外部組織による参考利用（Informative）"
+      - "参照標準: デジタル庁 DS シリーズ（DS-200/310/511/512/920 等）および米英欧国際標準（NIST・CISA・NCSC・EU CRA・OWASP）"
+      - "分離設計: 本編で不変の原則・規範要件を定義し、国内外比較（付録 A）と現行技術パラメータ（付録 B）を分離"
+
+  - section: "まえがき｜全体構成"
+    title: "なぜ今このガイドラインか：4 つの構造変化と全体構成"
+    figure: "図 0.1"
+    takeaway: "境界防御・人手パッチ・特定クラウド前提から脱却し、原則（本編 9 章）と現行値（付録 B）を分離して継続維持する。"
+    points:
+      - "4 つの構造変化: ① マルチクラウド・供給網複雑化、② AI 駆動開発と攻撃高速化、③ データ集中保管リスク、④ 量子計算機による暗号危殆化"
+      - "構成原則: 特定のクラウド事業者や製品に依存せず、機械可読証跡（OSCAL / SBOM / CBOM / SARIF）で適合を検証"
+
+  - section: "第1章｜基本理念・脅威モデル"
+    title: "自動化・自律 AI 攻撃を含む現代的攻撃チェーンと 5 段階遮断"
+    figure: "図 1.1"
+    takeaway: "侵入を前提に『公開面を削り、平文を持たず、被害半径を最小化し、機械速度で塞ぐ』多層防御を敷く。"
+    points:
+      - "4 大憲章: データ最小化・ローカル完結（Zero-Upload）、コンテンツ非実行、AI 俊敏防御、暗号アジリティー"
+      - "自律型 AI による高速偵察・Dead API 発掘・脆弱性連鎖も想定脅威に組み込み、各段で構造的に遮断"
+
+  - section: "第2章｜データ管理・最小化"
+    title: "データ分類 4 区分（PUBLIC〜RESTRICTED）と TLP・保護統制"
+    figure: "図 2.1"
+    takeaway: "すべてのデータに機密区分と TLP 2.0 を付与し、未分類は CONFIDENTIAL 相当でフェイルクローズする。"
+    points:
+      - "データ最小化 5 原則: 非収集優先・端末完結（Zero-Upload）・目的限定・保存期限強制・非信頼基盤上の平文ゼロ"
+      - "CONFIDENTIAL 以上は CMEK / E2EE・閉域 ZDR のみ許可、サーバ平文処理が不可欠な場合は TEE 隔離を適用"
+
+  - section: "第2章｜データライフサイクル"
+    title: "情報資産ライフサイクルと暗号学的消去（Crypto-Shredding）"
+    figure: "図 2.2"
+    takeaway: "収集要否の判定から台帳登録・シャドーデータ突合・TTL 監視・鍵破棄・非 PII 消去証跡までを自動化・循環させる。"
+    points:
+      - "全情報資産（データ・鍵・コード・ログ・AI 資産）を機械可読台帳で棚卸しし、四半期ごとに実ストレージと突合"
+      - "TTL 到来時は論理削除＋暗号鍵破棄（Crypto-Shredding）でバックアップ含め復元不能化し、非 PII 証跡を WORM 記録"
+
+  - section: "第3章｜システム構築・信頼境界"
+    title: "5 ゾーン抽象信頼境界とマルチ CSP データフロー"
+    figure: "図 3.1"
+    takeaway: "機密文書は端末内 Wasm / CLI で完結し、クラウド側は暗号文リレー・隔離ワークスペース・KMS に責務分離する。"
+    points:
+      - "Client Zone は `connect-src 'none'` + Strict-CSP で平文の外部送信を構造的に遮断"
+      - "DS-310 整合: 責任共有・ISMAP 等第三者評価・データレジデンシー・出口戦略（データ返還と暗号学的消去）を明文化"
+
+  - section: "第3章｜本人確認・トークン・最小特権"
+    title: "本人確認（IAL/AAL）・端末健全性・送信者制限トークン・JIT/ZSP"
+    figure: "図 3.2"
+    takeaway: "厳格な本人確認（DS-511/512）と端末検証（DS-210）に、送信者制限トークンと常時特権ゼロ（ZSP）を組み合わせる。"
+    points:
+      - "開発者・本番運用者は IAL3 + フィッシング耐性 MFA（AAL3 / Passkey）を必須とし、セッション乗っ取りを DPoP / mTLS で遮断"
+      - "本番特権は常時付与せず（ZSP）、職務分離（SoD）・2 名承認付き JIT（TTL 1h）と四半期再認証・JML 即時失効で統制"
+
+  - section: "第3章｜使用中データ保護（TEE）"
+    title: "Confidential Computing（TEE）と条件付き KMS 鍵解放"
+    figure: "図 3.3"
+    takeaway: "やむを得ずサーバ側で CONFIDENTIAL 以上の平文を扱う場合は、ハードウェア TEE とリモートアテステーションで保護する。"
+    points:
+      - "通信時（TLS）・保管時（CMEK/E2EE）に加え、暗号化メモリ（SEV-SNP / TDX 等）でハイパーバイザ・CSP 運用者からも隔離"
+      - "ハードウェア計測値とダイジェスト固定イメージの検証に合格したワークロードにのみ Cloud KMS から復号鍵を解放"
+
+  - section: "第3章｜監査ログ・CRSA・復旧レジリエンス"
+    title: "運用レジリエンス循環ループ（WORM ログ → CRSA → 復旧訓練）"
+    figure: "図 3.4"
+    takeaway: "改ざん不能な監査ログ・常時公開面診断（ASM/CSPM）・イミュータブルバックアップ復元訓練で侵害耐性を維持する。"
+    points:
+      - "DS-222: 構造化 JSON・UTC 同期ログを別権限 WORM ストアへリアルタイム転送（PII 非含有）"
+      - "DS-211 / DS-220: Dead API を 14 日以内に撤去し、年 1 回以上のクリーン環境リストア訓練で RPO/RTO を実測"
+
+  - section: "第4章｜セキュアコーディング"
+    title: "境界付きパーサ & CDR 無害化パイプライン（Fail-Closed）"
+    figure: "図 4.1"
+    takeaway: "XML / PDF / ZIP / Markdown 等の非信頼入力は、予算上限と危険要素除去（CDR）を経て型安全 IR へ正規化する。"
+    points:
+      - "メモリ安全言語（Rust 推奨、`#![forbid(unsafe_code)]`・Sans-IO・パニックゼロ）と定数時間比較・Zeroize を徹底"
+      - "サイズ・再帰深度・展開倍率・ステップ上限を超えた入力や DTD/XXE/Zip Slip/Shadow Attack は即座に `Err` で遮断"
+
+  - section: "第4章｜検証駆動開発"
+    title: "シフトレフト多段検証ゲート（静的解析・ファズ・SARIF）"
+    figure: "図 4.2"
+    takeaway: "実装から PR マージまでの全段に決定的テスト・敵対的ファズ・SARIF 2.1.0 ゼロゲートを配置する。"
+    points:
+      - "警告ゼロ（`clippy -D warnings`・IaC 静的検査）と境界値・展開爆弾の敵対的ファジングを全 PR で自動実行"
+      - "高重大度 SARIF 検出や未登録暗号の CBOM ドリフトがある場合はマージを自動ブロック"
+
+  - section: "第5章｜AI 俊敏脆弱性修正"
+    title: "AI 自動修復 Arazzo ワークフロー（検知から VEX 公開まで）"
+    figure: "図 5.1"
+    takeaway: "振る舞い検知（Sigma）と検証済み FEEL 決定表でトリアージし、隔離フォークでの AI パッチ生成と 4 重検証を自動連鎖させる。"
+    points:
+      - "AI 修正エージェントには本番鍵・本流書込権限を一切与えず、TTL 1,800 秒の短命隔離フォーク内に限定"
+      - "4 重ゲート: ① 再現 PoC 回帰テスト、② ファズ・全テスト通過、③ 静的解析・CBOM 通過、④ 人間 Passkey 承認"
+
+  - section: "第5章｜マシン速度インシデント対応"
+    title: "42 分完結インシデント対応シミュレーション"
+    figure: "図 5.2"
+    takeaway: "Critical 脆弱性のパッチ準備 60 分以内（OpenSLO 99%）を、半期ごとの実測シミュレーション訓練で検証する。"
+    points:
+      - "10:00 の高頻度プロービング検知から、10:05 暫定封じ込め、10:18 AI パッチ・回帰テスト提出、10:42 SLSA L3 リリース＆VEX 公開までを実証"
+      - "FEEL 決定表（`DT-VULN-TRIAGE`）は CI で 7/7 テストケースを自動検証し、判断の曖昧さを排除"
+
+  - section: "第5章｜脆弱性診断・EU CRA 報告"
+    title: "脆弱性診断・AI 修正・再診断（DS-221）・EU CRA 報告ループ"
+    figure: "図 5.3"
+    takeaway: "第三者脆弱性診断と再診断（リテスト合格）で実環境不備を潰し、積極悪用時は EU CRA 期限内で確実に報告する。"
+    points:
+      - "DS-221: 初回公開前・大規模改修時・年 1 回以上の Web/API/基盤診断と、修正後の再診断合格を必須化"
+      - "EU CRA Art. 14: 積極悪用認知から 24 時間早期警戒・72 時間脆弱性通知・14 日最終報告を機械可読 VEX と連動"
+
+  - section: "第6章｜自律 AI セキュリティ"
+    title: "OWASP Agentic Top 10（ASI01–ASI10）防御カバレッジ"
+    figure: "図 6.1"
+    takeaway: "非実行 IR・MCP 最小権限・短命フォーク・隔離実行・監査停止の 5 防御層で Agentic AI 特有の 10 大脅威を網羅する。"
+    points:
+      - "間接プロンプト注入（ASI01）・ツール誤用（ASI02）・権限濫用（ASI03）・暴走（ASI10）を構造的に多層カバー"
+      - "DS-920 / NIST SP 800-218A 整合: 高リスク AI 審査、学習不使用（ZDR）契約、CycloneDX 1.6 AI BOM で来歴を管理"
+
+  - section: "第6章｜AI エージェント統治構造"
+    title: "自律 AI エージェント隔離実行・Passkey 承認・Kill-on-Anomaly"
+    figure: "図 6.2"
+    takeaway: "人間とエージェントの資格を完全分離し、AI の自己承認を禁止、異常挙動検知時はトークンを即時失効する。"
+    points:
+      - "MCP ツールは `readOnlyHint` / `destructiveHint` と JSON Schema を強制し、A2A は署名付き Agent Card + 短命 OAuth 2.1 で認証"
+      - "最大ステップ数・トークン予算のハードリミットとサーキットブレーカにより無限再帰・暴走を防止"
+
+  - section: "第7章｜サプライチェーン保全"
+    title: "SLSA v1.1 Build Level 3 リリースパイプライン DAG"
+    figure: "図 7.1"
+    takeaway: "全 Action の 40 桁 SHA ピン留め・再現可能ビルド・独立 Observer 署名によりビルド基盤改ざんを防止する。"
+    points:
+      - "DS-202 整合: IaC 静的検査・CI ランナー Egress 許可リスト・本番個人情報のテスト環境持ち込み禁止を徹底"
+      - "安定リリースごとに SBOM・CBOM・AI BOM・in-toto Provenance・耐量子リリース署名を自動生成"
+
+  - section: "第7章｜来歴検証・脆弱性流通"
+    title: "サプライチェーン来歴検証 & OSV / CSAF VEX 循環"
+    figure: "図 7.2"
+    takeaway: "利用者がオフラインで来歴と署名を検証でき、脆弱性発生時は VEX で非到達（not_affected）を迅速に伝達する。"
+    points:
+      - "RFC 9116 `security.txt` で脆弱性受付窓口を明示し、OSV 1.6.0 / OASIS CSAF 2.0 VEX で機械可読な影響判定を配信"
+      - "強いコピーレフトのコア層逆流防止と `cargo build --locked` / `cargo deny` による依存関係ロックを強制"
+
+  - section: "第8章｜暗号アジリティー原則"
+    title: "暗号アジリティー抽象アーキテクチャ（原則と実装プロファイルの分離）"
+    figure: "図 8.1"
+    takeaway: "業務コードからアルゴリズム名を排除し、外部プロファイル（付録 B）で切替可能とし、署名整合性と PKI 検証を型分離する。"
+    points:
+      - "HNDL（機密性）はハイブリッド耐量子鍵交換を最優先し、同一エンベロープ内での古典単独併存ラップを禁止"
+      - "ダウングレード拒否と多数学基盤（Algorithmic Diversity）により、単一アルゴリズム危殆化時の即時移行を保証"
+
+  - section: "第8章｜鍵ライフサイクル"
+    title: "鍵ライフサイクル・ゼロダウンタイムローテーション＆3 段階サンセット"
+    figure: "図 8.2"
+    takeaway: "CBOM 台帳と CI ドリフトゲートで暗号資産を可視化し、警告→新規遮断→実行拒否の 3 段階と緊急切替訓練で移行する。"
+    points:
+      - "鍵用途分離（暗号/署名/認証/ラップ）と、新規生成＝新鍵のみ・検証＝新旧デュアル受入のゼロダウンタイム切替"
+      - "半期・年次の Crypto-Agility Drill でプロファイル切替・再署名・再暗号化の所要時間を実測"
+
+  - section: "第8章｜2026–2035 ロードマップ"
+    title: "暗号アジリティーおよび国際移行マイルストーン（2026–2035）"
+    figure: "図 8.3"
+    takeaway: "EU CRA（2026–2027）・NIST IR 8547 / UK NCSC / EU ロードマップ（2030–2035）に先回りした段階移行を計画する。"
+    points:
+      - "2026–2028: CBOM 全リポジトリ整備・ハイブリッド KEM・耐量子リリース署名標準化"
+      - "2030–2035: 古典鍵交換・署名の段階サンセット（非推奨 → 禁止）と長期署名の耐量子タイムスタンプ更新"
+
+  - section: "第9章｜システムライフサイクル"
+    title: "システムライフサイクル全体（DS-200 7 工程ゲート）と納品成果物"
+    figure: "図 9.2"
+    takeaway: "企画・調達から設計・実装・検証・リリース・運用・廃棄まで 7 工程ゲートと 23 種の納品成果物（DLV-01〜23）を一貫管理する。"
+    points:
+      - "設計書・基盤構成図・DPIA・情報資産台帳・SBOM/CBOM/AI BOM・SLSA 証跡・再診断合格書・消去証跡を工程別に標準化"
+      - "適合判定は規範要件と機械可読証跡の達成有無のみで評価し、特定ベンダー・特定スタックの採用を条件としない"
+
+  - section: "第9章｜ガバナンス・監査サイクル"
+    title: "継続的ガバナンス・監査・訓練サイクルと例外承認（Waiver）"
+    figure: "図 9.1"
+    takeaway: "全 PR/リリース・四半期・半期・年次の 4 周期で点検と訓練を回し、基準と実装の乖離を防ぐ。"
+    points:
+      - "四半期: 情報資産棚卸し・全権限再認証・Dead API・CA/LOTL 照合 ／ 半期: 42 分修正・暗号消去・暗号切替訓練 ／ 年次: クリーン復旧訓練・標準改訂"
+      - "例外承認（Waiver）は技術的理由・代替統制・最長 90 暦日の期限を明記し、責任者の MFA 署名付きで管理"
+
+  - section: "付録 A｜EU CRA スケジュール"
+    title: "EU Cyber Resilience Act（CRA）段階的施行タイムライン"
+    figure: "図 A.1"
+    takeaway: "2026 年 9 月の ENISA SRP 義務報告開始と 2027 年 12 月の全面適用・CE 適合要求に完全準拠する体制を整える。"
+    points:
+      - "本編の AI 俊敏修正（第5章）・SBOM / SLSA / VEX（第7章）と連動し、24h / 72h / 14d の法定報告を自動化"
+      - "デジタル庁 DS シリーズ・NIST SSDF / CSF 2.0・UK NCSC・GDPR との対応表および OSCAL 1.1.2 統制カタログを付録 A に集約"
+
+  - section: "付録 A・B｜到達度と公開・参照"
+    title: "国際最高水準 6 領域のカバー率と公開リファレンス"
+    figure: "図 A.2"
+    takeaway: "現行設計（2026.12）から 2027.12 目標水準へ継続改善し、全文書・機械可読仕様を sorane.dev で一元公開する。"
+    points:
+      - "本編 PDF（93 ページ・PDF/A-3b + UA-1）・EPUB 3.3・WebPub HTML・技術パラメータシート（付録 B）・OSCAL / spec-ir.json を一括生成"
+      - "公開窓口: https://sorane.dev/security.html（Web スライド / 16:9 PDF スライド / ガイドライン全文 / 機械可読証跡）"

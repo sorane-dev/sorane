@@ -16,8 +16,10 @@
 | [docs/docs-audit.md](docs/docs-audit.md) | `sorane-dev/docs`（`sorane` ブランチ `730059b5`）対 `upstream/main`（`ibis-office v0.8.14` / `b500bf0f`）の実測棚卸し・移行計画 |
 | [docs/manual/spec-suite.toml](docs/manual/spec-suite.toml) | Sorane Stack マニュアル & API リファレンス（`sorane-mark --spec-suite` + `sorane-typeset` で HTML / PDF/A-3b+UA-1 / EPUB 3.3 を生成） |
 | [scripts/build-manual.sh](scripts/build-manual.sh) | マニュアル一括ビルドスクリプト（`./scripts/build-manual.sh dist/manual`） |
-| [docs/security/spec-suite.toml](docs/security/spec-suite.toml) | AI駆動型セキュア設計・開発ガイドライン `SORANE-SEC-GL`（表紙＋まえがき＋全10章、DS シリーズ下書き構成・外部 Informative / Sorane 適用 Normative、納品成果物一覧、マルチ CSP・PQC・データ最小化） |
-| [scripts/build-security-standard.sh](scripts/build-security-standard.sh) | セキュリティ基準一括ビルド & 検証スクリプト（WebPub / `spec-ir.json` / 依存グラフ / AI Markdown / FEEL 決定表検証 / SARIF / PDF/A-3b+UA-1 / EPUB 3.3） |
+| [docs/security/spec-suite.toml](docs/security/spec-suite.toml) | AI駆動型セキュア設計・開発ガイドライン `SORANE-SEC-GL`（表紙＋まえがき＋本編全9章＋付録 A・B、Sorane 内部規範・DS/国際標準参照・守るべき基準一覧・納品成果物一覧・技術パラメータシート） |
+| [scripts/build-security-standard.sh](scripts/build-security-standard.sh) | セキュリティ基準一括ビルド & 検証スクリプト（WebPub / `spec-ir.json` / 依存グラフ / AI Markdown / FEEL 決定表検証 / SARIF / PDF/A-3b+UA-1 / EPUB 3.3 / スライドデッキ） |
+| [docs/security/slides/deck.yaml](docs/security/slides/deck.yaml) | `SORANE-SEC-GL` ビジュアルスライドデッキ定義（表紙＋全 24 図・16:9 PDF / Strict-CSP Web デッキ / Marp Markdown） |
+| [scripts/build-security-slides.sh](scripts/build-security-slides.sh) | スライドデッキ単体ビルドスクリプト（ビルド済みガイドライン HTML から DADS SVG 図版を抽出して 16:9 PDF・Web デッキを生成） |
 | [crates/sorane-workspace](crates/sorane-workspace/Cargo.toml) | `WorkspaceBackend` 抽象（`MemoryBackend`、`LocalFsBackend`、Cloudflare Artifacts 記述子、`wasm32-unknown-unknown` 対応） |
 | [crates/sorane-mcp](crates/sorane-mcp/Cargo.toml) | Sans-IO 統合 MCP サーバ `McpServer`（`workspace_list`/`read`, `mark_render`/`lint`, `xml_audit`, `pdf_audit`, `trust_inspect_x509`, `faq_diff_sources`/`lint`/`eval`/`propose`、`wasm32-unknown-unknown` 対応） |
 | [crates/sorane-cli](crates/sorane-cli/Cargo.toml) | 統一 Rust CLI `sorane`（`info`, `audit`, `verify x509`, `render`, `lint`, `faq {diff|lint|eval|propose}`, `mcp`） |

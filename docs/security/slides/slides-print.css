@@ -1,0 +1,196 @@
+/* 16:9 Widescreen PDF Slide Deck stylesheet for sorane-typeset (DADS v2.1) */
+@page {
+  size: 297mm 167mm;
+  margin: 10mm 14mm 11mm 14mm;
+  @top-left {
+    content: "SORANE-SEC-GL";
+    font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    font-size: 7.5pt;
+    color: #4d4d4d;
+  }
+  @top-center {
+    content: "TLP:CLEAR";
+    font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+    font-size: 7pt;
+    font-weight: 700;
+    color: #ffffff;
+    background-color: #1a1a1a;
+    padding: 1pt 6pt;
+  }
+  @bottom-left {
+    content: "AI駆動型セキュア設計・開発ガイドライン｜スライドデッキ";
+    font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    font-size: 7.2pt;
+    color: #4d4d4d;
+  }
+  @bottom-center {
+    content: "TLP:CLEAR";
+    font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+    font-size: 7pt;
+    font-weight: 700;
+    color: #ffffff;
+    background-color: #1a1a1a;
+    padding: 1pt 6pt;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #0017c1;
+  }
+}
+
+@page :first {
+  margin: 12mm 16mm 12mm 16mm;
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
+  color: #1a1a1a;
+  font-size: 9.2pt;
+  line-height: 1.46;
+  background: transparent;
+}
+
+.slide {
+  break-after: page;
+  page-break-after: always;
+}
+
+.slide:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+.slide-cover {
+  border-top: 6pt solid #0017c1;
+  padding-top: 10pt;
+}
+
+.cover-meta {
+  font-family: "Noto Mono", "Noto Sans Mono CJK JP", monospace;
+  font-size: 8.5pt;
+  font-weight: 700;
+  color: #0017c1;
+  margin: 0 0 8pt 0;
+}
+
+.slide-cover h1 {
+  font-size: 24pt;
+  line-height: 1.25;
+  color: #00118f;
+  border-bottom: 3pt solid #0017c1;
+  padding-bottom: 8pt;
+  margin: 0 0 6pt 0;
+}
+
+.cover-en {
+  font-size: 12pt;
+  font-weight: 700;
+  color: #4d4d4d;
+  margin: 0 0 12pt 0;
+}
+
+.cover-lead {
+  background: #e8f1fe;
+  border-left: 4pt solid #0017c1;
+  padding: 9pt 12pt;
+  font-size: 10pt;
+  line-height: 1.55;
+  margin: 0 0 12pt 0;
+}
+
+.cover-points {
+  margin: 0 0 12pt 0;
+  padding-left: 16pt;
+  font-size: 9.2pt;
+  line-height: 1.55;
+}
+
+.cover-points li {
+  margin-bottom: 4pt;
+}
+
+.cover-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.2pt;
+  margin-top: 6pt;
+}
+
+.cover-table th {
+  background: #e8f1fe;
+  color: #00118f;
+  border: 1px solid #c5d7fb;
+  padding: 4pt 6pt;
+  text-align: left;
+  width: 20%;
+}
+
+.cover-table td {
+  border: 1px solid #cccccc;
+  padding: 4pt 6pt;
+  text-align: left;
+}
+
+.slide-kicker {
+  font-size: 8pt;
+  font-weight: 700;
+  color: #0017c1;
+  margin: 0 0 2pt 0;
+}
+
+.slide h2 {
+  font-size: 14.5pt;
+  line-height: 1.25;
+  color: #00118f;
+  border-left: 4pt solid #0017c1;
+  padding-left: 8pt;
+  margin: 0 0 5pt 0;
+}
+
+.slide-takeaway {
+  background: #e8f1fe;
+  border-left: 3pt solid #0017c1;
+  padding: 4pt 8pt;
+  font-size: 8.8pt;
+  line-height: 1.4;
+  margin: 0 0 6pt 0;
+}
+
+.slide-figure {
+  text-align: center;
+  margin: 4pt 0 5pt 0;
+}
+
+.slide-figure img {
+  max-width: 100%;
+  max-height: 78mm;
+  width: auto;
+  height: auto;
+}
+
+.slide-figcaption {
+  font-size: 7.5pt;
+  color: #4d4d4d;
+  margin: 2pt 0 0 0;
+}
+
+.slide-points {
+  margin: 4pt 0 0 0;
+  padding-left: 15pt;
+  font-size: 8.3pt;
+  line-height: 1.4;
+}
+
+.slide-points li {
+  margin-bottom: 2.5pt;
+}

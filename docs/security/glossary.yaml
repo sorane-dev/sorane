@@ -1,0 +1,120 @@
+sans-io:
+  title: "Sans-IO"
+  description: "外部 I/O・時刻・乱数をコア内部に持たず呼び出し側から注入する設計"
+  href: "https://sorane.dev/manual/overview/chapters/01-introduction.html"
+cdr:
+  title: "CDR"
+  description: "Content Disarm & Reconstruction: 危険要素の静的除去と安全な再構築"
+  href: "https://sorane.dev/manual/xml/chapters/05-api-xml.html"
+agentic-attack:
+  title: "自律型 AI 攻撃基盤"
+  description: "LLM マルチエージェントが偵察から侵入・横展開・窃取までをマシン速度で連鎖実行する攻撃形態"
+  href: "https://www.ic3.gov/"
+hndl:
+  title: "HNDL"
+  description: "Harvest Now, Decrypt Later: 現在傍受・保存した暗号文を将来の量子計算機で解読する脅威"
+  href: "https://csrc.nist.gov/projects/post-quantum-cryptography"
+tnfl:
+  title: "TNFL"
+  description: "Trust Now, Forge Later: 将来の量子計算機による署名偽造を見越した長期検証リスク"
+  href: "https://csrc.nist.gov/projects/post-quantum-cryptography"
+cbom:
+  title: "CBOM"
+  description: "Cryptography Bill of Materials: 暗号アルゴリズム・鍵・プロトコルを管理する CycloneDX 台帳"
+  href: "https://cyclonedx.org/capabilities/cbom/"
+slsa:
+  title: "SLSA"
+  description: "Supply-chain Levels for Software Artifacts (v1.1): ビルド来歴と成果物完全性の基準"
+  href: "https://slsa.dev/"
+pqc:
+  title: "PQC"
+  description: "Post-Quantum Cryptography: 量子計算機の攻撃に耐性を持つ耐量子計算機暗号 (FIPS 203/204/205)"
+  href: "https://csrc.nist.gov/projects/post-quantum-cryptography"
+x-wing:
+  title: "X-Wing"
+  description: "ML-KEM-768 と X25519 と SHA3-256 を結合したハイブリッド耐量子 KEM"
+  href: "https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/"
+authzen:
+  title: "AuthZEN"
+  description: "OpenID Foundation が策定する PDP/PEP 間認可プロトコル"
+  href: "https://openid.net/wg/authzen/"
+owner-vault:
+  title: "Owner Vault"
+  description: "WebAuthn PRF 等の端末内鍵から派生した鍵でクライアント側暗号化する個人保管庫方式（参照実装例: mikaki）"
+  href: "https://github.com/sorane-dev/mikaki"
+isolated-git-workspace:
+  title: "隔離 Git ワークスペース基盤"
+  description: "短命トークンと自動失効を備えた隔離 Git フォーク実行環境（例: Google Cloud Secure Source Manager、Cloudflare Artifacts、一時 Git worktree）"
+  href: "https://slsa.dev/"
+strict-csp:
+  title: "Strict-CSP"
+  description: "unsafe-inline / unsafe-eval を排した厳格な Content-Security-Policy 配信方式"
+  href: "https://web.dev/articles/strict-csp"
+vex:
+  title: "VEX"
+  description: "Vulnerability Exploitability eXchange: 脆弱性の実際の影響有無を機械可読で示す文書"
+  href: "https://www.cisa.gov/sbom"
+sbom:
+  title: "SBOM"
+  description: "Software Bill of Materials: ソフトウェア構成部品の機械可読台帳 (CycloneDX 1.6 / SPDX)"
+  href: "https://cyclonedx.org/"
+aibom:
+  title: "AI BOM"
+  description: "ML-BOM: モデル・評価データセット・評価指標・既知制約を機械可読で記録する台帳"
+  href: "https://cyclonedx.org/capabilities/mlbom/"
+lotl:
+  title: "LOTL"
+  description: "List of Trusted Lists: eIDAS における加盟国トラストリストの親ルートリスト"
+  href: "https://ec.europa.eu/tools/lotl/"
+data-minimization:
+  title: "データ最小化"
+  description: "Data Minimization: 目的達成に必要な最小限のデータのみを収集・処理・保持し不要になり次第直ちに消去する原則"
+  href: "https://gdpr-info.eu/art-5-gdpr/"
+crypto-shredding:
+  title: "暗号学的消去"
+  description: "Crypto-Shredding: 暗号化済みデータの復号鍵（DEK）を安全に破棄することでバックアップを含め復元不能にする消去手法"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-88/rev-1/final"
+tlp:
+  title: "TLP 2.0"
+  description: "Traffic Light Protocol 2.0: FIRST が定める情報共有範囲の 4 色ラベル体系（CLEAR / GREEN / AMBER / RED）"
+  href: "https://www.first.org/tlp/"
+cloud-kms:
+  title: "Cloud KMS / HSM"
+  description: "鍵生成・ローテーション・監査・暗号学的消去を担うマネージド鍵管理・ハードウェアセキュリティモジュール（例: Google Cloud KMS/HSM、AWS KMS）"
+  href: "https://csrc.nist.gov/projects/cryptographic-module-validation-program"
+confidential-computing:
+  title: "Confidential Computing"
+  description: "AMD SEV-SNP / Intel TDX 等のハードウェア TEE でメモリ上の使用中データを暗号化し、リモートアテステーションで実行環境の真正性を検証する技術"
+  href: "https://confidentialcomputing.io/"
+ial-aal-fal:
+  title: "IAL / AAL / FAL"
+  description: "DS-511/DS-512 および NIST SP 800-63-4 が定義する身元確認（IAL）・当人認証（AAL）・フェデレーション（FAL）の 3 保証レベル"
+  href: "https://pages.nist.gov/800-63-4/"
+dpop:
+  title: "DPoP"
+  description: "Demonstrating Proof of Possession (RFC 9449): クライアント秘密鍵による署名で OAuth 2.0 トークンを送信者制限するアプリケーション層方式"
+  href: "https://www.rfc-editor.org/rfc/rfc9449"
+zsp-jit:
+  title: "ZSP / JIT"
+  description: "Zero Standing Privileges / Just-in-Time: 平時の常時特権をゼロにし、承認済みの時間限定セッションのみ特権を付与する運用方式"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final"
+break-glass:
+  title: "Break-Glass"
+  description: "緊急時専用の分離特権口座。物理セキュリティキーの分割保管・利用時即時アラート・24時間以内の事後監査と鍵ローテーションを必須とする"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final"
+crsa:
+  title: "CRSA"
+  description: "常時リスク診断・対処（DS-211）: ASM・CSPM 等によりシステム・クラウド構成のリスクを継続的に診断・是正する枠組み"
+  href: "https://www.digital.go.jp/resources/standard_guidelines"
+asm-cspm:
+  title: "ASM / CSPM"
+  description: "Attack Surface Management（外部公開面の自動発見）と Cloud Security Posture Management（クラウド構成ミスの常時検知）"
+  href: "https://www.digital.go.jp/resources/standard_guidelines"
+ismap:
+  title: "ISMAP"
+  description: "政府情報システムのためのセキュリティ評価制度（Information system Security Management and Assessment Program）"
+  href: "https://www.ismap.go.jp/"
+device-posture:
+  title: "Device Posture"
+  description: "アクセス時に端末のディスク暗号化・OSパッチ・EDR稼働・管理端末登録等を検証するゼロトラスト統制（DS-210）"
+  href: "https://www.digital.go.jp/resources/standard_guidelines"
