@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Reusable isolated SLSA Build Level 3 Observer + checksum + optional PQC dual-signing +
+# GitHub Artifact Attestations (provenance, SBOM, CBOM) + GitHub Release publisher.
+name: Reusable SLSA L3 & PQC Release
+
+on:
+  workflow_call:
+    inputs:
+      artifact_name:
+        description: Artifact name containing release payloads to attest, sign, and publish
+        required: true
+        type: string
+      watch_jobs:
+        description: Comma-separated job names watched by the isolated SLSA L3 observer
+        required: true
+        type: string
+      signing_tier:
+        description: Org signing key tier (org-root | l0-core | l1-service)
+        required: false
+        type: string
+        default: l0-core
+      release_tag:
+        description: Tag to publish to GitHub Releases (defaults to github.ref_name on tag pushes)
+        required: false
+        type: string
+        default: ''
+      sbom_filename:
+        description: Optional CycloneDX SBOM filename inside artifact_name to attest via actions/attest-sbom
+        required: false
+        type: string
+        default: ''
+      cbom_filename:
+        description: Optional CycloneDX CBOM filename inside artifact_name to attest via actions/attest
+        required: false
+        type: string
+        default: ''
+      pqc_pubkey_file:
+        description: Optional path in caller repo to pinned sorane.release.pqc-keyring.v1 JSON
+        required: false
+        type: string
+        default: ''
+      tooling_ref:
+        description: Pinned 40-char commit SHA of sorane-dev/sorane providing release-pqc-sign.mjs
+        required: false
+        type: string
+        default: main
+      upload_release:
+        description: Create/update GitHub Release when a tag is present
+        required: false
+        type: boolean
+        default: true
+      require_pqc_signing:
+        description: Fail closed if PQC signing secrets or pinned keyring are absent
+        required: false
+        type: boolean
+        default: false
+      attest_provenance:
+        description: Run actions/attest-build-provenance for checksummed release payloads
+        required: false
+        type: boolean
+        default: true
+    secrets:
+      RELEASE_PQC_SIGNING_KEY_JSON:
+        required: false
+      RELEASE_PQC_BACKUP_KEY_JSON:
+        required: false
+
+permissions: {}
+
+jobs:
+  slsa-l3-provenance:
+    name: Isolated SLSA L3 provenance observer
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: slsa-framework/actions/.github/workflows/attest_actions.yml@319b4deaa17afa912337a6f797b78fbe611eaf0a # v0.2.3
+    with:
+      watch-jobs: ${{ inputs.watch_jobs }}
+      collect-artifacts: true
+      expand-artifacts: true
+      artifacts-filter: ${{ inputs.artifact_name }}
+      build-from-source: false
+      version: v0.1.2
+      verify: true
+      artifact-name: slsa-l3-attestations
+
+  sign-attest-publish:
+    name: Checksum, PQC-sign, attest, and publish release
+    needs: [slsa-l3-provenance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Harden runner (audit egress for Sigstore/GitHub APIs)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Check out caller repository (for pinned keyring if configured)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out Sorane PQC signing tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/sorane
+          ref: ${{ inputs.tooling_ref }}
+          path: .sorane-release-tooling
+          sparse-checkout: scripts/release-pqc-sign.mjs
+          persist-credentials: false
+
+      - name: Set up Node.js 24 (native ML-DSA-87 / SLH-DSA support)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: release-dist
+
+      - name: Download isolated SLSA L3 attestations
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slsa-l3-attestations
+          path: slsa-dist
+
+      - name: Compute unified SHA-256 and SHA-384 checksums
+        shell: bash
+        env:
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          cd release-dist
+          mapfile -t files < <(
+            find . -maxdepth 1 -type f \
+              ! -name 'SHA256SUMS.txt' \
+              ! -name 'SHA384SUMS.txt' \
+              ! -name '*.pqc.sig.json' \
+              ! -name '*.intoto.json*' \
+              -printf '%f\n' | sort
+          )
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::No release files found in artifact ${ARTIFACT_NAME}"
+            exit 1
+          fi
+          sha256sum -- "${files[@]}" > SHA256SUMS.txt
+          sha384sum -- "${files[@]}" > SHA384SUMS.txt
+          cat SHA384SUMS.txt
+
+      - name: Sign and verify SHA384SUMS.txt with PQC dual keys (when configured)
+        env:
+          RELEASE_PQC_SIGNING_KEY_JSON: ${{ secrets.RELEASE_PQC_SIGNING_KEY_JSON }}
+          RELEASE_PQC_BACKUP_KEY_JSON: ${{ secrets.RELEASE_PQC_BACKUP_KEY_JSON }}
+          PQC_PUBKEY_FILE: ${{ inputs.pqc_pubkey_file }}
+          SIGNING_TIER: ${{ inputs.signing_tier }}
+          REQUIRE_PQC_SIGNING: ${{ inputs.require_pqc_signing }}
+        run: |
+          set -euo pipefail
+          has_key=0
+          has_pin=0
+          if [[ -n "${RELEASE_PQC_SIGNING_KEY_JSON:-}" ]]; then has_key=1; fi
+          if [[ -n "${PQC_PUBKEY_FILE:-}" && -s "${PQC_PUBKEY_FILE}" ]]; then has_pin=1; fi
+          if [[ "$has_key" -eq 0 || "$has_pin" -eq 0 ]]; then
+            if [[ "$REQUIRE_PQC_SIGNING" == "true" ]]; then
+              echo "::error::PQC release signing is required but RELEASE_PQC_SIGNING_KEY_JSON or pqc_pubkey_file is missing."
+              exit 1
+            fi
+            echo "::notice::PQC signing secret or pinned keyring not configured; skipping detached PQC signatures."
+            exit 0
+          fi
+          sign_args=(
+            sign
+            --in release-dist/SHA384SUMS.txt
+            --out release-dist/SHA384SUMS.txt.pqc.sig.json
+            --key-env RELEASE_PQC_SIGNING_KEY_JSON
+          )
+          require_algs="ML-DSA-87"
+          min_sigs=1
+          if [[ -n "${RELEASE_PQC_BACKUP_KEY_JSON:-}" ]]; then
+            sign_args+=(--backup-key-env RELEASE_PQC_BACKUP_KEY_JSON)
+            require_algs="ML-DSA-87,SLH-DSA-SHAKE-256f"
+            min_sigs=2
+          fi
+          node .sorane-release-tooling/scripts/release-pqc-sign.mjs "${sign_args[@]}"
+          env -u RELEASE_PQC_SIGNING_KEY_JSON -u RELEASE_PQC_BACKUP_KEY_JSON \
+            node .sorane-release-tooling/scripts/release-pqc-sign.mjs verify \
+              --in release-dist/SHA384SUMS.txt \
+              --sig release-dist/SHA384SUMS.txt.pqc.sig.json \
+              --pubkey-file "$PQC_PUBKEY_FILE" \
+              --require-tier "$SIGNING_TIER" \
+              --require-alg "$require_algs" \
+              --min-signatures "$min_sigs"
+
+      - name: Attest SLSA build provenance (GitHub Artifact Attestations)
+        if: inputs.attest_provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-dist/SHA256SUMS.txt
+            release-dist/SHA384SUMS.txt
+
+      - name: Attest CycloneDX SBOM (when provided)
+        if: inputs.sbom_filename != ''
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: release-dist/SHA384SUMS.txt
+          sbom-path: release-dist/${{ inputs.sbom_filename }}
+
+      - name: Attest CycloneDX CBOM (when provided)
+        if: inputs.cbom_filename != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-dist/SHA384SUMS.txt
+          predicate-type: https://cyclonedx.org/bom
+          predicate-path: release-dist/${{ inputs.cbom_filename }}
+
+      - name: Stage SLSA L3 attestations alongside release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if compgen -G "slsa-dist/*" > /dev/null; then
+            cp -a slsa-dist/* release-dist/
+          fi
+
+      - name: Publish GitHub Release
+        if: inputs.upload_release && (inputs.release_tag != '' || github.ref_type == 'tag')
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ contains(inputs.release_tag || github.ref_name, '-') }}
+          files: release-dist/*

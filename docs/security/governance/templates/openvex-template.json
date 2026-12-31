@@ -1,0 +1,24 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://sorane.dev/vex/SORANE-VEX-YYYY-NNNN",
+  "author": "Sorane Project Security Architecture Working Group",
+  "role": "vendor",
+  "timestamp": "2026-12-31T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-YYYY-NNNNN",
+        "description": "Replace with concise vulnerability description."
+      },
+      "products": [
+        {
+          "@id": "pkg:cargo/sorane-cli@0.1.0"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Replace with concrete technical rationale verified by tests."
+    }
+  ]
+}

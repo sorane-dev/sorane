@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+title: Automated High-Frequency API Probing and Dead Endpoint Enumeration
+id: 7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d
+status: stable
+level: high
+author: Security Architecture Working Group
+date: 2026-12-30
+tags:
+  - attack.discovery
+  - attack.credential_access
+  - attack.t1595
+  - attack.t1110
+logsource:
+  category: webserver
+  product: edge_waf_telemetry
+detection:
+  selection_burst:
+    http_status:
+      - 401
+      - 403
+      - 404
+    client_request_rate_1m: ">= 120"
+  selection_dead_api:
+    endpoint_lifecycle: "deprecated_or_unregistered"
+  condition: selection_burst or selection_dead_api
+falsepositives:
+  - Misconfigured automated monitoring probe or authorized red-team exercise

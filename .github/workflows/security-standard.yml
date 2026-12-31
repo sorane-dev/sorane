@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Security Standard (SORANE-SEC-GL)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/security/**'
+      - 'scripts/build-security-standard.sh'
+      - 'scripts/build-security-slides.sh'
+      - 'scripts/verify-security-standard.py'
+      - 'scripts/verify-worm-audit-config.py'
+      - 'scripts/verify-governance-policies.py'
+      - 'scripts/verify-deliverables-ledger.py'
+      - '.github/workflows/security-standard.yml'
+  pull_request:
+    paths:
+      - 'docs/security/**'
+      - 'scripts/build-security-standard.sh'
+      - 'scripts/build-security-slides.sh'
+      - 'scripts/verify-security-standard.py'
+      - 'scripts/verify-worm-audit-config.py'
+      - 'scripts/verify-governance-policies.py'
+      - 'scripts/verify-deliverables-ledger.py'
+      - '.github/workflows/security-standard.yml'
+  workflow_dispatch:
+    inputs:
+      doc_status:
+        description: Document status banner/watermark
+        required: false
+        type: choice
+        options:
+          - DRAFT
+          - FINAL
+        default: DRAFT
+      doc_revision:
+        description: Document revision string
+        required: false
+        type: string
+        default: 0.1.0-draft
+      tlp_banner:
+        description: TLP 2.0 classification banner
+        required: false
+        type: choice
+        options:
+          - TLP:CLEAR
+          - TLP:GREEN
+          - TLP:AMBER
+          - TLP:AMBER+STRICT
+          - TLP:RED
+        default: TLP:CLEAR
+
+permissions: {}
+
+concurrency:
+  group: security-standard-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build-and-verify:
+    name: Build & verify SORANE-SEC-GL (FEEL, SARIF, PDF/A-3b+UA-1, EPUB 3.3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Monitor CI runner egress
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Check out sorane
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out sorane-mark
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/mark
+          ref: 33dd3b6028c14af6eb8b33af7f79bd8ddbb655a0 # main
+          path: .work/mark
+          persist-credentials: false
+
+      - name: Check out sorane-typeset
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sorane-dev/typeset
+          ref: 7643f598cb8a362c364f1b0ff0d4afc55c96b8c2 # main
+          path: .work/typeset
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal
+          rustup override set 1.96.0
+
+      - name: Cache Rust toolchains
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: "sorane-security-standard-tools"
+          workspaces: |
+            .work/mark -> target
+            .work/typeset -> target
+
+      - name: Install Noto CJK fonts and PyYAML
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-core fonts-noto-mono python3-yaml
+
+      - name: Build sorane-render and sorane-typeset
+        run: |
+          rm -rf "$RUNNER_TEMP/work"
+          mkdir -p "$RUNNER_TEMP/work"
+          mv .work/mark "$RUNNER_TEMP/work/mark"
+          mv .work/typeset "$RUNNER_TEMP/work/typeset"
+          cargo build --locked --manifest-path "$RUNNER_TEMP/work/mark/Cargo.toml" --bin sorane-render
+          cargo build --locked --manifest-path "$RUNNER_TEMP/work/typeset/Cargo.toml" -p sorane-typeset --features cli --bin sorane-typeset
+
+      - name: Self-test security standard verifier
+        run: python3 scripts/verify-security-standard.py --self-test
+
+      - name: Verify GCP WORM audit & DS-310 configuration
+        run: |
+          python3 scripts/verify-worm-audit-config.py --self-test
+          python3 scripts/verify-worm-audit-config.py --sorane-root .
+
+      - name: Verify governance ledgers, OPA/Cedar/Sigma policies & VEX/CRA templates
+        run: |
+          python3 scripts/verify-governance-policies.py --self-test
+          python3 scripts/verify-governance-policies.py --sorane-root .
+
+      - name: Verify DLV-01..23 deliverables ledger, STRIDE, DPIA & operational templates
+        run: |
+          python3 scripts/verify-deliverables-ledger.py --self-test
+          python3 scripts/verify-deliverables-ledger.py --sorane-root .
+
+      - name: Build SORANE-SEC-GL (WebPub, spec-ir, FEEL, SARIF, PDF/A-3b+UA-1, EPUB 3.3, slides)
+        env:
+          SORANE_RENDER_BIN: ${{ runner.temp }}/work/mark/target/debug/sorane-render
+          SORANE_TYPESET_BIN: ${{ runner.temp }}/work/typeset/target/debug/sorane-typeset
+          DADS_THEME: ${{ runner.temp }}/work/mark/assets/themes/dads.yaml
+          DOC_LANG: ja
+          DOC_STATUS: ${{ inputs.doc_status || 'DRAFT' }}
+          DOC_REVISION: ${{ inputs.doc_revision || '0.1.0-draft' }}
+          TLP_BANNER: ${{ inputs.tlp_banner || 'TLP:CLEAR' }}
+        run: bash scripts/build-security-standard.sh dist/security-standard
+
+      - name: Verify SORANE-SEC-GL outputs
+        run: python3 scripts/verify-security-standard.py dist/security-standard --summary-md "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gov-accessible SARIF 2.1.0 report
+        if: always() && hashFiles('dist/security-standard/lint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf # codeql-bundle-v2.27.7
+        with:
+          sarif_file: dist/security-standard/lint.sarif
+          category: sorane-sec-gl-gov-accessible
+
+      - name: Upload SORANE-SEC-GL artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sorane-security-standard
+          path: dist/security-standard/
+          if-no-files-found: error
+          retention-days: 30

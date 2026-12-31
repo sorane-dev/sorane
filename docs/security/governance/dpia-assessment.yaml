@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.dpia.v1"
+standard: "SORANE-SEC-GL"
+deliverable: DLV-06
+reviewed_at: "2027-01-01"
+frameworks:
+  - APPI
+  - GDPR
+  - DS-200
+
+minimization_principles:
+  zero_upload_offline_viewers: true
+  external_analytics_trackers_removed: true
+  zero_knowledge_e2ee_relay: true
+  non_pii_audit_schema: "sorane.audit.event.v1"
+  raw_ip_logging_forbidden: true
+  ip_correlation_method: "hmac_sha256"
+
+retention_policy:
+  session_hours: 24
+  fork_hours: 24
+  relay_days: 7
+  app_log_days: 90
+  audit_log_years: 3
+
+erasure_and_legal_hold:
+  crypto_shredding_enabled: true
+  legal_hold_http_status: 423
+  offline_audit_key_custody: "Write-only public key on relay; private key stored offline/HSM"
+  data_residency_regions:
+    - asia-northeast1
+    - asia-northeast2
+    - ap-northeast-1
+
+data_subject_rights:
+  self_deletion_endpoint: "DELETE /api/delivery/v1/self (send)"
+  legal_hold_override: "Returns 423 Locked while valid court/legal hold is active"
+  disclosure_channel: "security@sorane.dev / signed legal intake form"
+
+residual_risks:
+  - id: DPIA-RR-01
+    description: "Optional user-triggered Gemini Live sessions in downstream docs transmit explicitly approved excerpts to external AI."
+    mitigation: "Explicit opt-in required, 4,000-char auto-send removed, DLP/PII/RESTRICTED blocker active, ZDR check enforced."
+    status: mitigated

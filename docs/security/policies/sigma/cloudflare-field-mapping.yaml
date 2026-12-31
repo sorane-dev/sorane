@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.sigma-field-mapping.v1"
+description: "Canonical field normalization from Cloudflare Logpush, Cloud Armor, and AWS WAF into Sigma edge_waf_telemetry and sorane.audit.event.v1."
+
+sources:
+  cloudflare_logpush_http:
+    EdgeStartTimestamp: timestamp_utc
+    EdgeResponseStatus: http_status
+    ClientASN: source_asn
+    ClientRequestURI: resource_id
+    WAFRuleID: rule_id
+    ClientIP: ip_hmac_sha256 # MUST be HMAC-SHA256 hashed before archival; never store raw IP
+  gcp_cloud_armor:
+    timestamp: timestamp_utc
+    httpRequest.status: http_status
+    httpRequest.requestUrl: resource_id
+    jsonPayload.enforcedSecurityPolicy.name: rule_id
+    httpRequest.remoteIp: ip_hmac_sha256 # MUST be HMAC-SHA256 hashed before archival
+  aws_waf:
+    timestamp: timestamp_utc
+    httpRequest.uri: resource_id
+    terminatingRuleId: rule_id
+    httpRequest.clientIp: ip_hmac_sha256 # MUST be HMAC-SHA256 hashed before archival
+
+canonical_fields:
+  - timestamp_utc
+  - http_status
+  - source_asn
+  - resource_id
+  - rule_id
+  - ip_hmac_sha256
+  - client_request_rate_1m
+  - endpoint_lifecycle

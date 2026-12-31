@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sorane.dev/schemas/audit-event.v1.schema.json",
+  "title": "Sorane Structured Non-PII Audit Event (sorane.audit.event.v1)",
+  "description": "Schema for UTC-synchronized, zero-PII audit events archived to GCP WORM Bucket Lock storage (SORANE-SEC-GL SEC-SYS-13 / DLV-09).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "event_id",
+    "timestamp_utc",
+    "category",
+    "service",
+    "actor_pseudonym",
+    "action",
+    "outcome",
+    "classification"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sorane.audit.event.v1"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "description": "RFC 3339 timestamp normalized strictly to UTC (trailing Z).",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "auth",
+        "authz",
+        "data_access",
+        "config_change",
+        "network_waf",
+        "crypto_shred"
+      ]
+    },
+    "service": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "actor_pseudonym": {
+      "type": "string",
+      "description": "Pseudonymous subject/workload identifier (no email addresses, full names, or raw IPs).",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._-]+$"
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["allow", "deny", "success", "failure", "error"]
+    },
+    "classification": {
+      "type": "string",
+      "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]
+    },
+    "resource_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "jit_ticket_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "aal": {
+      "type": "string",
+      "enum": ["AAL1", "AAL2", "AAL3", "WORKLOAD_OIDC", "NONE"]
+    },
+    "key_id": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "prev_hash_sha384": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{96}$"
+    },
+    "event_hash_sha384": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{96}$"
+    },
+    "rule_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "http_status": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599
+    },
+    "source_asn": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "ip_hmac_sha256": {
+      "type": "string",
+      "description": "Keyed HMAC-SHA256 digest of source IP when correlation is required (never raw IP).",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

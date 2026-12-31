@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.dfd-stride.v1"
+standard: "SORANE-SEC-GL"
+deliverables:
+  - DLV-04
+  - DLV-05
+reviewed_at: "2027-01-01"
+architecture_ref: "docs/architecture.md"
+
+trust_boundaries:
+  - id: TB-01
+    name: "Browser / Strict-CSP Wasm Viewer"
+    zone: client-device
+    controls:
+      - "Strict-CSP (no unsafe-inline / unsafe-eval)"
+      - "SHA-384 SRI & detached Ed25519/ML-DSA manifest verification"
+      - "Sandboxed iframe rendering"
+      - "Zero-upload offline processing"
+
+  - id: TB-02
+    name: "Cloudflare Plaintext-Free Edge"
+    zone: edge-cloud
+    controls:
+      - "No plaintext CONFIDENTIAL storage or decryption on edge"
+      - "HSTS preload, nosniff, Referrer-Policy, Permissions-Policy"
+      - "Zero-knowledge E2EE relay (send)"
+      - "Async Logpush to separate GCP WORM project"
+
+  - id: TB-03
+    name: "Google Cloud ISMAP / TEE / WORM Layer"
+    zone: japan-region-cloud
+    region_lock:
+      - asia-northeast1
+      - asia-northeast2
+    controls:
+      - "GCS Bucket Lock WORM (1095d) with HSM CMEK"
+      - "Confidential Space (AMD SEV-SNP / Intel TDX, dbgstat=disabled-since-boot)"
+      - "WIF 4-claim attestation-gated Cloud KMS :decrypt"
+      - "SoD IAM (objectCreator vs objectViewer)"
+
+  - id: TB-04
+    name: "AWS Tokyo ZDR AI Layer"
+    zone: japan-region-cloud
+    region_lock:
+      - ap-northeast-1
+    controls:
+      - "Fail-closed ZDR (requireNoInvocationLogging=true)"
+      - "Hardened digest-pinned non-root Lambda Dockerfile"
+      - "Public corpus only"
+
+  - id: TB-05
+    name: "Isolated Git Fork & CI/CD Pipeline"
+    zone: engineering-pipeline
+    controls:
+      - "All GitHub Actions pinned to 40-char SHA"
+      - "harden-runner egress policy"
+      - "cargo-deny AGPL isolation & 7d Dependabot cooldown"
+      - "Isolated fork token TTL <= 1800s"
+      - "SLSA v1.1 Build L3 observer + ML-DSA-87 / SLH-DSA dual signing"
+
+data_flows:
+  - id: DF-01
+    from: TB-01
+    to: TB-02
+    data: "Static assets, Wasm bundles, E2EE ciphertexts, OIDC/DPoP requests"
+    protection: "TLS 1.3, SHA-384 SRI, E2EE (X-Wing/ML-KEM), DPoP"
+    classification: CONFIDENTIAL
+
+  - id: DF-02
+    from: TB-02
+    to: TB-03
+    data: "Non-PII structured audit events (sorane.audit.event.v1)"
+    protection: "TLS 1.3, append-only roles/storage.objectCreator, SHA-384 hash chain"
+    classification: CONFIDENTIAL
+
+  - id: DF-03
+    from: TB-03
+    to: TB-03
+    data: "Confidential Space OIDC attestation JWT & KMS-wrapped signing key"
+    protection: "teeserver.sock, GCP STS WIF 4-claim condition, ZeroizedSecret in memory"
+    classification: RESTRICTED
+
+  - id: DF-04
+    from: TB-02
+    to: TB-04
+    data: "Sanitized public FAQ search query"
+    protection: "TLS 1.3, fail-closed ZDR (no invocation logging)"
+    classification: PUBLIC
+
+  - id: DF-05
+    from: TB-05
+    to: TB-02
+    data: "Signed release artifacts, SLSA L3 provenance, CycloneDX 1.6 SBOM/CBOM/AIBOM"
+    protection: "ML-DSA-87 + SLH-DSA-SHAKE-256f dual signatures, cmp -s post-deploy check"
+    classification: PUBLIC
+
+stride_threats:
+  - id: THR-S-01
+    category: Spoofing
+    boundary: TB-02
+    threat: "Forged admin requests or stolen bearer tokens against send/moji/mikaki APIs"
+    mitigations:
+      - "mikaki WebAuthn Passkey (AAL3) OIDC + DPoP sender-constrained tokens"
+      - "Static legacy admin and 30d/90d tokens removed"
+    verification_ref: "SEC-SYS-02, SEC-SYS-08, SEC-SYS-09"
+
+  - id: THR-T-01
+    category: Tampering
+    boundary: TB-05
+    threat: "Compromised CI workflow, mutable GitHub Action, or tampered Wasm/viewer bundle"
+    mitigations:
+      - "40-char SHA pinning on all external Actions and cross-repo checkouts"
+      - "SLSA v1.1 Build L3 independent observer + ML-DSA-87/SLH-DSA dual-key signing"
+      - "Fail-closed SHA-384 SRI loaders"
+    verification_ref: "SEC-SC-01, SEC-SC-02, SEC-SC-03, SEC-SC-06"
+
+  - id: THR-R-01
+    category: Repudiation
+    boundary: TB-03
+    threat: "Operator or attacker deletes/alters audit logs after unauthorized action"
+    mitigations:
+      - "Separate GCP project GCS Bucket Lock WORM (1095d)"
+      - "Writer SA restricted to roles/storage.objectCreator only"
+      - "SHA-384 chained audit events and UTC NTP synchronization"
+    verification_ref: "SEC-SYS-13, DLV-09"
+
+  - id: THR-I-01
+    category: Information Disclosure
+    boundary: TB-01
+    threat: "Unintended plaintext upload to AI/LLM, XSS data exfiltration, or HNDL quantum harvest"
+    mitigations:
+      - "docs Gemini Live opt-in + DLP/ZDR/HITL gate; faq fail-closed ZDR"
+      - "Strict-CSP, sandboxed iframe, nosniff, DOM XSS elimination"
+      - "X-Wing / ML-KEM hybrid encryption and CBOM 3-stage sunset"
+    verification_ref: "SEC-SYS-01, SEC-AI-06, SEC-PQC-01"
+
+  - id: THR-D-01
+    category: Denial of Service
+    boundary: TB-01
+    threat: "Malformed PDF/XML/HTML/font/SQLite inputs or runaway MCP tool loops causing hang/OOM"
+    mitigations:
+      - "Input byte/depth limits, SQLITE_LIMIT_* & progress_handler, non-panic clippy denies"
+      - "MCP request size, call count, and consecutive-error Kill-on-Anomaly limits"
+      - "Sigma high-frequency burst detection"
+    verification_ref: "SEC-CODE-02, SEC-CODE-04, SEC-AI-04, SEC-REM-01"
+
+  - id: THR-E-01
+    category: Elevation of Privilege
+    boundary: TB-05
+    threat: "AI agent pushes directly to main, escapes workspace via symlink, or invokes destructive MCP tools"
+    mitigations:
+      - "Symlink ancestor traversal checks & git ref option-injection guards"
+      - "OPA Rego & Cedar policies forbidding ai_agent main merge / release / audit deletion"
+      - "Isolated fork tokens capped at TTL <= 1800s; Passkey required for MergeMain"
+    verification_ref: "SEC-CODE-06, SEC-SYS-03, SEC-AI-02, DLV-08"

@@ -1,0 +1,19 @@
+{
+  "schema": "sorane.drill-record.v1",
+  "dlv_id": "DLV-22",
+  "drill_id": "DRILL-2027-H1-01",
+  "drill_type": "42m_remediation",
+  "executed_at_utc": "2027-01-01T00:00:00Z",
+  "target_service": "sorane-stack",
+  "target_elapsed_minutes": 42,
+  "measured_elapsed_minutes": 0,
+  "rpo_target_minutes": 60,
+  "rpo_measured_minutes": 0,
+  "rto_target_minutes": 60,
+  "rto_measured_minutes": 0,
+  "passkey_aal3_approval_verified": true,
+  "revocation_non_resurrection_verified": true,
+  "outcome": "template",
+  "action_items": [],
+  "worm_audit_event_id": "evt-placeholder-0000"
+}

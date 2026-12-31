@@ -1,0 +1,81 @@
+{
+  "": {
+    "entityTypes": {
+      "Principal": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "kind": { "type": "String", "required": true }
+          }
+        }
+      },
+      "Resource": {
+        "shape": {
+          "type": "Record",
+          "attributes": {
+            "repo": { "type": "String", "required": true },
+            "classification": { "type": "String", "required": true }
+          }
+        }
+      }
+    },
+    "actions": {
+      "MergeMain": {
+        "appliesTo": {
+          "principalTypes": ["Principal"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "passkey_verified": { "type": "Boolean", "required": true },
+              "ci_all_gates_passed": { "type": "Boolean", "required": true },
+              "slsa_attestation_verified": { "type": "Boolean", "required": true }
+            }
+          }
+        }
+      },
+      "PublishRelease": {
+        "appliesTo": {
+          "principalTypes": ["Principal"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "passkey_verified": { "type": "Boolean", "required": true },
+              "ci_all_gates_passed": { "type": "Boolean", "required": true },
+              "slsa_attestation_verified": { "type": "Boolean", "required": true }
+            }
+          }
+        }
+      },
+      "RotateKey": {
+        "appliesTo": {
+          "principalTypes": ["Principal"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "passkey_verified": { "type": "Boolean", "required": true },
+              "ci_all_gates_passed": { "type": "Boolean", "required": true },
+              "slsa_attestation_verified": { "type": "Boolean", "required": true }
+            }
+          }
+        }
+      },
+      "DeleteAuditLog": {
+        "appliesTo": {
+          "principalTypes": ["Principal"],
+          "resourceTypes": ["Resource"],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "passkey_verified": { "type": "Boolean", "required": true },
+              "ci_all_gates_passed": { "type": "Boolean", "required": true },
+              "slsa_attestation_verified": { "type": "Boolean", "required": true }
+            }
+          }
+        }
+      }
+    }
+  }
+}

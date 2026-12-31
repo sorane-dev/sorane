@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Copy to terraform.tfvars and replace placeholders with real dedicated audit project values.
+
+audit_project_id = "sorane-audit-worm-example"
+region           = "asia-northeast1"
+bucket_prefix    = "sorane-audit"
+
+# Keep false for initial apply & negative-test dry run.
+# Flip to true only after verifying Logpush ingestion and schema compliance (IRREVERSIBLE).
+lock_worm_policy = false
+
+kms_protection_level = "HSM"
+
+writer_service_accounts = [
+  "cf-logpush-writer@sorane-audit-worm-example.iam.gserviceaccount.com",
+  "send-audit-writer@sorane-audit-worm-example.iam.gserviceaccount.com",
+]
+
+auditor_group_email = "security-auditors@example.org"
+
+audit_retention_days   = 1095
+app_log_retention_days = 90

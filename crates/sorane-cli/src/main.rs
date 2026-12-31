@@ -7,17 +7,20 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode};
+use std::time::Instant;
 
 use serde_json::json;
 use sorane_mcp::faq::{
     FaqDiffRequest, FaqEvalRequest, FaqLintRequest, FaqProposeRequest, faq_diff_sources, faq_eval,
     faq_lint, faq_propose,
 };
-use sorane_mcp::{McpServer, inspect_x509_bytes};
-use sorane_workspace::{LocalFsBackend, MAX_WORKSPACE_FILE_BYTES};
+use sorane_mcp::{McpLimits, McpServer, inspect_x509_bytes};
+use sorane_workspace::{
+    LocalFsBackend, MAX_WORKSPACE_FILE_BYTES, WorkspaceBackend, normalize_rel_path,
+};
 
 const USAGE: &str = "\
 sorane — Unified CLI for the Sorane AI-native document ecosystem
@@ -32,7 +35,7 @@ USAGE:
   sorane faq lint [--workspace <dir>] [--faq-dir <dir>] [--procedures <id1,id2>] [--require-verified] [--today <YYYY-MM-DD>] [--json]
   sorane faq eval [--workspace <dir>] [--faq-dir <dir>] [--eval <path>] [--min-top1 <f>] [--min-top3 <f>] [--min-oos <f>] [--json]
   sorane faq propose --target <relpath> --input <file.md> [--workspace <dir>] [--faq-dir <dir>] [--eval <path>] [--procedures <id1,id2>] [--proposal-dir <dir>] [--write-proposal <dir>] [--json]
-  sorane mcp [--workspace <dir>]
+  sorane mcp [--workspace <dir>] [--max-calls <n>] [--max-seconds <n>]
   sorane --help | --version
 ";
 
@@ -286,10 +289,38 @@ fn next_flag_value<'a>(args: &'a [String], idx: &mut usize, flag: &str) -> Resul
         .ok_or_else(|| format!("missing value after {flag}"))
 }
 
+fn validate_git_ref(raw: &str) -> Result<&str, String> {
+    if raw.is_empty() || raw.len() > 128 {
+        return Err("invalid --since ref: must be 1..=128 ASCII characters".into());
+    }
+    if raw.starts_with('-')
+        || raw.starts_with('/')
+        || raw.ends_with('/')
+        || raw.contains("..")
+        || raw.contains("@{")
+        || raw.contains("//")
+        || raw.ends_with(".lock")
+    {
+        return Err(format!(
+            "invalid --since ref '{raw}': disallowed ref syntax"
+        ));
+    }
+    if !raw
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-' | b'~' | b'^'))
+    {
+        return Err(format!(
+            "invalid --since ref '{raw}': contains disallowed characters"
+        ));
+    }
+    Ok(raw)
+}
+
 fn git_changed_paths(workspace_dir: &str, since_ref: &str) -> Result<Vec<String>, String> {
-    let range = format!("{since_ref}..HEAD");
+    let safe_ref = validate_git_ref(since_ref)?;
+    let range = format!("{safe_ref}..HEAD");
     let output = Command::new("git")
-        .args(["-C", workspace_dir, "diff", "--name-only", &range])
+        .args(["-C", workspace_dir, "diff", "--name-only", &range, "--"])
         .output()
         .map_err(|e| format!("failed to run git diff: {e}"))?;
     if !output.status.success() {
@@ -570,20 +601,7 @@ fn cmd_faq_propose(args: &[String]) -> Result<ExitCode, String> {
     if result.ok
         && let Some(out_dir) = &write_proposal_dir
     {
-        fs::create_dir_all(out_dir)
-            .map_err(|e| format!("failed to create proposal dir '{out_dir}': {e}"))?;
-        let file_name = Path::new(&target)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("proposal.md");
-        let stem = file_name.strip_suffix(".md").unwrap_or(file_name);
-        let md_out = Path::new(out_dir).join(file_name);
-        let meta_out = Path::new(out_dir).join(format!("{stem}.proposal.json"));
-        fs::write(&md_out, proposed_markdown.as_bytes())
-            .map_err(|e| format!("failed to write '{}': {e}", md_out.display()))?;
-        let meta_json = serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?;
-        fs::write(&meta_out, meta_json.as_bytes())
-            .map_err(|e| format!("failed to write '{}': {e}", meta_out.display()))?;
+        write_proposal_files(out_dir, &target, &proposed_markdown, &result)?;
     }
 
     if as_json {
@@ -610,38 +628,289 @@ fn cmd_faq_propose(args: &[String]) -> Result<ExitCode, String> {
     })
 }
 
+fn write_proposal_files(
+    out_dir: &str,
+    target: &str,
+    proposed_markdown: &str,
+    result: &sorane_mcp::faq::FaqProposalResult,
+) -> Result<(), String> {
+    let out_path = Path::new(out_dir);
+    if let Ok(meta) = fs::symlink_metadata(out_path)
+        && meta.file_type().is_symlink()
+    {
+        return Err(format!(
+            "proposal output directory must not be a symlink: '{out_dir}'"
+        ));
+    }
+    fs::create_dir_all(out_path)
+        .map_err(|e| format!("failed to create proposal dir '{out_dir}': {e}"))?;
+    let raw_name = Path::new(target)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("proposal.md");
+    let file_name = normalize_rel_path(raw_name).map_err(|e| e.to_string())?;
+    if file_name.contains('/') {
+        return Err(format!("invalid proposal filename '{file_name}'"));
+    }
+    let stem = file_name.strip_suffix(".md").unwrap_or(&file_name);
+    let meta_name =
+        normalize_rel_path(&format!("{stem}.proposal.json")).map_err(|e| e.to_string())?;
+
+    let mut proposal_ws = LocalFsBackend::open(out_path).map_err(|e| e.to_string())?;
+    proposal_ws
+        .write_file(&file_name, proposed_markdown.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let meta_json = serde_json::to_string_pretty(result).map_err(|e| e.to_string())?;
+    proposal_ws
+        .write_file(&meta_name, meta_json.as_bytes())
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+enum LineRead {
+    Eof,
+    Line(String),
+    TooLarge,
+}
+
+fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result<LineRead> {
+    let cap = max_bytes.saturating_add(1);
+    let mut buf = Vec::new();
+    let n = reader
+        .by_ref()
+        .take(cap as u64)
+        .read_until(b'\n', &mut buf)?;
+    if n == 0 {
+        return Ok(LineRead::Eof);
+    }
+    if buf.ends_with(b"\n") {
+        buf.pop();
+        if buf.ends_with(b"\r") {
+            buf.pop();
+        }
+        if buf.len() > max_bytes {
+            return Ok(LineRead::TooLarge);
+        }
+    } else if buf.len() > max_bytes {
+        // Drain the rest of the oversized line so the next request stays aligned.
+        loop {
+            let chunk = reader.fill_buf()?;
+            if chunk.is_empty() {
+                break;
+            }
+            if let Some(pos) = chunk.iter().position(|&b| b == b'\n') {
+                reader.consume(pos + 1);
+                break;
+            }
+            let len = chunk.len();
+            reader.consume(len);
+        }
+        return Ok(LineRead::TooLarge);
+    } else if buf.ends_with(b"\r") {
+        buf.pop();
+    }
+    let line = String::from_utf8(buf).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(LineRead::Line(line))
+}
+
 fn cmd_mcp(args: &[String]) -> Result<ExitCode, String> {
     let mut workspace_dir = ".".to_owned();
+    let mut limits = McpLimits::default();
+    let mut max_seconds: Option<u64> = None;
     let mut idx = 0;
     while idx < args.len() {
         match args[idx].as_str() {
             "--workspace" => {
-                idx += 1;
-                workspace_dir = args
-                    .get(idx)
-                    .ok_or("missing directory after --workspace")?
-                    .clone();
+                workspace_dir = next_flag_value(args, &mut idx, "--workspace")?.to_owned();
+            }
+            "--max-calls" => {
+                let raw = next_flag_value(args, &mut idx, "--max-calls")?;
+                limits.max_tool_calls = raw
+                    .parse::<u32>()
+                    .map_err(|e| format!("invalid --max-calls: {e}"))?;
+            }
+            "--max-seconds" => {
+                let raw = next_flag_value(args, &mut idx, "--max-seconds")?;
+                max_seconds = Some(
+                    raw.parse::<u64>()
+                        .map_err(|e| format!("invalid --max-seconds: {e}"))?,
+                );
             }
             other => return Err(format!("unexpected argument '{other}'")),
         }
         idx += 1;
     }
     let backend = LocalFsBackend::open(&workspace_dir).map_err(|e| e.to_string())?;
-    let server = McpServer::new(backend);
+    let server = McpServer::with_limits(backend, limits);
+    let started = Instant::now();
     let stdin = io::stdin();
     let stdout = io::stdout();
+    let mut reader = stdin.lock();
     let mut out = stdout.lock();
 
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| format!("stdin read error: {e}"))?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        if let Some(reply) = server.handle_json(&line) {
-            writeln!(out, "{reply}").map_err(|e| format!("stdout write error: {e}"))?;
-            out.flush()
-                .map_err(|e| format!("stdout flush error: {e}"))?;
+    loop {
+        match read_bounded_line(&mut reader, limits.max_request_bytes)
+            .map_err(|e| format!("stdin read error: {e}"))?
+        {
+            LineRead::Eof => break,
+            LineRead::TooLarge => {
+                if let Some(secs) = max_seconds
+                    && started.elapsed().as_secs() >= secs
+                {
+                    server.kill();
+                    let err = json!({
+                        "jsonrpc": "2.0",
+                        "id": null,
+                        "error": { "code": -32000, "message": "MCP session time limit exceeded" }
+                    });
+                    writeln!(out, "{err}").map_err(|e| format!("stdout write error: {e}"))?;
+                    out.flush()
+                        .map_err(|e| format!("stdout flush error: {e}"))?;
+                    break;
+                }
+                let err = json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": { "code": -32600, "message": "request exceeds maximum byte limit" }
+                });
+                writeln!(out, "{err}").map_err(|e| format!("stdout write error: {e}"))?;
+                out.flush()
+                    .map_err(|e| format!("stdout flush error: {e}"))?;
+            }
+            LineRead::Line(line) => {
+                if let Some(secs) = max_seconds
+                    && started.elapsed().as_secs() >= secs
+                {
+                    server.kill();
+                    let err = json!({
+                        "jsonrpc": "2.0",
+                        "id": null,
+                        "error": { "code": -32000, "message": "MCP session time limit exceeded" }
+                    });
+                    writeln!(out, "{err}").map_err(|e| format!("stdout write error: {e}"))?;
+                    out.flush()
+                        .map_err(|e| format!("stdout flush error: {e}"))?;
+                    break;
+                }
+                if line.trim().is_empty() {
+                    continue;
+                }
+                if let Some(reply) = server.handle_json(&line) {
+                    writeln!(out, "{reply}").map_err(|e| format!("stdout write error: {e}"))?;
+                    out.flush()
+                        .map_err(|e| format!("stdout flush error: {e}"))?;
+                }
+            }
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validate_git_ref_accepts_safe_refs_and_rejects_option_injection() {
+        for ok in ["HEAD~1", "HEAD^", "origin/main", "v0.1.0", "951009f"] {
+            assert_eq!(validate_git_ref(ok).unwrap(), ok);
+        }
+        for bad in [
+            "--output=/tmp/pwn",
+            "-p",
+            "HEAD..main",
+            "foo bar",
+            "",
+            "a@{0}",
+            "branch.lock",
+        ] {
+            assert!(
+                validate_git_ref(bad).is_err(),
+                "expected rejection for git ref {bad:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_proposal_files_rejects_symlink_dir_and_dangling_target() {
+        use std::os::unix::fs::symlink;
+
+        let unique = format!(
+            "sorane-cli-proposal-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let base = std::env::temp_dir().join(unique);
+        let outside = base.join("outside");
+        let prop_dir = base.join("proposals");
+        let link_dir = base.join("link-proposals");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::create_dir_all(&prop_dir).unwrap();
+        symlink(&outside, &link_dir).unwrap();
+
+        let dummy = sorane_mcp::faq::FaqProposalResult {
+            ok: true,
+            target_path: "docs/faq/item.md".into(),
+            proposal_path: Some("proposals/item.md".into()),
+            branch_name: Some("faq/item".into()),
+            pr_body: None,
+            rejection_reason: None,
+            lint: None,
+            eval: None,
+        };
+
+        // Symlinked output directory must be rejected.
+        assert!(
+            write_proposal_files(
+                link_dir.to_str().unwrap(),
+                "docs/faq/item.md",
+                "# x",
+                &dummy
+            )
+            .is_err()
+        );
+        assert!(!outside.join("item.md").exists());
+
+        // Dangling symlink target inside output directory must be rejected.
+        symlink(outside.join("escaped.md"), prop_dir.join("item.md")).unwrap();
+        assert!(
+            write_proposal_files(
+                prop_dir.to_str().unwrap(),
+                "docs/faq/item.md",
+                "# x",
+                &dummy
+            )
+            .is_err()
+        );
+        assert!(!outside.join("escaped.md").exists());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn read_bounded_line_handles_exact_oversized_and_eof() {
+        let input = b"12345\n0123456789abcdef\nok\r\n";
+        let mut cursor = io::Cursor::new(&input[..]);
+
+        match read_bounded_line(&mut cursor, 5).unwrap() {
+            LineRead::Line(s) => assert_eq!(s, "12345"),
+            _ => panic!("expected exact-length line"),
+        }
+        assert!(matches!(
+            read_bounded_line(&mut cursor, 5).unwrap(),
+            LineRead::TooLarge
+        ));
+        match read_bounded_line(&mut cursor, 5).unwrap() {
+            LineRead::Line(s) => assert_eq!(s, "ok"),
+            _ => panic!("expected aligned subsequent line"),
+        }
+        assert!(matches!(
+            read_bounded_line(&mut cursor, 5).unwrap(),
+            LineRead::Eof
+        ));
+    }
 }

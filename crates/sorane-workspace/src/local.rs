@@ -2,7 +2,9 @@
 
 //! Local filesystem [`WorkspaceBackend`] implementation (non-Wasm targets).
 
+use std::ffi::OsStr;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 use crate::{
@@ -53,9 +55,29 @@ impl LocalFsBackend {
 
     fn resolve_existing(&self, rel_path: &str) -> Result<PathBuf, WorkspaceError> {
         let norm = normalize_rel_path(rel_path)?;
-        let candidate = self.root.join(&norm);
-        let canonical = candidate.canonicalize().map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        let mut cur = self.root.clone();
+        for comp in Path::new(&norm).components() {
+            let Component::Normal(seg) = comp else {
+                return Err(WorkspaceError::InvalidPath(format!(
+                    "invalid path component in '{norm}'"
+                )));
+            };
+            cur.push(seg);
+            let meta = fs::symlink_metadata(&cur).map_err(|e| {
+                if e.kind() == ErrorKind::NotFound {
+                    WorkspaceError::NotFound(format!("file not found: {norm}"))
+                } else {
+                    WorkspaceError::Io(format!("failed to stat '{norm}': {e}"))
+                }
+            })?;
+            if meta.file_type().is_symlink() {
+                return Err(WorkspaceError::InvalidPath(format!(
+                    "path traverses or targets symlink: {norm}"
+                )));
+            }
+        }
+        let canonical = cur.canonicalize().map_err(|e| {
+            if e.kind() == ErrorKind::NotFound {
                 WorkspaceError::NotFound(format!("file not found: {norm}"))
             } else {
                 WorkspaceError::Io(format!("failed to resolve '{norm}': {e}"))
@@ -71,39 +93,60 @@ impl LocalFsBackend {
 
     fn resolve_for_write(&self, rel_path: &str) -> Result<PathBuf, WorkspaceError> {
         let norm = normalize_rel_path(rel_path)?;
-        let mut current = self.root.clone();
+        let mut segs: Vec<&OsStr> = Vec::new();
         for comp in Path::new(&norm).components() {
             if let Component::Normal(seg) = comp {
-                current.push(seg);
+                segs.push(seg);
             } else {
                 return Err(WorkspaceError::InvalidPath(format!(
                     "invalid path component in '{norm}'"
                 )));
             }
         }
-        if let Some(parent) = current.parent()
-            && parent.exists()
-        {
-            let canon_parent = parent
-                .canonicalize()
-                .map_err(|e| WorkspaceError::Io(format!("failed to resolve parent: {e}")))?;
-            if !canon_parent.starts_with(&self.root) {
-                return Err(WorkspaceError::InvalidPath(format!(
-                    "parent directory escapes workspace root via symlink: {norm}"
-                )));
+        let mut cur = self.root.clone();
+        let mut missing_seen = false;
+        let len = segs.len();
+        for (idx, seg) in segs.into_iter().enumerate() {
+            let is_last = idx + 1 == len;
+            cur.push(seg);
+            if missing_seen {
+                continue;
+            }
+            match fs::symlink_metadata(&cur) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() {
+                        return Err(WorkspaceError::InvalidPath(format!(
+                            "path traverses or targets symlink: {norm}"
+                        )));
+                    }
+                    if !is_last && !meta.is_dir() {
+                        return Err(WorkspaceError::InvalidPath(format!(
+                            "ancestor is not a directory: {norm}"
+                        )));
+                    }
+                    if is_last && meta.is_dir() {
+                        return Err(WorkspaceError::InvalidPath(format!(
+                            "target path is a directory: {norm}"
+                        )));
+                    }
+                    let canon = cur.canonicalize().map_err(|e| {
+                        WorkspaceError::Io(format!("failed to resolve '{norm}': {e}"))
+                    })?;
+                    if !canon.starts_with(&self.root) {
+                        return Err(WorkspaceError::InvalidPath(format!(
+                            "path escapes workspace root via symlink: {norm}"
+                        )));
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::NotFound => {
+                    missing_seen = true;
+                }
+                Err(e) => {
+                    return Err(WorkspaceError::Io(format!("failed to stat '{norm}': {e}")));
+                }
             }
         }
-        if current.exists() {
-            let canon = current
-                .canonicalize()
-                .map_err(|e| WorkspaceError::Io(format!("failed to resolve '{norm}': {e}")))?;
-            if !canon.starts_with(&self.root) {
-                return Err(WorkspaceError::InvalidPath(format!(
-                    "target file escapes workspace root via symlink: {norm}"
-                )));
-            }
-        }
-        Ok(current)
+        Ok(cur)
     }
 
     fn walk_dir(
@@ -232,6 +275,13 @@ impl WorkspaceBackend for LocalFsBackend {
 
     fn delete_file(&mut self, rel_path: &str) -> Result<(), WorkspaceError> {
         let target = self.resolve_existing(rel_path)?;
+        let meta = fs::symlink_metadata(&target)
+            .map_err(|e| WorkspaceError::Io(format!("failed to stat '{rel_path}': {e}")))?;
+        if !meta.file_type().is_file() {
+            return Err(WorkspaceError::InvalidPath(format!(
+                "path is not a regular file: {rel_path}"
+            )));
+        }
         fs::remove_file(&target)
             .map_err(|e| WorkspaceError::Io(format!("failed to delete '{rel_path}': {e}")))
     }

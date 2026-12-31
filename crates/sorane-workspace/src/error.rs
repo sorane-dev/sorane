@@ -15,6 +15,8 @@ pub enum WorkspaceError {
     LimitExceeded(&'static str),
     /// Backend does not allow mutating operations.
     ReadOnly(&'static str),
+    /// Configuration, token lifetime, or target descriptor failed validation.
+    InvalidConfig(String),
     /// Underlying filesystem or transport failure.
     Io(String),
 }
@@ -22,7 +24,10 @@ pub enum WorkspaceError {
 impl fmt::Display for WorkspaceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidPath(msg) | Self::NotFound(msg) | Self::Io(msg) => f.write_str(msg),
+            Self::InvalidPath(msg)
+            | Self::NotFound(msg)
+            | Self::InvalidConfig(msg)
+            | Self::Io(msg) => f.write_str(msg),
             Self::LimitExceeded(msg) | Self::ReadOnly(msg) => f.write_str(msg),
         }
     }
