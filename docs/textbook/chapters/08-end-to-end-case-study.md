@@ -82,7 +82,7 @@ z_ai.ci -> z_core.auth: "Passkey HITL 承認後に反映"
 | **暗号・PQC**（第4章） | プロファイル ID 抽象化、ハイブリッド PQC [[term:kem]]（古典単独併存ラップ禁止）、`SignatureIntegrity` / `TrustVerdict` 型分離 | CycloneDX [[term:cbom]] ドリフトゲート、併存ラップ拒否テスト、ダウングレード負例テスト |
 | **供給網・CI**（第5章） | 40 桁 SHA 固定、[[term:oidc]]、ロックビルド、独立 Observer による [[term:slsa]] Build L3、[[term:sbom]] / [[term:vex]]、耐量子リリース署名 | Gitleaks、zizmor、OSV-Scanner / `cargo deny`、IaC 静的検査、`gh attestation verify` |
 | **AI 統治**（第6章） | `AGENTS.md` 契約、非実行 IR 分離、読取専用 [[term:mcp]] + 厳格 JSON Schema、隔離フォーク、Passkey [[term:hitl]] | MCP スキーマ検証、テスト改変差分監査、ステップ・トークン予算上限 |
-| **継続検証・修復**（第7章） | DI によるゼロバイパス、[[term:fuzzing]]、配備後 [[term:smoke-test]]・自動ロールバック、[[term:feel]] 決定表 | クラッシュの [[term:regression-test]] 永続化、負例スモークプローブ、`--verify-decisions-json` |
+| **継続検証・修復**（第7章） | DI によるゼロバイパス、[[term:fuzzing]]、配備後 [[term:smoke-test]]・自動ロールバック、[[term:feel]] | クラッシュの [[term:regression-test]] 永続化、負例スモークプローブ、`--verify-decisions-json` |
 
 ## 8.4 実務アーキテクトが下すべき 5 つのトレードオフ判断
 
