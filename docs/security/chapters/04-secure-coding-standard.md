@@ -161,6 +161,14 @@ block -> dev: "Immediate Remediation"
 2. **Property-Based Testing**: Verify invariants around exact boundary values (`limit - 1`, `limit`, `limit + 1`), invalid UTF-8 byte sequences, control characters, surrogate pairs, and near-limit nesting structures.
 3. **Formal Verification**: For critical cryptographic protocols and state-transition models, machine-checked proofs (e.g., Lean 4 or TLA+) SHOULD be used to verify secret non-leakage and absence of downgrade paths.
 
+### 4.3.1 Test-First Design for HITL and External IdP Boundaries (Zero Production Bypass)
+
+High-assurance controls mandated in Chapters 3 and 6—including WebAuthn/Passkey ceremonies, external OIDC/HAIP identity providers (IdPs), device posture checks, human approval or consent prompts, anti-bot challenges, and external identity wallets—introduce Human-in-the-Loop (HITL) boundaries that can easily degrade automated testing into slow manual QA if testability is treated as an afterthought. To preserve both security assurance and machine-speed deployment velocity, implementations MUST follow three rules:
+
+1. **Test-First Substitute Before Feature Merge**: Before implementing or modifying any HITL or external-IdP boundary, authors MUST provide a deterministic, CI-executable test substitute (such as a WebDriver/CDP virtual authenticator, an ephemeral synthetic OIDC issuer with test keys, or a deterministic local policy/wallet emulator) so end-to-end verification executes unattended without human clicks or personal/production IdP accounts.
+2. **Zero Production Bypass Invariant**: Substitutes MUST be injected at the protocol, virtual-device, or isolated test-environment layer so that the **exact production cryptographic verification, token validation, and authorization policy code paths** execute unchanged. Production-reachable bypass flags (e.g., `SKIP_AUTH=true`), magic bypass HTTP headers, disabled signature/MFA checks, or hardcoded test credentials are strictly prohibited.
+3. **Explicit Qualification Boundary**: Automated E2E runs using virtual authenticators and synthetic IdPs verify protocol correctness, UI flows, authorization invariants, and regressions on every pull request and deployment. They MUST NOT be conflated with real-hardware or live-IdP qualification gates (such as physical AAL3 FIDO2 keys, target-OS WebAuthn PRF support, or live external federation revocation), which remain explicitly scheduled for initial launches and major authentication architecture changes.
+
 ```sh title="Standard Local Verification Commands (Rust Profile Example)"
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
@@ -243,11 +251,16 @@ All file-path operations MUST perform base-directory prefix verification after c
 Every security boundary covering memory safety, sanitization, signature verification, and [CDR]{.index} disarming MUST include adversarial regression tests or a fuzzing corpus executed on every CI run.
 :::
 
+:::requirement{id=SEC-CODE-08 title="Test-First HITL/IdP Substitutes with Zero Production Bypass" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=services profile=all}
+Features introducing Human-in-the-Loop (HITL) or external Identity Provider (IdP) boundaries (such as WebAuthn/Passkey ceremonies, OIDC federation, device posture assertions, human approval/consent prompts, or anti-bot challenges) MUST be designed test-first with deterministic, CI-executable substitutes at the protocol or virtual-device layer so automated end-to-end tests execute unattended. Substitutes MUST exercise the exact production verification and authorization code paths and MUST NOT introduce production-reachable bypass flags, disabled signature checks, or hardcoded test credentials. Automated synthetic E2E verification MUST remain explicitly distinguished from real-hardware and live-IdP qualification gates.
+:::
+
 ## 4.6 Implementation Examples (Sorane Stack)
 
 :::informative[Implementation Example (Non-Normative): Secure Coding Practice in the Sorane Stack]
 - **Subordinate Sorane Specifications**: Detailed Sorane-specific engineering practices, language-level rules, and system architecture specifications are maintained in the subordinate normative specifications `SORANE-CODE` (`docs/coding-practice/`) and `SORANE-ARCH` (`docs/architecture/`).
 - `sorane-xml` / `sorane-pdf` / `sorane-trust` / `sorane-mark`: All core crates maintain `#![forbid(unsafe_code)]`, Sans-IO external injection, and `wasm32-unknown-unknown` build compatibility.
 - `sorane-mark`: Continuously validates adversarial inputs in CI via `tests/v1_adversarial_fuzz.rs` and `tests/security_and_robustness.rs`.
+- `mikaki`: Automates Passkey and OIDC browser E2E suites using Playwright with Chromium CDP `WebAuthn.addVirtualAuthenticator` and ephemeral synthetic OIDC IdP harnesses against disposable local `workerd` D1/R2 stores, while tracking real-device PRF and physical authenticator qualification separately.
 - `soraneSend`: Supplements implementation testing with Lean 4 formal verification models for core cryptographic protocol state transitions and safety properties.
 :::
