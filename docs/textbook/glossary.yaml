@@ -286,3 +286,55 @@ defense-in-depth:
   title: "多層防御"
   description: "単一の防御策が破られても被害が致命化しないよう、設計・実装・境界・運用の複数層に独立した統制を重ねる原則"
   href: "https://csrc.nist.gov/publications/detail/sp/800-160/vol-1/rev-1/final"
+sqli:
+  title: "SQL インジェクション"
+  description: "SQLi: 入力値を文字列結合してクエリを組み立てることで、データとして扱うべき値が SQL 命令として解釈される脆弱性"
+  href: "https://owasp.org/www-community/attacks/SQL_Injection"
+xss:
+  title: "XSS"
+  description: "Cross-Site Scripting: 信頼できない入力が HTML/JS としてブラウザに解釈され、任意スクリプトが実行される脆弱性"
+  href: "https://owasp.org/www-community/attacks/xss/"
+sop:
+  title: "同一生成元ポリシー（SOP）"
+  description: "Same-Origin Policy: スキーム・ホスト・ポートが異なるサイト間でのデータ読み取りや DOM 操作をブラウザが遮断する基盤モデル"
+  href: "https://developer.mozilla.org/docs/Web/Security/Same-origin_policy"
+trusted-types:
+  title: "Trusted Types"
+  description: "innerHTML 等の危険な DOM シンクへの生文字列代入をブラウザ層で禁止し、検証済み型のみを通す防御機構"
+  href: "https://developer.mozilla.org/docs/Web/API/Trusted_Types_API"
+mass-assignment:
+  title: "Mass Assignment"
+  description: "クライアントから受け取った JSON を検証・許可リスト化せずに ORM モデルへ丸ごと代入し、role 等の内部属性を書き換えられる脆弱性"
+  href: "https://owasp.org/API-Security/editions/2023/en/0x00-header/"
+dns-rebinding:
+  title: "DNS リバインディング"
+  description: "検証時の DNS 応答は公開 IP を返し、実接続時の短い TTL 後の再解決で内部 IP（127.0.0.1 等）へすり替えて SSRF を成立させる手口"
+  href: "https://owasp.org/www-community/attacks/Server_Side_Request_Forgery"
+idempotency:
+  title: "冪等性（Idempotency）"
+  description: "同じ操作・同じ Idempotency-Key で再送されても結果状態が一度実行した場合と変わらず、二重決済や重複起票を防ぐ性質"
+  href: "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+aead:
+  title: "AEAD"
+  description: "Authenticated Encryption with Associated Data: 暗号化と改ざん検出（認証タグ）を不可分に提供する現代暗号方式（AES-256-GCM / ChaCha20-Poly1305 等）"
+  href: "https://csrc.nist.gov/projects/block-cipher-techniques"
+kdf:
+  title: "KDF"
+  description: "Key Derivation Function: パスワードや共有秘密から暗号用途に安全な鍵を導出する関数（パスワード向けは Argon2id、鍵拡張は HKDF）"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-108/rev-1/final"
+csprng:
+  title: "CSPRNG"
+  description: "暗号論的擬似乱数生成器: 次の出力を予測できない安全な乱数源。トークン・Nonce・鍵生成では Math.random() 等を絶対に使わない"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-90a/rev-1/final"
+property-based-testing:
+  title: "プロパティベーステスト"
+  description: "手書きの少数例ではなく、不変条件（プロパティ）を定義して数百〜数千の自動生成入力で反例を探索する検証手法"
+  href: "https://owasp.org/www-community/Fuzzing"
+contract-testing:
+  title: "契約テスト"
+  description: "API やイベントの入出力を JSON Schema / OpenAPI 等の機械可読契約に照らして自動検証し、互換性破壊や意図しない項目漏えいを防ぐ手法"
+  href: "https://json-schema.org/"
+di:
+  title: "依存性注入（DI）"
+  description: "Dependency Injection: 認証器・時計・外部 I/O などの依存先をインターフェース越しに外部から注入し、本番バイパスゼロと決定的テストを両立する設計"
+  href: "https://sorane.dev/coding-practice.html"
