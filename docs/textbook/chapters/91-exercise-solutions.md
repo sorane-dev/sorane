@@ -93,27 +93,30 @@ status: living
 - **実行隔離**: PDF テキスト抽出は **Wasm サンドボックス**（ネット・FS 権限ゼロ）または非 root・読取専用 FS・Capabilities 全破棄・不変ダイジェスト固定の硬化コンテナで実行。
 - **[[term:iac]] ゲート**: PR 時に Policy-as-Code（OPA/Conftest/Checkov）で `root` 実行・全許可 Egress・ワイルドカード IAM・静的キー作成を自動拒否。
 
-## B.6 実装・レビュー演習 5.1（第5章）：Webhook 通知関数の 5 大負例テスト
+## B.6 実装・レビュー演習 5.1（第5章）：Webhook 通知＋一覧 API の 7 大負例テスト
 
 | # | 負例テストケース | 狙う脆弱性 | 期待結果 |
 | --- | --- | --- | --- |
 | 1 | `MAX_INPUT_BYTES`（例：1 MiB）超過の JSON | メモリ枯渇 DoS | パニックせず `413` / `Err(InputTooLarge)` |
 | 2 | `MAX_NESTING_DEPTH`（例：128 段階）超のネスト JSON | スタックオーバーフロー | `Err(NestingTooDeep)` で安全に停止 |
-| 3 | `http://`、`file://`、`javascript:`、userinfo 入り URL | プロトコル悪用・[[term:ssrf]] | URL 検証で即拒否 |
-| 4 | `127.0.0.1`、`::1`、`10.0.0.1`、`169.254.169.254`（DNS 解決後を含む） | 内部網・メタデータ API 到達 | 送信前に拒否（IP ブロック検証） |
+| 3 | `http://`、`file://`、`javascript:`、userinfo 入り URL | プロトコル悪用・[[term:ssrf]] | URL 検証で即拒否（`400`） |
+| 4 | `127.0.0.1`、`::1`、`[::ffff:127.0.0.1]`、`10.0.0.1`、`169.254.169.254`（DNS 解決後を含む） | 内部網・メタデータ API 到達 | 送信前に拒否（IP ブロック検証） |
 | 5 | 許可ホストから `302` で `169.254.169.254` へリダイレクト | リダイレクト経由の SSRF バイパス | リダイレクト先を再検証し拒否（または追跡無効） |
+| 6 | `sortBy=CASE WHEN (1=1) THEN title ELSE id END` | 動的識別子の **[[term:sqli]]** | 許可リスト `Map` 不一致で `400` 拒否 |
+| 7 | プロフィール／設定 JSON に `role: "admin"` を混入 | **[[term:mass-assignment]]** | 厳格スキーマで拒否または無視され権限不変 |
 
 ## B.7 設計演習 6.1（第6章）：ハイブリッド移行の「弱い鎖」
 
-1. **同一エンベロープ内の併存ラップ（OR 条件）**: 古典 RSA 側を破るだけで [[term:hndl]] が成立する。単一のハイブリッド [[term:kem]] プロファイルのみを許可し、移行期間中は別バージョンプロトコルで期限付き管理する。
-2. **`is_valid: boolean` による意味の混同**: `SignatureIntegrity` と `TrustVerdict` に型分離して返す。
-3. **grep 置換前提の非アジリティ**: 統一暗号プロバイダ層＋付録 B 外部設定＋CycloneDX 1.6 **[[term:cbom]]** ドリフトゲートで管理する。
+1. **AES-CBC 固定キー・IV なし**: パターン漏えいおよびパディングオラクル脆弱性を招く。文脈（`tenant_id` / `doc_id` 等）を AD に束縛した **[[term:aead]]**（AES-256-GCM / ChaCha20-Poly1305 等）と Nonce 非再利用設計（1 データ 1 鍵 DEK 等）へ変更する。
+2. **同一エンベロープ内の併存ラップ（OR 条件）**: 古典 RSA 側を破るだけで [[term:hndl]] が成立する。単一のハイブリッド [[term:kem]] プロファイルのみを許可し、移行期間中は別バージョンプロトコルで期限付き管理する。
+3. **`is_valid: boolean` による意味の混同**: `SignatureIntegrity` と `TrustVerdict` に型分離して返す。
+4. **grep 置換前提の非アジリティ**: 統一暗号プロバイダ層＋付録 B 外部設定＋CycloneDX 1.6 **[[term:cbom]]** ドリフトゲート（3 段階サンセット・緊急切替訓練）で管理する。
 
-## B.8 設計演習 7.1（第7章）：ゼロバイパスとテスト容易性の両立
+## B.8 設計演習 7.1（第7章）：テスト容易性・ゼロバイパス・AI 改変防止の 3 点設計
 
-1. **インターフェース分離と DI**: 認証・承認検証を `SessionVerifier` / `HitlApprover` インターフェース越しに呼び出し、本番コードには `if (testMode)` 等の分岐を 1 行も書かない。
-2. **ビルド／配線境界の固定**: 本番エントリポイントは本物の Passkey / OIDC 検証器だけを注入し、テスト用スタブは `tests/` 配下に隔離する。
-3. **CI 静的禁止ゲート**: `ALLOW_TEST_BYPASS`・`SKIP_AUTH`・`FAKE_HITL` などの危険フラグ混入を CI で自動遮断し、配備後の **[[term:smoke-test]]** で未認証アクセスが `401` で弾かれることを毎回実測する。
+1. **インターフェース分離と [[term:di]] 配線境界**: 認証・承認・決済検証を `SessionVerifier` / `HitlApprover` インターフェース越しに呼び出し、本番コードには `if (testMode)` を 1 行も書かない。`src/main.ts` は本物の検証器だけを注入し、テスト用スタブは `tests/` 配下に隔離する（import 境界ルールで混入禁止）。
+2. **二重チェックによるバイパス混入防止**: CI 静的ゲートで `ALLOW_TEST_BYPASS`・`SKIP_AUTH`・`FAKE_HITL` 等の禁止トークンを自動遮断し、配備後の **[[term:smoke-test]]** で未認証アクセスが本番でも確実に `401` で弾かれることを毎回実測する。
+3. **AI テスト弱体化・偽装パス防止**: `tests/`・`fuzz/`・`schemas/`・`.github/workflows/`・`AGENTS.md` を **CODEOWNERS + Passkey [[term:hitl]]** 必須とし、新規の `.skip` / `#[ignore]` / `#[allow(...)]` / `eslint-disable` 追加を差分検査 CI でブロックする。さらに修正前失敗→修正後通過の Red-Green 証跡を必須とする。
 
 ## B.9 設計演習 8.1（第8章）：CI パイプラインの「単一信頼点」点検
 
