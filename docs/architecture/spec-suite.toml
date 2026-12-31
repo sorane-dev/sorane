@@ -1,0 +1,54 @@
+[spec-suite]
+id = "SORANE-ARCH"
+title = "Sorane Ecosystem System Architecture & Trust Design"
+version = "0.1.0-draft"
+status = "draft"
+lang = "en"
+author = "Sorane Architecture Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "Table of Contents"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Ecosystem Architecture Specification IR"]
+
+[[spec-suite.components]]
+id = "overview"
+title = "Part 1: Ecosystem Topology & Conformance Tiers"
+root = "."
+chapters = [
+  "chapters/01-vision-and-layer-map.md",
+]
+
+[[spec-suite.components]]
+id = "boundaries"
+title = "Part 2: Licensing, Trust Boundaries & Threat Model"
+root = "."
+chapters = [
+  "chapters/02-licensing-and-boundaries.md",
+  "chapters/03-trust-boundaries-and-threats.md",
+]
+
+[[spec-suite.components]]
+id = "security-foundation"
+title = "Part 3: Identity, Cryptography & Data Architecture"
+root = "."
+chapters = [
+  "chapters/04-identity-crypto-and-data.md",
+]
+
+[[spec-suite.components]]
+id = "platform"
+title = "Part 4: Unified Workbench, Domain Services & Roadmap"
+root = "."
+chapters = [
+  "chapters/05-workbench-cli-mcp-and-studio.md",
+  "chapters/06-domain-integration-and-roadmap.md",
+]

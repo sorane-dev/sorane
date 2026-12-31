@@ -1,21 +1,21 @@
 ---
-title: 第7章 ソフトウェアサプライチェーン保全（Supply Chain Security）
-description: SLSA v1.1 Build L3、独立 Observer 署名、再現可能ビルド、IaC/CI 統制、CycloneDX 1.6 SBOM、CSAF 2.0 VEX、OSV、Viewer Attestation を定める。
-lang: ja
+title: Chapter 7. Software Supply Chain Security
+description: Defines SLSA v1.1 Build L3, independent observer signing, reproducible builds, IaC/CI controls, CycloneDX 1.6 SBOM, CSAF 2.0 VEX, OSV, and Viewer Attestation.
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 第7章 ソフトウェアサプライチェーン保全（Supply Chain Security）
+# Chapter 7. Software Supply Chain Security
 
-自律型攻撃が CI/CD ワークフロー、パッケージレジストリ、バックアップ連携などのサプライチェーン経路を狙う現状を踏まえ、**ソースコード → 依存関係 → ビルド環境 → 成果物配布 → ランタイムロード** の全区間で暗号学的に検証可能な完全性を確立する。
+Because autonomous attacks increasingly target supply chain vectors such as CI/CD workflows, package registries, and backup integrations, this chapter establishes cryptographically verifiable integrity end to end across **source code → dependencies → build environment → artifact distribution → runtime loading**.
 
-## 7.1 SLSA v1.1 Build Level 3 リリースワークフロー DAG
+## 7.1 SLSA v1.1 Build Level 3 Release Workflow DAG
 
-「ビルドジョブの信頼境界外にある独立 Observer ワークフロー（`slsa-attester`）による [[term:slsa]] Provenance 署名」を標準手順とする。ビルドジョブ自体が侵害されても、Observer ワークフローの署名鍵および来歴記録は改ざんされない。Google Cloud Build / Binary Authorization、GitHub Actions + Sigstore 等、各 CI/CD 基盤で同等の分離を満たせば適合とする。
+The standard release procedure mandates **[[term:slsa]] Provenance signing by an independent Observer workflow (`slsa-attester`) running outside the build job's trust boundary**. Even if the build job itself is compromised, the Observer workflow's signing keys and provenance records remain tamper-resistant. Any CI/CD platform achieving equivalent isolation—such as Google Cloud Build with Binary Authorization or GitHub Actions with Sigstore—satisfies conformance.
 
-```github-actions preview layout=diagram alt="SHA ピン留め・静的監査・再現可能ビルド・SBOM/CBOM 生成・独立 SLSA L3 署名・耐量子リリース署名の DAG 構成図" caption="図 7.1 標準リリースパイプライン DAG（GitHub Actions 実装例）"
+```github-actions preview layout=diagram alt="DAG diagram of the standard release pipeline covering SHA pinning, static auditing, reproducible builds, SBOM/CBOM generation, independent SLSA L3 provenance attestation, and post-quantum release signing" caption="Figure 7.1 Standard Release Pipeline DAG (GitHub Actions Implementation Example)"
 name: SLSA L3 Release Pipeline
 on:
   push:
@@ -52,9 +52,9 @@ jobs:
       - run: echo "Publish verified archives, SBOM, CBOM, VEX, and attestations"
 ```
 
-## 7.2 ビルド来歴（SLSA v1.1 / in-toto Statement v1）
+## 7.2 Build Provenance (SLSA v1.1 / in-toto Statement v1)
 
-ビルドメタデータ（`invocationId`・`startedOn`・`finishedOn`）を必須とし、後日の監査・インシデント調査時にどのコミットからどの時刻に生成された成果物かを一意に追跡する。
+Build metadata (`invocationId`, `startedOn`, and `finishedOn`) is mandatory so that post-hoc audits and incident investigations can uniquely trace which commit produced a given artifact and at what exact time.
 
 ```slsa preview
 {
@@ -92,13 +92,13 @@ jobs:
 }
 ```
 
-### 利用者による成果物検証コマンド群
+### Consumer Artifact Verification Commands
 
-```sh title="リリースアーカイブ・来歴・ML-DSA-87 署名検証手順（例）"
-# 1. SHA-384 チェックサム検証
+```sh title="Release Archive, Provenance, and ML-DSA-87 Signature Verification Procedure (Example)"
+# 1. Verify SHA-384 checksums
 sha384sum -c SHA384SUMS.txt
 
-# 2. SLSA Build Provenance および CycloneDX 1.6 SBOM/CBOM 検証
+# 2. Verify SLSA Build Provenance and CycloneDX 1.6 SBOM/CBOM attestations
 gh attestation verify app-cli-linux-x86_64.tar.gz \
   --repo example-org/app \
   --signer-workflow example-org/app/.github/workflows/release.yml
@@ -106,55 +106,55 @@ gh attestation verify app-cli-linux-x86_64.tar.gz \
   --repo example-org/app \
   --predicate-type https://cyclonedx.org/bom
 
-# 3. 独立認証済み公開鍵による ML-DSA-87 リリース署名検証
+# 3. Verify ML-DSA-87 release signature against an independently authenticated public key
 node scripts/release-pqc-sign.mjs verify \
   --in SHA384SUMS.txt \
   --sig SHA384SUMS.txt.pqc.sig.json \
   --pubkey-file "$TRUSTED_SIGNER_JWK"
 ```
 
-## 7.3 依存関係・ライセンス境界・Viewer Attestation 統制
+## 7.3 Dependency, License Boundary, and Viewer Attestation Controls
 
-| 統制領域 | 強制手段 | 検証コマンド / 仕組み |
+| Control Domain | Enforcement Mechanism | Verification Command / Mechanism |
 | --- | --- | --- |
-| CI プラグイン改ざん防止 | 全サードパーティ Action / ビルドステップを 40 桁コミット SHA またはイメージダイジェストで固定 | CI ポリシー検査 + Dependabot / Renovate |
-| 依存関係ロック | `Cargo.lock` / `package-lock.json` 等の厳格一致 | `cargo build --locked` / `npm ci` |
-| 脆弱性・ライセンス監査 | 既知 CVE 遮断・許可ライセンス一覧・強いコピーレフトのコア層への逆流防止 | `cargo deny check` + OSV 照合 |
-| 再現可能ビルド | パスマッピング除去・決定論的タイムスタンプ | ホストパス漏えい検査 + `SHA256SUMS.txt` |
-| Viewer 真正性検証 | SHA-384 SRI + Ed25519 / ML-DSA マニフェスト署名 | 事前ハンドオフ検証ゲート |
-| リリース署名 | 安定タグで ML-DSA-87 公開鍵ピン留め必須（不一致時は公開阻止） | `SHA384SUMS.txt.pqc.sig.json` |
+| CI plugin tamper prevention | Pin all third-party Actions and build steps to 40-character commit SHAs or image digests | CI policy check + Dependabot / Renovate |
+| Dependency locking | Strict lockfile match for `Cargo.lock`, `package-lock.json`, etc. | `cargo build --locked` / `npm ci` |
+| Vulnerability & license audit | Block known CVEs, enforce allowlisted licenses, and prevent strong-copyleft backflow into core layers | `cargo deny check` + OSV lookup |
+| Reproducible builds | Strip host path mappings and enforce deterministic timestamps | Host-path leak check + `SHA256SUMS.txt` |
+| Viewer authenticity verification | SHA-384 SRI + Ed25519 / ML-DSA signed manifest | Pre-handoff verification gate |
+| Release signing | Mandatory ML-DSA-87 public key pinning on stable tags (block publication on mismatch) | `SHA384SUMS.txt.pqc.sig.json` |
 
-### 7.3.1 CI/CD ランナー隔離・IaC 静的検査・テストデータ統制（DS-202 整合）
+### 7.3.1 CI/CD Runner Isolation, Static IaC Analysis, and Test Data Controls (DS-202 Alignment)
 
-デジタル庁 **DS-202** に整合し、CI/CD パイプラインそのものの侵害・誤構成・データ漏えいを防止する。
+In alignment with Japan Digital Agency **DS-202**, organizations prevent compromise, misconfiguration, and data leakage within CI/CD pipelines themselves.
 
-- **IaC 静的セキュリティ検査**: Terraform・Kubernetes・Dockerfile 等の IaC はマージ前に自動ポリシー検査（公開ストレージ、過剰 IAM 権限、暗号化無効の遮断）を通過させる。
-- **CI ランナー Egress 制限**: ビルド・デプロイランナーからの外部送信はパッケージレジストリ・署名サービス等の許可リスト先へ限定し、侵害時の情報持ち出し経路を断つ。
-- **本番個人情報のテスト環境持ち込み禁止**: 開発・テスト・CI 環境へ本番の個人情報や機密データを複製してはならず、合成データまたは不可逆匿名化データのみを利用する。
+- **Static IaC Security Analysis**: Infrastructure-as-Code definitions—including Terraform, Kubernetes manifests, and Dockerfiles—MUST pass automated pre-merge policy checks blocking public storage exposures, excessive IAM permissions, and disabled encryption.
+- **CI Runner Egress Restrictions**: Outbound traffic from build and deployment runners is restricted to allowlisted destinations such as package registries and signing services, cutting off exfiltration paths in the event of runner compromise.
+- **Prohibition of Production Personal Data in Test Environments**: Production personal data and confidential records MUST NOT be copied into development, testing, or CI environments; only synthetic data or irreversibly anonymized datasets may be used.
 
-:::informative[複数リポジトリ運用における CI 再利用と署名鍵集約]
-多数のリポジトリを運用する場合、静的解析・秘密検知・依存/ライセンス監査・[[term:slsa]] 来歴・耐量子リリース署名の各パイプラインは **組織共通の再利用ワークフロー**（40 桁コミット SHA で固定参照）として集約し、設定ドリフトと保守負荷を抑えることを推奨する。また耐量子リリース署名鍵はリポジトリごとに個別発行して管理を分散させるのではなく、**組織単位または層（コア／サービス）単位の限定された署名鍵** を隔離環境/HSM で保管し、検証用公開鍵を固定配布する運用によって、利用者の検証容易性と鍵保管安全性を両立できる。
+:::informative[CI Reuse and Signing Key Consolidation in Multi-Repository Operations]
+When operating many repositories, organizations are encouraged to consolidate static analysis, secret scanning, dependency/license auditing, [[term:slsa]] provenance generation, and post-quantum release signing into **organization-wide reusable workflows** (referenced by pinned 40-character commit SHAs) to curb configuration drift and maintenance overhead. Similarly, rather than provisioning and scattering separate post-quantum release signing keys per repository, maintaining a **limited set of signing keys scoped at the organization or architectural-layer (core/service) level** inside an isolated environment or HSM—while distributing pinned verification public keys—achieves both high key-custody assurance and straightforward consumer verification.
 :::
 
-## 7.4 脆弱性情報流通（OSV 1.6.0 & OASIS CSAF 2.0 VEX）
+## 7.4 Vulnerability Information Distribution (OSV 1.6.0 & OASIS CSAF 2.0 VEX)
 
-依存ライブラリの脆弱性が報告された場合でも、脆弱関数が実行経路に存在しない構成を機械可読な [[term:vex]]（CSAF 2.0 / OpenVEX）として迅速に配布し、利用者の不要な緊急対応負荷と誤検知を抑制する。下図は、ビルド来歴・SBOM/CBOM 配布から利用者検証、および `security.txt`・OSV・CSAF VEX を通じた脆弱性情報流通のエンドツーエンド循環を示す。
+When a vulnerability is reported in a dependent library, publishing machine-readable [[term:vex]] statements (CSAF 2.0 / OpenVEX) promptly for configurations in which the vulnerable function is unreachable reduces unnecessary emergency response overhead and false positives for downstream consumers. The diagram below depicts the end-to-end supply chain cycle from build provenance and SBOM/CBOM publication through consumer verification to vulnerability intake and disclosure via `security.txt`, OSV, and CSAF VEX.
 
-```d2 alt="隔離CIビルドで成果物・SLSA L3来歴・SBOM・CBOM・耐量子署名を生成し、利用者がオフライン検証すると同時に、security.txt受付からOSV・CSAF VEX配信へ循環するサプライチェーン保全図" caption="図 7.2 サプライチェーン来歴検証 & 脆弱性情報流通（OSV / CSAF VEX）循環図"
+```d2 alt="End-to-end supply chain security cycle showing isolated CI reproducible builds generating SLSA L3 provenance, SBOM, CBOM, and post-quantum signatures, offline consumer verification, and vulnerability intake and distribution via security.txt, OSV, and CSAF VEX" caption="Figure 7.2 Supply Chain Provenance Verification & Vulnerability Distribution (OSV / CSAF VEX) Cycle"
 direction: right
 
-ci: "1. 隔離 CI 再現ビルド\nSHA ピン・IaC 検査\nEgress 許可リスト"
-attest: "2. 独立 Observer 署名\nSLSA L3 Provenance\nSBOM / CBOM / 耐量子署名" { shape: cylinder }
-verify: "3. 利用者オフライン検証\nチェックサム・SLSA 照合\n公開鍵ピン留め確認"
-vex: "4. 脆弱性受付 & VEX 公開\nsecurity.txt・OSV 1.6\nCSAF 2.0 VEX 配信"
+ci: "1. Isolated CI Reproducible Build\nSHA pinning & IaC checks\nEgress allowlist"
+attest: "2. Independent Observer Signing\nSLSA L3 Provenance\nSBOM / CBOM / PQC signature" { shape: cylinder }
+verify: "3. Offline Consumer Verification\nChecksum & SLSA check\nPinned public key verify"
+vex: "4. Vulnerability Intake & VEX\nsecurity.txt & OSV 1.6\nCSAF 2.0 VEX distribution"
 
-ci -> attest: "ビルド証跡"
-attest -> verify: "検証付導入"
-verify -> vex: "報告・照会"
-vex -> ci: "修正起動"
+ci -> attest: "Build evidence"
+attest -> verify: "Verified adoption"
+verify -> vex: "Report & query"
+vex -> ci: "Trigger remediation"
 ```
 
-### OSV 1.6.0 脆弱性アドバイザリ例
+### OSV 1.6.0 Vulnerability Advisory Example
 
 ```osv preview
 {
@@ -182,14 +182,14 @@ vex -> ci: "修正起動"
 }
 ```
 
-### OASIS CSAF 2.0 VEX アドバイザリ例
+### OASIS CSAF 2.0 VEX Advisory Example
 
 ```csaf preview
 {
   "document": {
     "category": "csaf_vex",
     "csaf_version": "2.0",
-    "title": "依存クレート影響評価 (合成例)",
+    "title": "Dependent Crate Impact Assessment (Synthetic Example)",
     "publisher": { "category": "vendor", "name": "Example Security Team" },
     "tracking": {
       "id": "SEC-SA-2026-EX01",
@@ -215,53 +215,53 @@ vex -> ci: "修正起動"
 }
 ```
 
-## 7.5 脆弱性受付窓口（RFC 9116 `security.txt`）
+## 7.5 Vulnerability Disclosure Contact (RFC 9116 `security.txt`)
 
-すべての公開ドメインは、HTTPS 配下 `/.well-known/security.txt` に有効期限・正規 URL・連絡先を備えた RFC 9116 ファイルを配信する。
+Every public domain serves an RFC 9116 file over HTTPS at `/.well-known/security.txt` containing an expiration timestamp, canonical URL, and security contact channels.
 
 ```security-txt preview
 Contact: https://github.com/example-org/app/security/advisories/new
 Contact: mailto:security@example.org
 Canonical: https://example.org/.well-known/security.txt
 Policy: https://example.org/security/
-Preferred-Languages: ja, en
+Preferred-Languages: en, ja
 Expires: 2027-12-31T23:59:59Z
 ```
 
-## 7.6 第7章 規範要件
+## 7.6 Chapter 7 Normative Requirements
 
-:::requirement{id=SEC-SC-01 title="SLSA v1.1 Build L3 独立来歴署名" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=ci-cd profile=release}
-全安定リリース（`v*.*.*`）はエフェメラルランナー上でビルドし、ビルドジョブの信頼境界外にある独立 Observer ワークフローで生成した [[term:slsa]] v1.1 Build Level 3 来歴証跡を添付しなければならない。
+:::requirement{id=SEC-SC-01 title="SLSA v1.1 Build L3 Independent Provenance Attestation" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=ci-cd profile=release}
+Every stable release (`v*.*.*`) MUST be built on ephemeral runners and MUST include [[term:slsa]] v1.1 Build Level 3 provenance evidence generated by an independent Observer workflow operating outside the build job's trust boundary.
 :::
 
-:::requirement{id=SEC-SC-02 title="耐量子リリース署名検証" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=ci-cd profile=release}
-安定リリースのチェックサムマニフェストは、リポジトリ外で独立認証された公開鍵で検証可能な耐量子署名（現行推奨プロファイルは付録 B 参照）を伴わなければならず、検証不一致時は公開ジョブを自動停止しなければならない。
+:::requirement{id=SEC-SC-02 title="Post-Quantum Release Signature Verification" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=ci-cd profile=release}
+Checksum manifests for stable releases MUST be accompanied by a post-quantum signature verifiable against an independently authenticated out-of-repository public key (see Appendix B for the current recommended profile), and the publication job MUST halt automatically upon any verification mismatch.
 :::
 
-:::requirement{id=SEC-SC-03 title="CI 依存の 40 桁 SHA 固定と最小権限" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=ci-cd profile=all}
-CI/CD パイプライン内の全サードパーティ Action・コンテナ・スクリプトは 40 桁コミット SHA または SHA-256 ダイジェストで固定し、ワークフローおよびジョブ単位の権限を最小権限（既定読み取り専用）へ制限しなければならない。
+:::requirement{id=SEC-SC-03 title="40-Character SHA Pinning and Least Privilege for CI Dependencies" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=ci-cd profile=all}
+All third-party Actions, containers, and scripts within CI/CD pipelines MUST be pinned to full 40-character commit SHAs or SHA-256 digests, and workflow- and job-level permissions MUST be constrained to least privilege (read-only by default).
 :::
 
-:::requirement{id=SEC-SC-04 title="ロックビルドとライセンス境界遮断" level=MUST status=active basis=POL-MEMORY-SAFE since=2026.12 component=core profile=all}
-CI ビルドはロックファイル完全一致（`--locked` / `npm ci` 等）を強制し、自動監査ツールにより既知脆弱性・非互換ライセンス・隔離対象ライセンス（例: 強いコピーレフト）のコア層への混入を遮断しなければならない。
+:::requirement{id=SEC-SC-04 title="Locked Builds and License Boundary Enforcement" level=MUST status=active basis=POL-MEMORY-SAFE since=2026.12 component=core profile=all}
+CI builds MUST enforce exact lockfile consistency (such as `--locked` or `npm ci`), and automated audit tooling MUST block known vulnerabilities, incompatible licenses, and isolated license categories (such as strong copyleft) from entering core layers.
 :::
 
-:::requirement{id=SEC-SC-05 title="SBOM/CBOM 添付と 72 時間 VEX 発行" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=ci-cd profile=release}
-全リリース成果物は CycloneDX 1.6 [[term:sbom]] と [[term:cbom]] の attestation を伴い、重大な依存脆弱性の通知から {{cra_vuln_report_hours}} 時間以内に影響評価を含む CSAF 2.0 [[term:vex]] または OpenVEX を公開しなければならない。
+:::requirement{id=SEC-SC-05 title="SBOM/CBOM Attestation and 72-Hour VEX Publication" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=ci-cd profile=release}
+All release artifacts MUST carry CycloneDX 1.6 [[term:sbom]] and [[term:cbom]] attestations, and a CSAF 2.0 [[term:vex]] or OpenVEX document assessing impact MUST be published within {{cra_vuln_report_hours}} hours of notification of a critical dependency vulnerability.
 :::
 
-:::requirement{id=SEC-SC-06 title="Viewer 真正性と SRI 事前検証ゲート" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=viewer profile=web}
-配信される公文書ビューアおよび WASM バンドルは、Subresource Integrity（SRI）属性および署名付きマニフェスト（強度は付録 B 参照）を伴い、配布前の自動真正性検証ゲートを通過しなければならない。
+:::requirement{id=SEC-SC-06 title="Viewer Authenticity and Pre-Release SRI Verification Gate" level=MUST status=active basis=POL-CRYPTO-AGILITY since=2026.12 component=viewer profile=web}
+Distributed public-document viewers and Wasm bundles MUST carry Subresource Integrity (SRI) attributes and signed manifests (see Appendix B for required cryptographic strength), and MUST pass an automated pre-distribution authenticity verification gate.
 :::
 
-:::requirement{id=SEC-SC-07 title="IaC 静的検査・CI Egress 制限・本番 PII 持ち込み禁止" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=ci-cd profile=all}
-IaC 構成変更はマージ前に静的セキュリティ検査を実施し、CI ランナーの外部通信は必要な許可リスト先へ制限しなければならない。また開発・テスト・CI 環境への本番個人情報および機密データの複製持ち込みを禁止する。
+:::requirement{id=SEC-SC-07 title="Static IaC Analysis, CI Egress Restrictions, and Prohibition of Production PII" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=ci-cd profile=all}
+IaC configuration changes MUST undergo static security analysis prior to merge, and CI runner outbound network traffic MUST be restricted to required allowlisted destinations. Copying production personal data or confidential records into development, testing, or CI environments MUST be prohibited.
 :::
 
-## 7.7 実装例（Sorane Stack）
+## 7.7 Implementation Example (Sorane Stack)
 
-:::informative[実装例（非規範）: Sorane Stack のサプライチェーン統制]
-- `soraneSend` の独立 Observer 署名・ML-DSA-87 リリース署名をスタック標準として横展開中。
-- Layer 0–2（`MIT OR Apache-2.0`）と下流 `sorane-dev/docs`（`AGPL-3.0-only`）の一方向依存を `cargo deny check` で強制している。
-- `sorane verify-viewer` によりビューア WASM バンドルの真正性・SRI を事前検証する。
+:::informative[Implementation Example (Informative): Sorane Stack Supply Chain Controls]
+- Independent Observer provenance signing and ML-DSA-87 release signing pioneered in `soraneSend` are being rolled out as the stack-wide standard.
+- `cargo deny check` enforces the strictly one-way dependency boundary between Layer 0–2 (`MIT OR Apache-2.0`) and the downstream `sorane-dev/docs` (`AGPL-3.0-only`).
+- `sorane verify-viewer` pre-verifies the authenticity and SRI integrity of viewer Wasm bundles prior to distribution.
 :::

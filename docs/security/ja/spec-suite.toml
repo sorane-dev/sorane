@@ -1,0 +1,89 @@
+[spec-suite]
+id = "SORANE-SEC-GL"
+title = "AI駆動型セキュア設計・開発ガイドライン"
+version = "0.1.0-draft"
+status = "draft"
+lang = "ja"
+author = "Security Architecture Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "目次"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = []
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Security Guidelines Specification IR"]
+
+[[spec-suite.components]]
+id = "front-matter"
+title = "表紙・文書管理"
+root = "."
+chapters = [
+  "chapters/00-cover.md",
+]
+
+[[spec-suite.components]]
+id = "preface"
+title = "まえがき"
+root = "."
+chapters = [
+  "chapters/00-preface.md",
+]
+
+[[spec-suite.components]]
+id = "foundations"
+title = "第1部 基本理念・データ管理"
+root = "."
+chapters = [
+  "chapters/01-philosophy-and-threat-model.md",
+  "chapters/02-data-management-and-minimization.md",
+]
+
+[[spec-suite.components]]
+id = "engineering"
+title = "第2部 システム構築・セキュアコーディング"
+root = "."
+chapters = [
+  "chapters/03-secure-system-building.md",
+  "chapters/04-secure-coding-standard.md",
+]
+
+[[spec-suite.components]]
+id = "ai-defense"
+title = "第3部 脆弱性診断・AI 修正・AI 統治"
+root = "."
+chapters = [
+  "chapters/05-ai-agile-remediation.md",
+  "chapters/06-agentic-ai-security.md",
+]
+
+[[spec-suite.components]]
+id = "supply-chain-crypto"
+title = "第4部 サプライチェーン保全・暗号アジリティー"
+root = "."
+chapters = [
+  "chapters/07-supply-chain-security.md",
+  "chapters/08-pqc-and-crypto-agility.md",
+]
+
+[[spec-suite.components]]
+id = "governance"
+title = "第5部 ガバナンス・納品成果物・守るべき基準一覧"
+root = "."
+chapters = [
+  "chapters/09-governance-conformance-and-references.md",
+]
+
+[[spec-suite.components]]
+id = "appendices"
+title = "付録"
+root = "."
+chapters = [
+  "chapters/appendix-a-standards-and-comparison.md",
+  "chapters/appendix-b-parameter-sheet.md",
+]

@@ -1,0 +1,6 @@
+arch_id: "SORANE-ARCH"
+arch_title: "Sorane Ecosystem System Architecture & Trust Design"
+arch_version: "0.1.0-draft"
+parent_guideline_id: "SORANE-SEC-GL"
+sibling_practice_id: "SORANE-CODE"
+repo_count: "17"

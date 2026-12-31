@@ -1,70 +1,70 @@
 ---
-title: まえがき
-lang: ja
-description: 本ガイドライン策定の背景、目的、規範性の二層整理、想定読者および構成と読み方。
+title: Preface
+lang: en
+description: Background, purpose, dual-tier normative structure, target audience, and reading guide for this guideline.
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# まえがき
+# Preface
 
-## 策定の背景
+## Background
 
-近年、ソフトウェア開発・運用を取り巻く環境は、次の 4 つの構造的な変化に直面している。従来の「境界の内側を信頼する」「年次・月次の人手パッチに依存する」「単一クラウドや特定製品を前提とする」アプローチだけでは、十分な安全性を維持することが困難になりつつある。
+Modern software engineering and operations face four structural shifts. Legacy approaches built around perimeter trust, manual monthly or annual patching, and single-cloud or single-vendor assumptions are no longer sufficient to maintain an adequate security posture.
 
-1. **クラウドネイティブ・マルチクラウド・サプライチェーンの複雑化**
-   システムは単一のサーバや社内ネットワーク上に完結せず、複数のクラウド事業者（CSP）、エッジ実行基盤、外部 SaaS、オープンソースソフトウェア（OSS）、CI/CD パイプラインが密接に連鎖している。依存ライブラリやビルド基盤の一点の侵害が、利用者全体へ瞬時に波及し得る。
-2. **AI 駆動開発の普及と攻撃速度の劇的な高速化**
-   生成 AI はソフトウェア設計・実装・テストの生産性を飛躍的に高める一方で、攻撃側においても偵察・公開面の探索・設定不備や廃止済み API の発見・エクスプロイト連鎖を自動化する手法（[[term:agentic-attack]] を含む）が現実の脅威となっている。人手による週次・月次の脆弱性対応だけでは、侵入の進行速度に追いつけない。
-3. **データ集中保管リスクとプライバシー・ガバナンス要請の強化**
-   サーバ側への機密データ・個人情報の無秩序な蓄積は、一度侵害が起きた際の影響を指数関数的に拡大させる。GDPR をはじめとする国際的なデータ最小化・削除権の要請に加え、全情報資産の棚卸し・分類ラベル付け・保存期限管理・確実な消去を設計時から組み込むことが不可欠になっている。
-4. **将来の量子計算機による暗号危殆化と長期移行の必要性**
-   今日傍受・保存された暗号文を将来の量子計算機で解読する脅威（[[term:hndl]]）や、長期署名・証明書検証の信頼性低下（[[term:tnfl]]）は、単なる将来課題ではなく現在の設計判断を左右する現実的課題である。暗号資産を台帳化し、アルゴリズムを迅速に切り替えられる暗号アジリティーが求められている。
+1. **Increasing Complexity of Cloud-Native, Multi-Cloud, and Software Supply Chains**
+   Systems no longer reside on isolated servers or private corporate networks; instead, they form tightly coupled chains across multiple cloud service providers (CSPs), edge runtimes, external SaaS platforms, open-source software (OSS), and CI/CD pipelines. Compromising a single dependency or build environment can propagate immediately to every downstream user.
+2. **Proliferation of AI-Driven Engineering and Machine-Speed Attacks**
+   While generative AI dramatically accelerates software design, implementation, and testing, adversaries likewise automate reconnaissance, external attack surface discovery, detection of misconfigurations and retired APIs, and multi-stage exploit chaining (including [[term:agentic-attack]] platforms). Manual weekly or monthly vulnerability remediation cannot keep pace with automated intrusion velocity.
+3. **Centralized Data Accumulation Risks and Heightened Privacy Governance**
+   Uncontrolled server-side accumulation of confidential data and personal information causes breach impact to scale exponentially. Alongside international data minimization and erasure mandates such as the GDPR, comprehensive asset inventorying, classification labeling, retention scheduling, and verified erasure must be embedded from initial design.
+4. **Future Cryptographic Compromise by Quantum Computers and Long-Term Migration**
+   Threats such as intercepting and storing ciphertext today for decryption by future quantum computers ([[term:hndl]]) and eroding long-term trust in digital signatures and certificates ([[term:tnfl]]) are not distant concerns; they directly govern present-day architectural decisions. Systems require cryptographic asset inventories and cryptographic agility to transition algorithms rapidly.
 
-## 本ガイドラインの目的
+## Purpose
 
-本書（**AI駆動型セキュア設計・開発ガイドライン / AI-Driven Secure-by-Design Architecture & Engineering Guidelines**）は、これらの構造変化に対応し、企画・調達から設計・実装・検証・リリース・運用・廃棄までのライフサイクル全体を通じて、**設計段階から安全を組み込み（Secure by Design）、AI と機械可読仕様を活用して防御水準を継続的に維持するための実践的な指針** を提示するものである。
+This document (**AI-Driven Secure-by-Design Architecture & Engineering Guidelines**) addresses these four structural shifts by establishing practical, end-to-end guidance across the full lifecycle—from planning and procurement through design, implementation, verification, release, operation, and decommissioning—to **embed security by design and continuously sustain defensive assurance through AI and machine-readable specifications**.
 
-本書は **Sorane プロジェクトの内部規範（Normative）** として策定したものであり、策定にあたってはデジタル庁「デジタル社会推進標準ガイドライン（DS シリーズ：DS-200 番台・DS-310・DS-511/512・DS-920 等）」および米英欧の最新セキュリティ標準（NIST・CISA・NCSC・ENISA・EU CRA・OWASP 等）を参考に要件を体系化している。
+This guideline is established as a **normative internal standard for the Sorane Project**. Its requirements are structured with reference to Japan's Digital Agency *Digital Society Promotion Standard Guidelines* (DS series, including the DS-200 series, DS-310, DS-511/512, and DS-920) as well as contemporary US, UK, and European security standards (NIST, CISA, NCSC, ENISA, EU CRA, OWASP, and related frameworks).
 
-## 位置づけ（Normative / Informative の二層整理）
+## Normative Status (Dual-Tier Structure)
 
-本書は利用文脈に応じて、規範性を次の 2 層で整理する。
+This guideline defines its normative standing across two tiers according to the adoption context:
 
-| 利用文脈 | 位置づけ | 説明 |
+| Context | Standing | Scope and Application |
 | --- | --- | --- |
-| **Sorane プロジェクト（`sorane-dev` 全リポジトリ）における適用** | **Normative（内部規範）** | プロジェクト内部の企画・設計・実装・CI/CD・リリース・運用においては、各章の `:::requirement`（`MUST` / `SHOULD`）およびポリシー台帳を適合基準として適用する。 |
-| **外部公開・他組織による参考利用** | **Informative（参考ガイドライン）** | 外部組織が参照する場合は参考指針として扱い、各組織のリスク評価・技術要件に応じて調整して活用できる。 |
+| **Sorane Project (`sorane-dev` repositories)** | **Normative (Internal Standard)** | Throughout internal planning, design, implementation, CI/CD, release, and operations, all `:::requirement` statements (`MUST` / `SHOULD`) and the policy registry serve as binding conformance criteria. |
+| **External Publication & Reference Use** | **Informative (Reference Guideline)** | External organizations may adopt this document as an informative reference and tailor its controls to their own risk assessments and technical requirements. |
 
-## 想定読者と構成・読み方
+## Target Audience, Structure, and Reading Guide
 
-本書は 4 つの構造変化を起点に、本編全 9 章でライフサイクル全域の原則・規範要件を定め、付録 A（国内外標準との比較・適合）および付録 B（技術パラメータシート）を分離して構成している。
+Starting from the four structural shifts, the main body spans nine chapters defining lifecycle-wide principles and normative requirements, while **Appendix A** (comparison and mapping against domestic and international standards) and **Appendix B** (technical parameter sheet) are maintained separately.
 
-```d2 alt="4つの構造変化から本編9章の防御体系、付録A基準比較および付録B技術パラメータへとつながるガイドライン全体構造マップ" caption="図 0.1 本ガイドラインの全体構造と参照関係"
+```d2 alt="Overview diagram mapping the four structural shifts to the nine core chapters, Appendix A (standards comparison), and Appendix B (technical parameter sheet)" caption="Figure 0.1 Overall Structure and Cross-Reference Map of This Guideline"
 direction: right
 
-drivers: "策定背景（4 つの構造変化）\n・マルチクラウド・供給網複雑化\n・AI 駆動開発と攻撃高速化\n・データ集中保管リスク\n・将来の量子計算機と暗号危殆化"
-core1: "第1部 理念・データ管理\n第1章 基本理念・脅威モデル\n第2章 データ最小化・分類・消去"
-core2: "第2部 基盤・実装・AI 防御\n第3章 信頼境界・本人確認・TEE・復旧\n第4章 メモリ安全・CDR・検証ゲート\n第5-6章 AI 俊敏修正・Agentic 統治"
-core3: "第3部 供給網・暗号・統治\n第7章 SLSA L3・SBOM・VEX\n第8章 暗号アジリティー・PQC 原則\n第9章 DS-200 工程・成果物・基準一覧"
-appa: "付録 A\n国内外標準・類似指針比較\nOSCAL / ICS 適合マトリクス"
-appb: "付録 B（現行 2026.12）\n技術パラメータシート\n暗号・TLS・TTL・上限値"
+drivers: "Background (4 Structural Shifts)\n- Multi-Cloud & Supply-Chain Complexity\n- AI Engineering & Machine-Speed Attacks\n- Centralized Data Accumulation Risk\n- Quantum Computing & Crypto Sunset"
+core1: "Principles & Data Management\nCh. 1: Philosophy & Threat Model\nCh. 2: Data Minimization, Labeling & Erasure"
+core2: "Infrastructure, Coding & AI Defense\nCh. 3: Trust Boundaries, Auth, TEE & Recovery\nCh. 4: Memory Safety, CDR & Verification Gates\nCh. 5-6: Agile AI Remediation & Agentic Governance"
+core3: "Supply Chain, Crypto & Governance\nCh. 7: SLSA L3, SBOM & VEX\nCh. 8: Crypto-Agility & PQC Principles\nCh. 9: DS-200 Lifecycle, Deliverables & Master Matrix"
+appa: "Appendix A\nStandards & Framework Comparison\nOSCAL / ICS Conformance Matrix"
+appb: "Appendix B (Current 2026.12)\nTechnical Parameter Sheet\nCrypto, TLS, TTL & Hard Limits"
 
-drivers -> core1: "原則・方針"
-drivers -> core2: "実装・防御"
-drivers -> core3: "保証・移行"
-core1 -> appb: "TTL・分類値"
-core2 -> appb: "現行推奨値"
-core3 -> appa: "標準・適合対応"
-appa -> appb: "プロファイル参照"
+drivers -> core1: "Principles & Policy"
+drivers -> core2: "Engineering & Defense"
+drivers -> core3: "Assurance & Migration"
+core1 -> appb: "TTL & Classification"
+core2 -> appb: "Current Baselines"
+core3 -> appa: "Standards Mapping"
+appa -> appb: "Profile References"
 ```
 
-役割に応じて必要な章を効率的に参照できるよう下表に整理する。
+The table below maps reader roles to the chapters most relevant to their responsibilities:
 
-| 想定読者 | 主な関心事項 | 推奨参照章 |
+| Target Audience | Primary Focus Areas | Recommended Chapters |
 | --- | --- | --- |
-| **企画・調達・ガバナンス担当者** | 策定背景、国内外基準との対応、クラウド・AI 調達、工程ゲート、納品成果物、基準一覧 | まえがき、第1・2章、第6章（6.4.1）、第9章、付録 A |
-| **アーキテクト・SRE / インフラ担当** | 信頼境界、クラウド構成、Confidential Computing、本人確認・IAM・トークン統制、監査ログ、CRSA・復旧 | 第1・2・3章、第8章、付録 B |
-| **アプリケーション開発者・AI エンジニア** | メモリ安全・境界付きパーサ、CDR、Strict-CSP、AI 修正ループ、MCP / A2A / RAG 統制 | 第4・5・6・7章、付録 B |
-| **セキュリティ・CSIRT・監査担当者** | 脅威モデル、振る舞い検知、FEEL 決定表、脆弱性診断・再診断、SBOM/CBOM/SLSA/VEX、トレーサビリティ | 第1・5・7・8・9章、付録 A・B |
+| **Planning, Procurement & Governance Leads** | Background, domestic/international standards alignment, cloud and AI procurement, phase gates, deliverables, master requirements matrix | Preface, Chapters 1–2, Chapter 6 (Section 6.4.1), Chapter 9, Appendix A |
+| **Architects, SRE & Infrastructure Engineers** | Trust boundaries, cloud architecture, Confidential Computing, identity proofing, IAM and token controls, audit logging, CRSA and recovery | Chapters 1–3, Chapter 8, Appendix B |
+| **Application Developers & AI Engineers** | Memory safety and bounded parsers, CDR, Strict-CSP, AI remediation loops, MCP / A2A / RAG governance | Chapters 4–7, Appendix B |
+| **Security, CSIRT & Audit Personnel** | Threat models, behavioral detection, FEEL decision tables, vulnerability assessment and retesting, SBOM/CBOM/SLSA/VEX, traceability | Chapters 1, 5, 7–9, Appendices A and B |

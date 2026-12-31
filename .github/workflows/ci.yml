@@ -40,3 +40,14 @@ jobs:
           cargo check --locked -p sorane-workspace --target wasm32-unknown-unknown --lib
           cargo check --locked -p sorane-mcp --target wasm32-unknown-unknown --lib
           cargo test --locked --workspace
+
+  doc-parity:
+    name: spec parity & parent traceability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify SORANE-SEC-GL EN/JA parity and subordinate traceability
+        run: python3 scripts/check-doc-parity.py
+

@@ -1,33 +1,33 @@
 ---
-title: 第5章 AI 駆動の俊敏な脆弱性修正とマシン速度インシデント対応
-description: 自動化・高速化された攻撃に対抗する振る舞い検知、FEEL トリアージ決定表、隔離ワークスペースでの AI パッチ生成、SLSA 即時リリース、定期脆弱性診断と再診断手順を定める。
-lang: ja
+title: "Chapter 5. AI-Driven Agile Vulnerability Remediation and Machine-Speed Incident Response"
+description: "Defines behavioral detection against automated machine-speed attacks, a verifiable FEEL triage decision table, AI patch generation inside isolated workspaces, SLSA rapid release, and periodic vulnerability assessment with mandatory retesting."
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 第5章 AI 駆動の俊敏な脆弱性修正とマシン速度インシデント対応
+# Chapter 5. AI-Driven Agile Vulnerability Remediation and Machine-Speed Incident Response
 
-[[term:agentic-attack]] が偵察から特権奪取までを **{{agentic_killchain_hours}} 時間未満** で完了し得る現在、手作業中心のパッチ運用（数日〜数週間）だけでは十分ではない。本章は、**振る舞い検知 → 自動トリアージ → 隔離ワークスペースでの AI パッチ＋回帰テスト生成 → 4 重の決定的検証ゲート → フィッシング耐性 MFA（Passkey 等）承認 → SLSA Build L3 即時リリース＆[[term:vex]] 発行** を分単位で完結させる防御ループおよび定期脆弱性診断を規定する。
+Because an [[term:agentic-attack]] can complete the full kill chain from reconnaissance to privilege compromise in **under {{agentic_killchain_hours}} hours**, manual patching workflows spanning days or weeks are no longer sufficient. This chapter specifies a minute-scale defensive loop—**behavioral detection -> automated triage -> AI patch and regression-test generation inside an isolated workspace -> four-stage deterministic verification gates -> phishing-resistant MFA (Passkey) human approval -> immediate SLSA Build L3 release and [[term:vex]] publication**—together with periodic vulnerability assessments.
 
-## 5.1 AI 俊敏脆弱性修正ランブック（6 ステップ）
+## 5.1 AI Agile Vulnerability Remediation Runbook (6 Steps)
 
-:::steps 脆弱性検知から修正リリース・事後検証までの標準手順
-1. **振る舞い検知・アドバイザリ取り込み**: Sigma アラート・OSV / GitHub Security Advisory・ファジングクラッシュを構造化イベント（`CloudEvents` / `SARIF`）として受信し、影響コンポーネントと公開バージョンを自動特定する。
-2. **自動トリアージと暫定封じ込め**: 下節の FEEL 決定表（`DT-VULN-TRIAGE`）に従い、積極悪用またはデータ露出が疑われる場合は対象ルートの一時遮断（エッジ WAF レート制限 / Feature Flag オフ）と該当トークンの即時失効を実行する。
-3. **隔離フォーク作成と AI パッチ生成**: [[term:isolated-git-workspace]] 上に一時隔離フォークを作成し、TTL {{fork_token_ttl_seconds}} 秒の書き込みトークンのみを与えた修正エージェントが「最小差分パッチ」と「修正前で必ず失敗し修正後で通過する回帰テスト」を生成する。本番設定・秘密鍵・外部ネットワークへのアクセスは与えない。
-4. **決定的検証ゲート（4 重自動検査）**: ① 再現 PoC を含む回帰テストと敵対的ファズ全通過、② 静的解析・メモリ安全・ターゲットビルド確認、③ 依存関係脆弱性監査および SBOM / CBOM ドリフト検査、④ 構造化文書・XML 等の静的セキュリティ監査。1 つでも失敗した場合は自動的に差し戻し、3 回連続失敗で人間メンテナへエスカレーションする。
-5. **人間のフィッシング耐性 MFA 承認**: 差分サマリ・テスト結果・互換性影響・CSAF VEX 草案を確認したメンテナがフィッシング耐性 MFA（Passkey / WebAuthn 等）で本流マージとリリースを承認する。承認直後に一時フォークの書き込みトークンを破棄する。
-6. **SLSA Build L3 リリース・通知・ロールバック備え**: 独立 Observer ワークフローで来歴・耐量子リリース署名（付録 B 参照）を付与して配布し、CSAF 2.0 VEX / OpenVEX および必要に応じ EU CRA 報告（{{cra_early_warning_hours}}h / {{cra_vuln_report_hours}}h / {{cra_final_report_days}}d）を公開する。公開後 30 分間はエラー率・レイテンシを監視し、SLO 逸脱時は直前タグのダイジェスト固定成果物へ即時ロールバックする。
+:::steps Standard Workflow from Vulnerability Detection to Patched Release and Post-Release Verification
+1. **Behavioral Detection and Advisory Ingestion**: Receive Sigma alerts, OSV / GitHub Security Advisories, and fuzzing crashes as structured events (`CloudEvents` / `SARIF`), and automatically identify affected components and exposed versions.
+2. **Automated Triage and Provisional Containment**: Evaluate the FEEL decision table (`DT-VULN-TRIAGE`) below; whenever active exploitation or potential data exposure is suspected, immediately isolate affected routes (edge WAF rate limiting or feature-flag disablement) and revoke impacted tokens.
+3. **Isolated Fork Provisioning and AI Patch Generation**: Provision an ephemeral isolated fork in the [[term:isolated-git-workspace]] and grant the remediation agent only a fork-scoped write token with a TTL of {{fork_token_ttl_seconds}} seconds to produce a minimal-diff patch and a regression test that deterministically fails before the fix and passes after it. Production configurations, signing keys, and outbound network access MUST NOT be granted.
+4. **Deterministic Verification Gates (Four-Stage Automated Checks)**: Enforce all four gates: (1) full passage of regression tests—including the reproduction PoC—and adversarial fuzzing; (2) static analysis, memory-safety checks, and target build verification; (3) dependency vulnerability auditing plus SBOM / CBOM drift verification; and (4) static security auditing for structured documents and XML. Any single failure triggers automatic rejection; three consecutive failures escalate to human maintainers.
+5. **Human Phishing-Resistant MFA Approval**: After reviewing the diff summary, test results, compatibility impact, and draft CSAF VEX document, a human maintainer authorizes mainline merge and release using phishing-resistant MFA (Passkey / WebAuthn). Immediately upon approval, destroy the ephemeral fork write token.
+6. **SLSA Build L3 Release, Disclosure, and Rollback Readiness**: Publish the build via an independent Observer workflow with provenance and post-quantum release signatures (see Appendix B), emit CSAF 2.0 VEX / OpenVEX advisories, and—when applicable—file EU CRA notifications ({{cra_early_warning_hours}}h / {{cra_vuln_report_hours}}h / {{cra_final_report_days}}d). Monitor error rates and latency for 30 minutes post-release and immediately roll back to the previous digest-pinned tag if SLOs regress.
 :::
 
-## 5.2 脆弱性トリアージ FEEL 決定表（検証可能ルール）
+## 5.2 Vulnerability Triage FEEL Decision Table (Machine-Verifiable Rules)
 
-以下の決定表は機械検証ツール（例: `sorane-render --verify-decisions-json`）により、**重複ゼロ・隙間ゼロ・テストケース全件一致** を CI で自動検証する。
+The decision table below is automatically verified in CI using a machine verification tool (e.g., `sorane-render --verify-decisions-json`) to confirm **zero rule overlaps, zero coverage gaps, and 100% test-case agreement**.
 
 ```decision-table id=DT-VULN-TRIAGE
-title: 脆弱性自動トリアージ・AI 修正ディスパッチ決定表
+title: Automated Vulnerability Triage and AI Remediation Dispatch Decision Table
 hit_policy: UNIQUE
 inputs: [severity, exploited, data_exposure]
 outputs: [response_track]
@@ -35,31 +35,31 @@ rules:
   - id: R-EMERG-EXPLOIT
     when: ["\"critical\", \"high\"", "true", "-"]
     then: [p0_contain_ai_patch_24h_cra]
-    note: 積極悪用あり -> 即時封じ込め + AI パッチ + EU CRA 24h 早期警戒
+    note: Active exploitation -> immediate containment + AI patch + EU CRA 24h early warning
   - id: R-EMERG-EXPOSURE
     when: ["\"critical\", \"high\"", "false", "true"]
     then: [p0_contain_ai_patch_60m]
-    note: データ露出懸念あり -> 即時封じ込め + 60 分以内修正目標
+    note: Suspected data exposure -> immediate containment + 60-minute remediation target
   - id: R-CRIT-STD
     when: ["\"critical\"", "false", "false"]
     then: [p1_ai_patch_passkey_60m]
-    note: Critical -> AI パッチ生成 + 60 分以内 Passkey 承認
+    note: Critical -> AI patch generation + Passkey approval within 60 minutes
   - id: R-HIGH-STD
     when: ["\"high\"", "false", "false"]
     then: [p1_ai_patch_passkey_24h]
-    note: High -> AI パッチ生成 + 24 時間以内 Passkey 承認
+    note: High -> AI patch generation + Passkey approval within 24 hours
   - id: R-MED-EXPLOIT
     when: ["\"medium\", \"low\"", "true", "-"]
     then: [p1_ai_patch_24h_cra]
-    note: 中低でも積極悪用あり -> 24 時間以内修正 + CRA 報告評価
+    note: Active exploitation even at Medium/Low -> fix within 24 hours + CRA reporting assessment
   - id: R-MED-EXPOSURE
     when: ["\"medium\", \"low\"", "false", "true"]
     then: [p2_ai_patch_72h]
-    note: データ露出懸念あり -> 72 時間以内 AI パッチ PR
+    note: Suspected data exposure -> AI patch PR within 72 hours
   - id: R-LOW-MED-STD
     when: ["\"medium\", \"low\"", "false", "false"]
     then: [p3_scheduled_pr]
-    note: 通常スケジュールでバッチ修正
+    note: Batch remediation on regular release schedule
 test_cases:
   - id: TC-CRIT-ACTIVE
     inputs: ["critical", true, false]
@@ -84,9 +84,9 @@ test_cases:
     expected: [p3_scheduled_pr]
 ```
 
-## 5.3 AI 自動修正ワークフロー（Arazzo 1.0）
+## 5.3 AI Automated Remediation Workflow (Arazzo 1.0)
 
-```arazzo preview layout=diagram alt="検知から隔離フォーク作成、AI パッチ生成、決定的検証ゲート、Passkey 承認、SLSA L3 リリースおよび VEX 公開までの自動修復ワークフロー図" caption="図 5.1 AI 俊敏脆弱性修正 Arazzo ワークフロー"
+```arazzo preview layout=diagram alt="Automated remediation workflow diagram progressing from alert ingestion and triage through isolated fork creation, AI patch and test generation, deterministic verification gates, human Passkey approval, and SLSA L3 release with VEX publication" caption="Figure 5.1 AI Agile Vulnerability Remediation Arazzo Workflow"
 arazzo: "1.0.1"
 info:
   title: AI Agile Vulnerability Remediation Workflow
@@ -96,7 +96,7 @@ sourceDescriptions:
     url: https://example.org/openapi/secops.yaml
 workflows:
   - workflowId: agile-vuln-remediation
-    summary: 検知から検証済み修正パッチ配信までの標準フロー
+    summary: Standard end-to-end flow from detection to verified patch delivery
     steps:
       - stepId: ingestAndTriage
         operationId: secops.classifyAlert
@@ -112,9 +112,9 @@ workflows:
         operationId: secops.publishSlsaAndVex
 ```
 
-## 5.4 自律型プロービング振る舞い検知ルール（Sigma）
+## 5.4 Behavioral Detection Rule for Autonomous Probing (Sigma)
 
-正規の HTTP クライアントや CLI を使う攻撃に対してはシグネチャ検知が効かないため、**高頻度バースト・廃止済み API への連続アクセス・短時間での認証エラー急増・異常なリポジトリフォーク作成** の振る舞い指標を監視する。本ルールは特定の CSP に依存せず、Google Cloud Armor / Cloud Logging・Cloudflare Logs・AWS WAF Logs などのエッジ／WAF テレメトリを正規化して適用する。
+Because signature-based detection is ineffective against adversaries using legitimate HTTP clients or CLIs, detection systems MUST monitor behavioral indicators including **high-frequency request bursts, repeated access to deprecated APIs, rapid spikes in authentication failures, and anomalous repository fork creation**. This rule is CSP-agnostic and applies to normalized edge and WAF telemetry from platforms such as Google Cloud Armor / Cloud Logging, Cloudflare Logs, and AWS WAF Logs.
 
 ```sigma preview
 title: Automated High-Frequency API Probing and Dead Endpoint Enumeration
@@ -145,28 +145,28 @@ falsepositives:
   - Misconfigured automated monitoring probe or authorized red-team exercise
 ```
 
-## 5.5 42 分完結インシデント対応シミュレーション
+## 5.5 42-Minute End-to-End Incident Response Simulation
 
-下図は、高頻度プロービング検知から暫定封じ込め・AI 修正パッチ検証・人間 Passkey 承認・[SLSA]{.index} L3 リリース完了までを **42 分** で完了する半期訓練シナリオである。
+Figure 5.2 models a semi-annual drill scenario completing the entire loop—from high-frequency probing detection through provisional containment, AI patch verification, human Passkey approval, and [SLSA]{.index} L3 release—in **42 minutes**.
 
-```incident format=csv layout=diagram table=true lang=ja title="自律型プロービング対応訓練" caption="図 5.2 検知から AI 修正パッチ配信まで 42 分の時系列" alt="検知基盤・隔離フォーク・AI 修正・人間の 4 レーンで、10:00 の異常検知から 10:42 の VEX 公開までの対応順を示す。詳細は図の下の表を参照。"
+```incident format=csv layout=diagram table=true lang=en title="Autonomous Probing Response Drill" caption="Figure 5.2 42-Minute Timeline from Detection to AI-Assisted Patch Release" alt="Four-lane incident timeline across Detection Platform, Isolated Fork, AI Remediation, and Human from anomaly detection at 10:00 to VEX publication at 10:42. See the accompanying table below for full event details."
 time,system,phase,summary,certainty,precision,id,evidence
-2026-12-28T10:00:00+09:00,検知基盤,検知,Sigma 高頻度 404/401 バーストを検知,確認済み,秒,SIM-01,LOG-01
-2026-12-28T10:03:00+09:00,検知基盤,封じ込め,対象トークン失効とエッジ遮断を実行,確認済み,分,SIM-02,EDGE-01
-2026-12-28T10:06:00+09:00,隔離フォーク,分析,隔離 Git ワークスペースに一時フォーク生成,確認済み,分,SIM-03,WS-42
-2026-12-28T10:18:00+09:00,AI 修正,修正生成,境界チェック修正パッチと回帰テストを push,確認済み,分,SIM-04,GIT-42
-2026-12-28T10:29:00+09:00,隔離フォーク,検証,静的解析・ファズ・CBOM 全自動ゲート通過,確認済み,分,SIM-05,CI-991
-2026-12-28T10:34:00+09:00,人間,承認,フィッシング耐性 MFA 承認とトークン破棄,確認済み,分,SIM-06,PASS-07
-2026-12-28T10:42:00+09:00,検知基盤,復旧,SLSA L3 パッチリリースと CSAF VEX 公開,確認済み,分,SIM-07,REL-12
+2026-12-28T10:00:00+09:00,Detection Platform,Detection,Sigma rule detected high-frequency 404/401 burst,Confirmed,Second,SIM-01,LOG-01
+2026-12-28T10:03:00+09:00,Detection Platform,Containment,Revoked target tokens and applied edge block,Confirmed,Minute,SIM-02,EDGE-01
+2026-12-28T10:06:00+09:00,Isolated Fork,Analysis,Provisioned ephemeral fork in isolated Git workspace,Confirmed,Minute,SIM-03,WS-42
+2026-12-28T10:18:00+09:00,AI Remediation,Patch Generation,Pushed boundary-check patch and regression test,Confirmed,Minute,SIM-04,GIT-42
+2026-12-28T10:29:00+09:00,Isolated Fork,Verification,Passed static analysis fuzzing and CBOM automated gates,Confirmed,Minute,SIM-05,CI-991
+2026-12-28T10:34:00+09:00,Human,Approval,Completed phishing-resistant MFA approval and revoked token,Confirmed,Minute,SIM-06,PASS-07
+2026-12-28T10:42:00+09:00,Detection Platform,Recovery,Published SLSA L3 patch release and CSAF VEX,Confirmed,Minute,SIM-07,REL-12
 ```
 
-### EU CRA 報告記載事項チェックリスト（積極悪用時）
+### EU CRA Notification Content Checklist (Active Exploitation)
 
-- **24 時間早期警戒**: 事案 ID、発見日時（UTC）、対象製品・バージョン、積極悪用の根拠（ログ要約）、他組織への波及見込み。
-- **72 時間脆弱性通知**: CVE/GHSA ID、CVSS ベクトルとスコア、影響範囲（PURL ベース）、悪用緩和策、パッチ提供状況、CSAF 2.0 VEX リンク。
-- **14 日最終報告**: 根本原因分析（CWE 分類）、恒久修正コミット・SLSA 証跡参照、再発防止ゲート（新規 Lint・ファズ・Sigma ルール）。
+- **24-Hour Early Warning**: Incident ID, discovery timestamp (UTC), affected product and versions, evidence of active exploitation (log summary), and assessment of cross-organizational impact.
+- **72-Hour Vulnerability Notification**: CVE/GHSA ID, CVSS vector and score, affected scope (PURL-based), mitigation guidance, patch availability, and CSAF 2.0 VEX link.
+- **14-Day Final Report**: Root-cause analysis (CWE classification), permanent fix commit and SLSA provenance references, and recurrence-prevention gates (new lint, fuzz, or Sigma rules).
 
-## 5.6 復旧・修正時間目標（OpenSLO v1）
+## 5.6 Remediation and Recovery Time Objectives (OpenSLO v1)
 
 ```openslo preview
 apiVersion: openslo/v1
@@ -175,7 +175,7 @@ metadata:
   name: vuln-remediation-orchestrator
   displayName: Vulnerability Remediation Pipeline
 spec:
-  description: AI 支援の検証付き脆弱性修正・リリース・VEX 公開パイプライン
+  description: AI-assisted verified vulnerability remediation, release, and VEX publication pipeline
 ---
 apiVersion: openslo/v1
 kind: SLI
@@ -203,61 +203,61 @@ spec:
     - duration: 90d
       isRolling: true
   objectives:
-    - displayName: Critical 脆弱性の 60 分以内修正パッチ承認準備率 99%
+    - displayName: 99% of Critical vulnerabilities ready for approval within 60 minutes
       target: 0.99
 ```
 
-## 5.7 定期・リリース前脆弱性診断と再診断（DS-221 整合）
+## 5.7 Periodic and Pre-Release Vulnerability Assessment with Retesting (DS-221 Alignment)
 
-静的解析・ファジング・AI 修正ループを補完し、実環境固有の設定不備や認可漏れを検出するため、デジタル庁 **DS-221** に整合した脆弱性診断を実施する。
+To complement static analysis, fuzzing, and the AI remediation loop—and to uncover environment-specific misconfigurations and authorization flaws—organizations MUST conduct vulnerability assessments aligned with Japan Digital Agency **DS-221**.
 
-- **実施契機と対象**: 初回本番リリース前、認証・認可・データ構造を伴う大規模改修時、および年 1 回以上の定期に、Web アプリケーション診断・API 診断・クラウドプラットフォーム診断（重要システムはペネトレーションテスト含む）を実施する。
-- **優先度評価と再診断（リテスト）**: 検出された脆弱性は CVSS v3.1/v4.0 および EPSS / 積極悪用状況に基づき是正期限を割り当て、修正完了後に **再診断（リテスト）で解消を確認** してから完了判定・リリースを行う。
+- **Triggers and Scope**: Conduct web application, API, and cloud platform vulnerability assessments (including penetration testing for critical systems) prior to initial production release, upon major changes affecting authentication, authorization, or data architecture, and periodically at least once per year.
+- **Prioritization and Mandatory Retesting**: Assign remediation deadlines to discovered vulnerabilities based on CVSS v3.1/v4.0, EPSS, and active exploitation status, and confirm closure via **retesting** after fixes are applied prior to sign-off and production release.
 
-```mermaid alt="第三者脆弱性診断からトリアージ、隔離フォークでのAI修正・検証、再診断（リテスト合格）、および積極悪用時のEU CRA 24時間・72時間・14日報告へ連係するクローズドループシーケンス図" caption="図 5.3 脆弱性診断・AI 修正・再診断（DS-221）・EU CRA 報告クローズドループ"
+```mermaid alt="Closed-loop sequence diagram linking third-party vulnerability assessment to FEEL triage, AI patch generation and isolated verification, mandatory retesting sign-off, SLSA L3 release with VEX publication, and EU CRA 24-hour, 72-hour, and 14-day reporting for active exploitation" caption="Figure 5.3 Vulnerability Assessment, AI Remediation, Retesting (DS-221), and EU CRA Reporting Closed Loop"
 sequenceDiagram
-  participant Diag as 脆弱性診断 / CRSA (DS-221)
-  participant AI as AI 修正・隔離検証基盤
-  participant Human as セキュリティ責任者 (Passkey)
-  participant CRA as ENISA SRP / 利用者 (VEX)
+  participant Diag as Vulnerability Assessment / CRSA (DS-221)
+  participant AI as AI Remediation & Isolated Verification
+  participant Human as Security Lead (Passkey)
+  participant CRA as ENISA SRP / Users (VEX)
 
-  Diag->>AI: 1. 検出報告 (CVSS / EPSS / 再現条件)
-  Note over AI: FEEL 決定表で優先度・SLA 自動判定
-  AI->>Human: 2. 最小差分パッチ + 回帰 PoC + 4 重検証結果
-  Human->>Diag: 3. Passkey 承認・ステージング反映 → 再診断依頼
-  Diag-->>Human: 4. 再診断 (リテスト) 合格証跡発行
-  Human->>CRA: 5. SLSA L3 リリース + CSAF VEX 公開
-  Note over Human,CRA: 積極悪用時は 24h 早期警戒 / 72h 通知 / 14日最終報告
+  Diag->>AI: 1. Finding Report (CVSS / EPSS / Repro Steps)
+  Note over AI: Determine priority & SLA via FEEL Decision Table
+  AI->>Human: 2. Minimal-Diff Patch + Repro PoC + 4-Gate Results
+  Human->>Diag: 3. Passkey Approval -> Staging Deploy -> Request Retest
+  Diag-->>Human: 4. Issue Retest Pass Evidence
+  Human->>CRA: 5. SLSA L3 Release + Publish CSAF VEX
+  Note over Human,CRA: On active exploitation: 24h Early Warning / 72h Notice / 14d Final Report
 ```
 
-## 5.8 第5章 規範要件
+## 5.8 Chapter 5 Normative Requirements
 
-:::requirement{id=SEC-REM-01 title="振る舞い指標による異常探索検知" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=cloud}
-検知基盤は静的シグネチャだけでなく、高頻度 401/403/404 バースト、廃止済み API アクセス、異常なフォーク作成を含む振る舞い指標（Sigma ルール）で自律型プロービング活動を監視しなければならない。
+:::requirement{id=SEC-REM-01 title="Behavioral Detection of Anomalous Probing" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=cloud}
+Detection platforms MUST monitor for autonomous probing activities not only via static signatures, but also through behavioral indicators (Sigma rules) covering high-frequency 401/403/404 bursts, access to deprecated APIs, and anomalous repository fork creation.
 :::
 
-:::requirement{id=SEC-REM-02 title="AI 生成パッチの 4 重検証ゲート" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=studio profile=all}
-AI 修正エージェントが生成した全パッチは、本流統合前に ① 再現 PoC を含む回帰テスト追加、② 敵対的ファズおよび既存テスト全通過、③ 静的解析・メモリ安全チェック・CBOM ドリフト検査通過、④ フィッシング耐性 MFA（Passkey 等）による人間承認、の 4 関門すべてを必須とする。
+:::requirement{id=SEC-REM-02 title="Four-Stage Verification Gates for AI-Generated Patches" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=studio profile=all}
+Every patch generated by an AI remediation agent MUST pass all four gates prior to mainline integration: (1) addition of a regression test including a reproduction PoC; (2) full passage of adversarial fuzzing and existing test suites; (3) passage of static analysis, memory-safety checks, and CBOM drift checks; and (4) human approval via phishing-resistant MFA (such as Passkey).
 :::
 
-:::requirement{id=SEC-REM-03 title="修正エージェントの本番隔離と即時失効" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=studio profile=cloud}
-AI 修正エージェントの実行環境には、本番シークレット・リリース署名鍵・デフォルトブランチへの書き込み権限を付与してはならない。承認またはタイムアウト時には一時フォークの書き込みトークンを即時失効しなければならない。
+:::requirement{id=SEC-REM-03 title="Production Isolation and Immediate Revocation for Remediation Agents" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=studio profile=cloud}
+Execution environments for AI remediation agents MUST NOT be granted production secrets, release signing keys, or write permissions to default branches. Write tokens for ephemeral isolated forks MUST be immediately revoked upon approval or timeout.
 :::
 
-:::requirement{id=SEC-REM-04 title="MTTR および EU CRA 報告期限遵守" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=public}
-Critical 脆弱性は検知から {{critical_mttr_minutes}} 分以内、High 脆弱性は {{high_mttr_hours}} 時間以内に修正パッチを準備し、積極悪用が確認された場合は {{cra_early_warning_hours}} 時間以内の早期警戒および {{cra_vuln_report_hours}} 時間以内の詳細報告を発行しなければならない。
+:::requirement{id=SEC-REM-04 title="Compliance with MTTR and EU CRA Reporting Deadlines" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=public}
+Remediation patches MUST be prepared within {{critical_mttr_minutes}} minutes of detection for Critical vulnerabilities and within {{high_mttr_hours}} hours for High vulnerabilities. Where active exploitation is confirmed, an early warning MUST be issued within {{cra_early_warning_hours}} hours and a detailed vulnerability notification within {{cra_vuln_report_hours}} hours.
 :::
 
-:::requirement{id=SEC-REM-05 title="トリアージ決定表の自動検証" level=SHOULD status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-トリアージおよび修正優先度ルールは FEEL 決定表（`DT-VULN-TRIAGE`）などの実行可能仕様で管理し、CI でルール重複・隙間・テストケース不一致を自動検査することを推奨する。
+:::requirement{id=SEC-REM-05 title="Automated Verification of Triage Decision Tables" level=SHOULD status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+Triage and remediation priority rules SHOULD be maintained as executable specifications such as FEEL decision tables (`DT-VULN-TRIAGE`) and automatically verified in CI for rule overlaps, coverage gaps, and test-case mismatches.
 :::
 
-:::requirement{id=SEC-REM-06 title="定期・リリース前脆弱性診断と再診断の必須化" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=public}
-公開システムは初回リリース前・大規模改修時・年 1 回以上の定期に Web アプリケーション／API／プラットフォーム脆弱性診断を実施し、CVSS / EPSS に基づき是正した上で再診断（リテスト）により解消を確認しなければならない。
+:::requirement{id=SEC-REM-06 title="Mandatory Periodic and Pre-Release Vulnerability Assessment with Retesting" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=public}
+Public-facing systems MUST undergo web application, API, and platform vulnerability assessments prior to initial release, upon major changes, and periodically at least once per year; findings MUST be remediated based on CVSS and EPSS priority and confirmed resolved through retesting.
 :::
 
-## 5.9 実装例（Sorane Stack）
+## 5.9 Implementation Examples (Sorane Stack)
 
-:::informative[実装例（非規範）: Sorane Stack の AI 俊敏修正ループ]
-Sorane Stack では、`sorane-render --verify-decisions-json` による FEEL 決定表の自動検査、`mikaki` Passkey 承認、および Cloudflare Artifacts / Google Cloud Secure Source Manager 等を差し替え可能な隔離ワークスペース設計により、本章のループを具現化する。
+:::informative[Implementation Example (Non-Normative): AI Agile Remediation Loop in the Sorane Stack]
+The Sorane Stack implements this chapter's remediation loop through automated FEEL decision-table verification via `sorane-render --verify-decisions-json`, Passkey approval via `mikaki`, and a pluggable isolated workspace design supporting providers such as Cloudflare Artifacts and Google Cloud Secure Source Manager.
 :::

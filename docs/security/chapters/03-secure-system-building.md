@@ -1,102 +1,102 @@
 ---
-title: 第3章 セキュアシステム構築・本人確認・運用レジリエンス
-description: 信頼境界、3 実行モード、マルチ CSP マッピング、Strict-CSP、本人確認（IAL/AAL/FAL）・トークン統制・最小特権、AuthZEN/Rego/Cedar 認可、CDR、硬化コンテナ・Confidential Computing、監査ログ・CRSA・復旧基準を定める。
-lang: ja
+title: "Chapter 3. Secure System Building, Identity Assurance, and Operational Resilience"
+description: "Defines trust boundaries, three execution modes, multi-CSP capability mapping, Strict-CSP, identity assurance (IAL/AAL/FAL), token governance, least privilege, AuthZEN/Rego/Cedar authorization, CDR, hardened containers, Confidential Computing, audit logging, CRSA, and recovery criteria."
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 第3章 セキュアシステム構築・本人確認・運用レジリエンス
+# Chapter 3. Secure System Building, Identity Assurance, and Operational Resilience
 
-攻撃者が構成ミス・不要エンドポイント・権限の隙間を高速に探索する前提に立ち、「侵入しにくい」「侵害されても平文データが存在せず横展開できない」トポロジを設計する。本章では、抽象境界・マルチ CSP 対応・ヘッダ・本人確認・トークン・認可ポリシー・コンテナ・監査ログ・復旧基準を定める。
+Operating under the assumption that adversaries rapidly enumerate misconfigurations, exposed or obsolete endpoints, and privilege gaps at machine speed, systems MUST be designed with a topology that is both hard to breach and structurally incapable of yielding plaintext data or permitting lateral movement if compromised. This chapter defines abstract trust boundaries, multi-CSP capability mapping, browser hardening headers, identity assurance, token governance, externalized authorization policies, hardened containers and Confidential Computing, tamper-evident audit logging, and operational resilience criteria.
 
-## 3.1 抽象信頼境界とライセンス・隔離アーキテクチャ
+## 3.1 Abstract Trust Boundaries and License / Isolation Architecture
 
-下図は 5 ゾーン構成と信頼境界（一方向依存・E2EE ゼロ知識リレー・[[term:isolated-git-workspace]]・[[term:cloud-kms]] 隔離）を表す。
+Figure 3.1 illustrates the five-zone architecture and its trust boundaries, including unidirectional dependency isolation, a zero-knowledge end-to-end encrypted (E2EE) relay, an [[term:isolated-git-workspace]], and [[term:cloud-kms]] separation.
 
-```d2 alt="5 ゾーン信頼境界と Zero-Upload・隔離 Git ワークスペース・Cloud KMS のデータフロー図" caption="図 3.1 抽象信頼境界とデータフロー"
+```d2 alt="Data flow diagram showing five trust zones with Zero-Upload client execution, an Edge/Serverless zone, Zero-Knowledge Storage, an Isolated Git Workspace, and Cloud KMS isolation" caption="Figure 3.1 Abstract Trust Boundaries and Data Flow"
 direction: right
 
 client: "Client / Browser Zone\nWasm / Local CLI\nconnect-src 'none'" {
   shape: rectangle
 }
-edge: "Edge / Serverless Zone\nWAF + Strict-CSP + OIDC\n(Workers / Cloud Run 等)" {
+edge: "Edge / Serverless Zone\nWAF + Strict-CSP + OIDC\n(Workers / Cloud Run, etc.)" {
   shape: rectangle
 }
-relay: "Zero-Knowledge Storage\nE2EE 暗号文 + TTL 自動削除\n(R2 / Cloud Storage / S3)" {
+relay: "Zero-Knowledge Storage\nE2EE Ciphertext + TTL Auto-Expiry\n(R2 / Cloud Storage / S3)" {
   shape: cylinder
 }
-gitws: "Isolated Git Workspace\n隔離フォーク + 短命トークン\n(TTL 1800s)" {
+gitws: "Isolated Git Workspace\nIsolated Fork + Short-Lived Token\n(TTL 1800s)" {
   shape: cylinder
 }
-kms: "Cloud KMS / HSM\n鍵分離・CMEK・Crypto-Shred\n(Cloud KMS / AWS KMS)" {
+kms: "Cloud KMS / HSM\nKey Isolation / CMEK / Crypto-Shred\n(Cloud KMS / AWS KMS)" {
   shape: rectangle
 }
 
 client -> edge: "TLS 1.3 / Passkey"
-client -> relay: "E2EE 暗号文のみ"
-edge -> gitws: "短命 Bearer Token"
-relay -> kms: "DEK ラップ / 破棄"
-edge -> kms: "監査済み署名"
+client -> relay: "E2EE Ciphertext Only"
+edge -> gitws: "Short-Lived Bearer Token"
+relay -> kms: "DEK Wrap / Destruction"
+edge -> kms: "Audited Signing"
 ```
 
-### 3 実行モード別のデータ境界
+### Data Boundaries Across Three Execution Modes
 
-| 実行モード | 実行場所・永続先 | 外部通信境界 | 資格情報・鍵の保持先 |
+| Execution Mode | Execution & Persistence Location | Outbound Network Boundary | Credential & Key Custody |
 | --- | --- | --- | --- |
-| **Mode 1: Zero-Backend (PWA)** | ブラウザ内 Wasm + OPFS / File System Access API | `connect-src 'none'`（外部送信ゼロ） | なし（完全オフライン完結） |
-| **Mode 2: Local Workstation** | `127.0.0.1` 限定バインドのローカルサーバ | 原則なし（明示設定時のみローカル MCP） | OS キーチェーン / IC カード（PC/SC） |
-| **Mode 3: Multi-CSP Cloud** | サーバレス／エッジ実行基盤 + [[term:isolated-git-workspace]] + Remote MCP | Same-Origin 基本・許可リスト先のみ | TTL {{fork_token_ttl_seconds}} 秒の短命トークン + Passkey |
+| **Mode 1: Zero-Backend (PWA)** | In-browser Wasm + OPFS / File System Access API | `connect-src 'none'` (zero outbound transmission) | None (fully self-contained offline) |
+| **Mode 2: Local Workstation** | Local server bound exclusively to `127.0.0.1` | None by default (local MCP only when explicitly configured) | OS keychain / smart card (PC/SC) |
+| **Mode 3: Multi-CSP Cloud** | Serverless / edge runtime + [[term:isolated-git-workspace]] + Remote MCP | Same-Origin by default; allowlisted destinations only | Short-lived tokens (TTL {{fork_token_ttl_seconds}} seconds) + Passkey |
 
-**Mode 3（クラウド実行）の標準トランザクション手順**:
-1. 人間がフィッシング耐性 MFA（Passkey / WebAuthn）で認証し、対象リポジトリに対する AI タスクを開始する。
-2. オーケストレータが [[term:isolated-git-workspace]] 上に一時隔離フォークを生成し、TTL {{fork_token_ttl_seconds}} 秒の短命書き込みトークンのみを発行する。
-3. AI エージェントは隔離フォークへ Git push する。push イベントを契機に自動 Lint・CDR・差分サマリを生成する。
-4. 人間がクライアント側検証環境でレンダリング・署名・差分を確認したうえで、Passkey 承認を実行する。
-5. 本流マージ完了後（または失敗・タイムアウト時）、書き込み資格情報を即時失効・破棄する。
+**Standard Transaction Sequence for Mode 3 (Cloud Execution)**:
+1. A human operator authenticates with phishing-resistant MFA (Passkey / WebAuthn) and initiates an AI task against a target repository.
+2. The orchestrator creates an ephemeral isolated fork inside the [[term:isolated-git-workspace]] and issues only a short-lived write token scoped to that fork with a TTL of {{fork_token_ttl_seconds}} seconds.
+3. The AI agent pushes changes exclusively to the isolated fork. The push event triggers automated linting, CDR sanitization, and diff summary generation.
+4. The human operator inspects rendered output, signatures, and diffs in a client-side verification environment and executes Passkey approval.
+5. Immediately upon merge to the mainline branch (or upon failure or timeout), the write credential is revoked and destroyed.
 
-## 3.2 マルチ CSP アーキテクチャ対応マッピング
+## 3.2 Multi-CSP Architecture Capability Mapping
 
-**Google Cloud** を含む複数クラウドおよびオンプレミス環境へ同一の設計原則を適用できるよう、抽象ケイパビリティと各基盤サービスの対応を以下に示す。
+To ensure identical design principles apply across multiple cloud service providers—including **Google Cloud**—and on-premises environments, the table below maps abstract security capabilities to representative platform services.
 
-| 抽象セキュリティ機能 | Google Cloud 例 | Cloudflare 例 | AWS / オンプレミス例 |
+| Abstract Security Capability | Google Cloud Example | Cloudflare Example | AWS / On-Premises Example |
 | --- | --- | --- | --- |
-| サーバレス／エッジ実行 | Cloud Run / Cloud Run functions | Workers / Pages Functions | AWS Lambda / Fargate / k8s |
-| WAF・レート制限・エッジ防御 | Cloud Armor | Cloudflare WAF / Rate Limiting | AWS WAF / Envoy |
-| 隔離 Git ワークスペース基盤 | Secure Source Manager（短命 IAM） | Cloudflare Artifacts（隔離フォーク） | CodeCommit / 自前 GitLab / 一時 worktree |
-| 鍵管理・HSM・暗号学的消去 | Cloud KMS / Cloud HSM（CMEK） | Keyless / 外部 KMS 連携 | AWS KMS / CloudHSM / Vault |
-| ワークロード認証（鍵レス） | Workload Identity Federation | OIDC + 短命 API トークン | IAM Roles Anywhere / OIDC |
-| 暗号化ストレージ・TTL 削除 | Cloud Storage（Object Lifecycle） | R2（Lifecycle Rules） | S3（Lifecycle）/ MinIO |
-| 監査ログ・WAF テレメトリ | Cloud Logging / Log Bucket Lock | Cloudflare Logs / Logpush | CloudWatch / OpenSearch / Loki |
-| リソース棚卸し突合 | Cloud Asset Inventory | API / Terraform State エクスポート | AWS Config / Terraform State |
-| 使用中データ保護（[[term:confidential-computing]]） | Confidential GKE Nodes / Confidential Space / Confidential VMs（AMD SEV-SNP・Intel TDX） | 対象外（エッジ層は平文非保持・E2EE 暗号文処理に限定） | AWS Nitro Enclaves / Azure Confidential Containers / SEV-SNP・TDX 対応ホスト |
+| Serverless / edge execution | Cloud Run / Cloud Run functions | Workers / Pages Functions | AWS Lambda / Fargate / k8s |
+| WAF, rate limiting, and edge defense | Cloud Armor | Cloudflare WAF / Rate Limiting | AWS WAF / Envoy |
+| Isolated Git workspace platform | Secure Source Manager (short-lived IAM) | Cloudflare Artifacts (isolated forks) | CodeCommit / self-hosted GitLab / ephemeral worktree |
+| Key management, HSM, and cryptographic erasure | Cloud KMS / Cloud HSM (CMEK) | Keyless / external KMS integration | AWS KMS / CloudHSM / Vault |
+| Workload authentication (keyless) | Workload Identity Federation | OIDC + short-lived API tokens | IAM Roles Anywhere / OIDC |
+| Encrypted storage and TTL expiration | Cloud Storage (Object Lifecycle) | R2 (Lifecycle Rules) | S3 (Lifecycle) / MinIO |
+| Audit logging and WAF telemetry | Cloud Logging / Log Bucket Lock | Cloudflare Logs / Logpush | CloudWatch / OpenSearch / Loki |
+| Resource inventory reconciliation | Cloud Asset Inventory | API / Terraform State export | AWS Config / Terraform State |
+| Data-in-use protection ([[term:confidential-computing]]) | Confidential GKE Nodes / Confidential Space / Confidential VMs (AMD SEV-SNP / Intel TDX) | Not applicable (edge layer holds no plaintext; restricted to E2EE ciphertext handling) | AWS Nitro Enclaves / Azure Confidential Containers / SEV-SNP or TDX hosts |
 
-:::informative[マルチ CSP 設計の不変条件]
-どの CSP を選定しても、**① 恒久的な静的サービスアカウント鍵（JSON 鍵ファイル等）の禁止（OIDC / Workload Identity 強制）、② データ分類ラベル・保存期限タグの統一、③ 暗号学的消去可能な CMEK / E2EE 鍵分離、④ ベンダー固有 SDK 依存のアダプタ層封じ込め** を維持する。
+:::informative[Invariants of Multi-CSP Design]
+Regardless of which CSP is selected, implementations maintain four invariants: **(1) prohibition of permanent static service account keys (such as JSON key files) in favor of OIDC / Workload Identity; (2) uniform data classification labels and retention tags; (3) CMEK / E2EE key isolation capable of cryptographic erasure; and (4) encapsulation of vendor-specific SDK dependencies within adapter layers.**
 :::
 
-### ハイブリッド CSP 分業パターン
+### Hybrid Multi-CSP Division of Responsibility
 
-単一のクラウド事業者へ全面集約するのではなく、データの機密区分と要求される保証水準に応じて軽量エッジ基盤と高保証クラウド基盤を組み合わせる分業パターンを推奨する。
+Rather than concentrating all workloads onto a single cloud provider, architectures SHOULD combine lightweight edge platforms and high-assurance cloud platforms according to data classification and assurance requirements.
 
-| 層・ワークロード | 推奨基盤特性 | 理由・統制ポイント |
+| Layer / Workload | Recommended Platform Profile | Rationale & Control Points |
 | --- | --- | --- |
-| 静的配信・Strict-CSP Wasm ビューア・ゼロ知識 E2EE リレー・隔離 Git ワークスペース | 軽量エッジ基盤 | 低遅延・低コスト・強固な DDoS 防御。エッジ層に平文機密を保持しない設計により基準に適合する。 |
-| 本番での `CONFIDENTIAL` 以上平文処理・HSM/CMEK 鍵管理・WORM 監査ログ退避・公的調達（[[term:ismap]] / 国内リージョン固定） | 高保証クラウド基盤 | [[term:confidential-computing]]（TEE）、[[term:cloud-kms]]、別権限 WORM バケットロック、リソース棚卸し API を利用して厳格統制を満たす。 |
+| Static delivery, Strict-CSP Wasm viewers, zero-knowledge E2EE relays, and isolated Git workspaces | Lightweight edge platform | Low latency, low cost, and strong DDoS resilience. Achieves conformance by ensuring no plaintext sensitive data is held at the edge layer. |
+| Production plaintext processing at `CONFIDENTIAL` or above, HSM/CMEK key management, WORM audit log archival, and public-sector procurement ([[term:ismap]] / domestic region pinning) | High-assurance cloud platform | Enforces strict controls using [[term:confidential-computing]] (TEE), [[term:cloud-kms]], separately governed WORM bucket locks, and asset inventory APIs. |
 
-### 3.2.1 クラウド選定・責任共有・データレジデンシー・出口戦略（DS-310 整合）
+### 3.2.1 Cloud Selection, Shared Responsibility, Data Residency, and Exit Strategy (DS-310 Alignment)
 
-クラウドサービスの導入・継続利用にあたっては、デジタル庁 **DS-310** に整合し、次の 4 項目を調達・設計レビュー時に文書化する。
+In alignment with Japan Digital Agency **DS-310**, organizations adopting or continuing use of cloud services MUST document the following four items during procurement and architecture reviews:
 
-1. **責任共有モデルの明文化**: IaaS / PaaS / SaaS の形態ごとに、CSP が担う統制（物理・ハイパーバイザ・マネージド基盤）と利用者が担う統制（IAM・データ分類・設定・監査）の境界を定義する。
-2. **第三者セキュリティ評価の確認**: 機密区分 `CONFIDENTIAL` 以上のデータを扱う基盤は、**[[term:ismap]]** 登録状況、SOC 2 Type II、ISO/IEC 27017 等の第三者評価報告書を事前および年次で確認する。
-3. **データレジデンシー制約**: 法令・契約・業務要件に基づき、プライマリデータ・バックアップ・監査ログ転送先の保管リージョンを固定し、意図しない越境転送をポリシーで遮断する。
-4. **出口戦略（Exit Strategy）**: 恒久的な単一事業者依存を防ぐため、標準フォーマットでのデータエクスポート手順および契約終了時の完全返還・暗号学的消去証明取得の手順を事前に定める。
+1. **Shared Responsibility Model**: Explicitly define the boundary between controls operated by the CSP (physical security, hypervisor, managed infrastructure) and controls operated by the tenant (IAM, data classification, configuration, auditing) across IaaS, PaaS, and SaaS models.
+2. **Third-Party Security Assurance**: For platforms handling data classified as `CONFIDENTIAL` or higher, verify third-party assurance reports—such as **[[term:ismap]]** registration status, SOC 2 Type II, or ISO/IEC 27017—prior to onboarding and annually thereafter.
+3. **Data Residency Constraints**: Pin storage regions for primary data, backups, and audit log destinations in accordance with statutory, contractual, and operational requirements, and block unintended cross-border transfers via policy.
+4. **Exit Strategy**: Prevent permanent single-vendor lock-in by defining procedures in advance for exporting data in standard formats, achieving full data return upon contract termination, and obtaining certificates of cryptographic erasure.
 
-## 3.3 ブラウザ・静的配信の堅牢化（Strict-CSP と隔離）
+## 3.3 Browser and Static Delivery Hardening (Strict-CSP and Isolation)
 
-公文書ビューアおよび静的公開サイトは、[Strict-CSP]{.index} ヘッダと Subresource Integrity（SRI、強度は付録 B 参照）を必須とする。
+Official document viewers and static public websites MUST be served with a [Strict-CSP]{.index} header and Subresource Integrity (SRI; see Appendix B for hash strength requirements).
 
 ```csp preview
 Content-Security-Policy:
@@ -111,81 +111,81 @@ Content-Security-Policy:
   frame-ancestors 'none'
 ```
 
-- **変換済み HTML の隔離**: 非信頼 XML / XSLT 等から生成した HTML フォームは必ず `sandbox` 属性付き `iframe`（`default-src 'none'`、スクリプト実行禁止、リンクの安全書き換え）内で描画し、親オリジンの DOM・Cookie・OPFS へアクセスさせない。
-- **PDF Shadow Attack 検知**: 署名後の増分更新バイト列を検査し、正当な長期署名（LTV）証跡追加と、表示内容改ざん（Shadow Attack）を厳密に区別する。
-- **ローカルプレビューサーバの防護**: ループバック（`127.0.0.1`）のみにバインドし、起動時生成のランダムケイパビリティトークン、`Referrer-Policy: no-referrer`、および状態変更リクエストに対する CSRF 検証を強制する。
+- **Isolation of Transformed HTML**: HTML forms generated from untrusted XML or XSLT inputs MUST be rendered inside a sandboxed `iframe` (`default-src 'none'`, script execution disabled, and safe link rewriting) so they cannot access the parent origin's DOM, cookies, or OPFS.
+- **PDF Shadow Attack Detection**: Incremental update byte ranges appended after a digital signature MUST be inspected to strictly distinguish legitimate Long-Term Validation (LTV) evidence additions from display-altering Shadow Attacks.
+- **Local Preview Server Protection**: Local preview servers MUST bind exclusively to the loopback interface (`127.0.0.1`) and enforce a randomly generated per-launch capability token, `Referrer-Policy: no-referrer`, and CSRF validation on all state-changing requests.
 
-## 3.4 認証・認可・本人確認・トークン統制・最小特権
+## 3.4 Authentication, Authorization, Identity Assurance, Token Governance, and Least Privilege
 
-認証基盤はフィッシング耐性 MFA（Passkey / WebAuthn + OpenID HAIP）へ統一し、恒久的な静的 API キーを排除する。認可判断はアプリケーションコードへ埋め込まず、[[term:authzen]] / OPA Rego / Cedar で宣言的かつ単体テスト可能に外出しする。
+Authentication infrastructure MUST be unified on phishing-resistant MFA (Passkey / WebAuthn + OpenID HAIP), eliminating permanent static API keys. Authorization decisions MUST NOT be hardcoded into application logic; they MUST be externalized in a declarative, unit-testable form using [[term:authzen]], OPA Rego, or Cedar.
 
-### 3.4.1 開発者・運用者の本人確認（DS-511 / DS-512・NIST SP 800-63-4 整合）
+### 3.4.1 Developer and Operator Identity Assurance (DS-511 / DS-512 and NIST SP 800-63-4 Alignment)
 
-デジタル庁 **DS-511 / DS-512** および **NIST SP 800-63-4** に基づき、本人確認を **身元確認（Identity Proofing: IAL）**・**当人認証（Authentication: AAL）**・**フェデレーション（Federation: FAL）** の 3 要素に分解し、[[term:ial-aal-fal]] をロールのリスクに応じて割り当てる。
+In alignment with Japan Digital Agency **DS-511 / DS-512** and **NIST SP 800-63-4**, identity assurance is decomposed into three components—**Identity Proofing (IAL)**, **Authenticator Assurance (AAL)**, and **Federation Assurance (FAL)**—with [[term:ial-aal-fal]] levels assigned according to role risk.
 
-| ロール区分 | 身元確認（IAL） | 当人認証（AAL） | フェデレーション（FAL） | 認証器紛失・再登録時のリカバリ |
+| Role Category | Identity Proofing (IAL) | Authenticator Assurance (AAL) | Federation Assurance (FAL) | Lost Authenticator & Re-Enrollment Recovery |
 | --- | --- | --- | --- | --- |
-| **一般開発者・レビューア** | IAL2 相当（公的身分証＋雇用/契約台帳突合） | AAL2 以上（フィッシング耐性 MFA、同期パスキー可） | FAL2（署名＋暗号化アサーション） | 初回と同等以上の再身元確認＋上長承認 |
-| **特権運用者・リリース承認者・鍵管理者** | IAL2+ / IAL3 相当（対面または厳格検証） | **AAL3**（ハードウェア・デバイス固定 FIDO2 キー） | **FAL3 指向**（鍵保持者検証付き） | 対面またはライブネス検証＋ディープフェイク対策＋2 名承認 |
-| **外部委託・一時参画者** | IAL2 相当（所属法人契約確認含む） | AAL2 以上（特権作業は AAL3） | FAL2（有効期限・案件スコープ限定） | 契約責任者立会いの再確認（電話・チャット単独リセット禁止） |
+| **General Developers & Reviewers** | Equivalent to IAL2 (government-issued ID + employment/contract registry verification) | AAL2 or higher (phishing-resistant MFA; synced passkeys permitted) | FAL2 (signed and encrypted assertions) | Re-proofing at equal or higher assurance + manager approval |
+| **Privileged Operators, Release Approvers & Key Custodians** | Equivalent to IAL2+ / IAL3 (in-person or strict verification) | **AAL3** (hardware-bound, device-bound FIDO2 key) | **FAL3-aligned** (with holder-of-key verification) | In-person or liveness check + deepfake countermeasures + two-person approval |
+| **External Contractors & Temporary Contributors** | Equivalent to IAL2 (including contracting entity verification) | AAL2 or higher (AAL3 for privileged work) | FAL2 (time-bounded and scoped to engagement) | Re-verification witnessed by contract owner (phone/chat-only resets prohibited) |
 
-### 3.4.2 トークンのスコープ最小化・送信者制限・種別別有効期限（RFC 9700 等）
+### 3.4.2 Token Scope Minimization, Sender-Constrained Tokens, and Per-Type Lifetimes (RFC 9700 et al.)
 
-OAuth 2.0 / OIDC を利用する全システムは **RFC 9700（BCP 240）** に従い、**Implicit グラントおよび ROPC グラントを禁止**し、すべてのクライアント種別で **PKCE** と **リダイレクト URI 完全一致** を必須とする。
+All systems using OAuth 2.0 / OIDC MUST conform to **RFC 9700 (BCP 240)**: **Implicit and Resource Owner Password Credentials (ROPC) grants are prohibited**, and **PKCE** together with **exact redirect URI matching** MUST be enforced across all client types.
 
-- **スコープと対象（Audience）の最小化**: 1 トークン 1 目的とし、ワイルドカードスコープを禁止する。受信側は `aud` / `resource` クレームを必ず検証し、サービス間委譲時は権限を縮小したトークン交換（**RFC 8693**）を用いる。
-- **送信者制限（Sender-Constrained Tokens）**: 高権限 API・特権操作・ブラウザ SPA 等の漏洩リスクが高い経路では、ベアラートークンの単体利用を避け、**[[term:dpop]]（RFC 9449）** または **mTLS（RFC 8705）** でクライアント秘密鍵・証明書へ暗号学的に紐付ける。
+- **Scope and Audience Minimization**: Each token MUST serve a single purpose, and wildcard scopes are prohibited. Receiving services MUST validate `aud` / `resource` claims, and service-to-service delegation MUST use narrowed-privilege token exchange (**RFC 8693**).
+- **Sender-Constrained Tokens**: On high-risk paths—including high-privilege APIs, administrative operations, and browser SPAs—bare bearer tokens MUST be avoided in favor of cryptographically binding tokens to a client private key or certificate via **[[term:dpop]] (RFC 9449)** or **mTLS (RFC 8705)**.
 
-| トークン種別 | 最大有効期限（TTL） | スコープ・対象制約 | 送信者制限・失効ルール |
+| Token Type | Maximum Lifetime (TTL) | Scope & Audience Constraints | Sender Constraint & Revocation Rules |
 | --- | --- | --- | --- |
-| アクセストークン（API 利用） | **{{access_token_ttl_minutes}} 分** | 単一 `aud`・最小スコープ | DPoP / mTLS（特権系必須） |
-| リフレッシュトークン | 短命（特権操作は**不使用**） | 認可済みクライアント固定 | 1 回限りローテーション＋再利用検知で全系即時失効 |
-| CI/CD・ワークロード OIDC | **{{workload_oidc_ttl_minutes}} 分**（ジョブ寿命） | 特定リポ・ブランチ・環境条件固定 | 静的鍵禁止・条件不一致は拒否 |
-| AI 隔離フォーク書き込み | **{{fork_token_ttl_seconds}} 秒** | 隔離フォーク単一・既定ブランチ不可 | 承認・失敗・タイムアウト時即時失効 |
-| JIT 特権昇格セッション | **{{jit_session_max_hours}} 時間**（アイドル **{{jit_idle_timeout_minutes}} 分**） | チケット・対象リソース限定 | 時間満了で自動剥奪・監査ログ記録 |
+| Access token (API usage) | **{{access_token_ttl_minutes}} minutes** | Single `aud`; minimal scope | DPoP / mTLS (mandatory for privileged APIs) |
+| Refresh token | Short-lived (**prohibited** for privileged operations) | Bound to authorized client | Single-use rotation + immediate family revocation on reuse detection |
+| CI/CD & workload OIDC | **{{workload_oidc_ttl_minutes}} minutes** (job lifetime) | Pinned to specific repo, branch, and environment claims | Static keys prohibited; reject claim mismatches |
+| AI isolated fork write token | **{{fork_token_ttl_seconds}} seconds** | Single isolated fork; default branch forbidden | Immediate revocation upon approval, failure, or timeout |
+| JIT privileged elevation session | **{{jit_session_max_hours}} hours** (idle timeout **{{jit_idle_timeout_minutes}} minutes**) | Scoped to ticket and target resource | Automatic expiration and revocation; full audit logging |
 
-### 3.4.3 最小特権・常時特権ゼロ（ZSP）・職務分離（SoD）・Break-Glass
+### 3.4.3 Least Privilege, Zero Standing Privileges (ZSP), Separation of Duties (SoD), and Break-Glass
 
-NIST SP 800-53 Rev. 5（AC-2 / AC-5 / AC-6）および NIST SP 800-207（ゼロトラスト）に整合し、以下の権限統制を強制する。
+In alignment with NIST SP 800-53 Rev. 5 (AC-2 / AC-5 / AC-6) and NIST SP 800-207 (Zero Trust Architecture), the following privilege controls MUST be enforced:
 
-- **[[term:zsp-jit]]**: 本番変更・鍵管理・機密データ閲覧の常時特権をゼロにし、チケット紐付け＋別担当者承認＋時間限定の JIT 昇格でのみ付与する。
-- **職務分離（Separation of Duties）**: ① コード作成者と本番リリース承認者の分離、② 暗号鍵管理者と監査ログ管理者の分離、③ 権限申請者と承認者の分離を技術的に強制する。
-- **アカウントライフサイクル（JML）と権限棚卸し**: 異動時は旧ロール権限を自動剥奪し、退職・契約終了時は当日中（緊急時は **{{offboarding_emergency_minutes}} 分以内**）に IdP・Git・クラウド・全アクティブトークンを一括失効する。全権限は **四半期ごとの再認証（Access Recertification）** を実施し、**{{inactive_account_days}} 日**未使用のアカウントは自動凍結する。
-- **[[term:break-glass]]（緊急口座）**: 通常運用から分離し、物理セキュリティキーを 2 名分割保管する。使用時は即座に最高優先度アラートを発報し、使用後 24 時間以内の事後監査と資格情報ローテーションを実施する。
+- **[[term:zsp-jit]]**: Standing privileges for production changes, key management, and confidential data access MUST be eliminated and granted solely through time-bounded JIT elevation linked to a ticket and approved by an independent reviewer.
+- **Separation of Duties (SoD)**: Technical controls MUST enforce separation between (1) code authors and production release approvers, (2) cryptographic key custodians and audit log administrators, and (3) privilege requesters and approvers.
+- **Account Lifecycle (JML) and Access Recertification**: Role transfers MUST automatically revoke prior permissions; offboarding or contract termination MUST revoke all IdP, Git, cloud, and active token sessions on the same day (within **{{offboarding_emergency_minutes}} minutes** for emergency revocations). All privileges MUST undergo **quarterly access recertification**, and accounts inactive for **{{inactive_account_days}} days** MUST be automatically suspended.
+- **[[term:break-glass]] Accounts**: Emergency accounts MUST be isolated from routine operations with physical security keys held under two-person split custody. Any activation MUST trigger an immediate highest-priority alert, followed by a post-use audit and credential rotation within 24 hours.
 
-### 3.4.4 端末健全性検証と動的アクセス制御（DS-210 整合）
+### 3.4.4 Endpoint Device Posture Verification and Dynamic Access Control (DS-210 Alignment)
 
-デジタル庁 **DS-210**（ゼロトラストアーキテクチャ適用方針）に整合し、利用者の ID 検証に加えてアクセス元の **[[term:device-posture]]** を毎回検証する。
+In alignment with Japan Digital Agency **DS-210** (Zero Trust Architecture Policy), systems MUST verify the caller's **[[term:device-posture]]** on every access in addition to verifying user identity.
 
-- **検証項目**: フルディスク暗号化有効、OS・ブラウザ最新セキュリティパッチ適用、EDR / MDM 稼働、および組織発行の管理端末証明書の保持。
-- **動的制御**: 未管理端末・非準拠端末（パッチ未適用、暗号化無効等）からのソースコードリポジトリ、本番クラウド管理画面、機密データストアへのアクセスを動的に拒否または読み取り専用へ制限する。
+- **Verification Criteria**: Full-disk encryption enabled, current OS and browser security patches applied, active EDR / MDM agent, and possession of an organization-issued managed device certificate.
+- **Dynamic Enforcement**: Access from unmanaged or non-compliant endpoints (e.g., missing security patches or disabled disk encryption) to source code repositories, production cloud consoles, and sensitive data stores MUST be dynamically denied or downgraded to read-only.
 
-下図は、本人確認（IAL3 / AAL3）・端末健全性検証（DS-210）・送信者制限トークン発行（DPoP / mTLS）・常時特権ゼロ（ZSP）下での一時的特権昇格（JIT / Break-Glass）と監査記録の標準シーケンスを示す。
+Figure 3.2 depicts the standard access sequence combining strict identity assurance (IAL3 / AAL3), device posture verification (DS-210), sender-constrained token issuance (DPoP / mTLS), JIT/Break-Glass privilege elevation under Zero Standing Privileges (ZSP), and WORM audit logging.
 
-```mermaid alt="開発者・運用者が厳格本人確認とPasskey認証、端末健全性検証を経て送信者制限トークンを取得し、職務分離と2名承認を伴うJIT特権昇格で短命権限を得て本番基盤やKMSへアクセスし、全操作をWORM監査ログへ記録するシーケンス図" caption="図 3.2 本人確認（IAL/AAL）・端末健全性・送信者制限トークン・JIT/ZSP 特権昇格シーケンス"
+```mermaid alt="Sequence diagram showing a developer or operator completing strict identity proofing, Passkey authentication, and DS-210 device posture checks to obtain a sender-constrained token, requesting JIT privilege elevation with Separation of Duties and two-person approval, accessing production infrastructure or Cloud KMS with a short-lived scoped grant, and recording all actions to a WORM audit log" caption="Figure 3.2 Identity Assurance (IAL/AAL), Device Posture, Sender-Constrained Token, and JIT/ZSP Elevation Sequence"
 sequenceDiagram
-  actor User as 開発者 / 運用者
-  participant IdP as 本人確認 / IdP (IAL3・AAL3)
-  participant PDP as 動的認可 / JIT (Rego・Cedar)
-  participant Target as 本番基盤 / Cloud KMS
+  actor User as Developer / Operator
+  participant IdP as Identity Proofing / IdP (IAL3 / AAL3)
+  participant PDP as Dynamic AuthZ / JIT (Rego / Cedar)
+  participant Target as Production Platform / Cloud KMS
 
-  User->>IdP: 1. 厳格本人確認 + Passkey (FIDO2)
-  Note over IdP: 端末健全性 (DS-210) 検証・非準拠端末拒否
-  IdP-->>User: 2. 送信者制限トークン (DPoP / mTLS・短命 TTL)
-  User->>PDP: 3. JIT 特権昇格 / Break-Glass 申請
-  Note over PDP: 常時特権ゼロ (ZSP)・職務分離 (SoD)・2 名承認
-  PDP-->>Target: 4. 最小スコープ一時権限発行 (TTL 1h)
-  Target-->>User: 5. 実行結果返却 & WORM 監査ログ記録
+  User->>IdP: 1. Strict Identity Proofing + Passkey (FIDO2)
+  Note over IdP: Verify Device Posture (DS-210) and deny non-compliant endpoints
+  IdP-->>User: 2. Sender-Constrained Token (DPoP / mTLS, short TTL)
+  User->>PDP: 3. JIT Privilege Elevation / Break-Glass Request
+  Note over PDP: Zero Standing Privileges (ZSP) / SoD / 2-Person Approval
+  PDP-->>Target: 4. Issue Least-Scope Ephemeral Grant (TTL 1h)
+  Target-->>User: 5. Return Execution Result & Write WORM Audit Log
 ```
 
-### OPA Rego 認可ポリシー（隔離フォーク・Passkey 承認ゲート）
+### OPA Rego Authorization Policy (Isolated Fork and Passkey Approval Gate)
 
 ```rego preview
 package secstd.authz.workspace
 
 default allow := false
 
-# 読み取りはフィッシング耐性 MFA 済みかつ対象リポジトリ権限保持者のみ許可
+# Permit repository reads only for principals authenticated with phishing-resistant MFA and authorized for the repository
 allow if {
   input.action == "repo:read"
   input.authenticated == true
@@ -193,7 +193,7 @@ allow if {
   input.repo in input.principal.allowed_repos
 }
 
-# AI エージェントの書き込みは隔離フォークかつ TTL 1800 秒以下の短命トークンのみ許可
+# Permit AI agent pushes only to isolated non-default forks with a short-lived token (TTL <= 1800s)
 allow if {
   input.action == "fork:push"
   input.principal.kind == "ai_agent"
@@ -202,7 +202,7 @@ allow if {
   input.token.ttl_seconds <= 1800
 }
 
-# 本流マージ・本番公開・鍵ローテーションは人間の Passkey 承認が必須
+# Require human Passkey approval for mainline merges, production releases, and key rotations
 allow if {
   input.action in {"main:merge", "release:publish", "key:rotate"}
   input.principal.kind == "human"
@@ -211,7 +211,7 @@ allow if {
 }
 ```
 
-### Cedar 認可ポリシー（本番操作保護）
+### Cedar Authorization Policy (Production Operation Protection)
 
 ```cedar preview
 @id("POL-MAIN-RELEASE-GATE")
@@ -227,10 +227,10 @@ permit(
 };
 ```
 
-## 3.5 IAM 権限マトリクスとネットワーク境界マトリクス
+## 3.5 IAM Authorization Matrix and Network Boundary Matrix
 
 ```iam-matrix
-title: 主体別権限マトリクス
+title: Principal Authorization Matrix
 rules:
   - principal: Operator
     read_source: allow
@@ -265,7 +265,7 @@ rules:
 ```
 
 ```network-matrix
-title: 通信・Egress 境界マトリクス
+title: Network and Egress Boundary Matrix
 rules:
   - id: NET-01
     source: Offline Viewer / Mode 1
@@ -299,13 +299,13 @@ rules:
     control: "Private IP / Metadata IP block + Signed payload"
 ```
 
-### Dead API 棚卸し・撤去手順
+### Dead API Inventory and Decommissioning Procedure
 
-全 API ゲートウェイ・サーバレス関数は OpenAPI / ルート定義ファイルから公開エンドポイント一覧を自動抽出し、① 90 日間トラフィックゼロ、② オーナー未登録、③ 廃止バージョン残存のいずれかに該当するルートを検知後 {{dead_api_days}} 暦日以内に `410 Gone` 応答化またはルート削除する。
+All API gateways and serverless functions MUST automatically extract exposed endpoint inventories from OpenAPI specifications or route definitions. Any route matching (1) zero traffic over 90 days, (2) no registered owner, or (3) a retired API version MUST be converted to return `410 Gone` or removed within {{dead_api_days}} calendar days of detection.
 
-## 3.6 硬化コンテナ構築基準と Confidential Computing（TEE）適用
+## 3.6 Hardened Container Standards and Confidential Computing (TEE)
 
-コンテナで稼働するコンポーネントは、マルチステージビルド、非 `root` 実行、最小ベースイメージ（`distroless`）、`HEALTHCHECK` を必須とし、本番マニフェストでは SHA-256 ダイジェスト固定を CI で検証する。
+Containerized components MUST use multi-stage builds, non-`root` execution, minimal base images (`distroless`), and explicit `HEALTHCHECK` directives. Production deployment manifests MUST enforce SHA-256 digest pinning verified in CI.
 
 ```dockerfile preview
 FROM rust:1.96-slim AS builder
@@ -321,133 +321,133 @@ HEALTHCHECK CMD ["/usr/local/bin/relay-service", "--health"]
 ENTRYPOINT ["/usr/local/bin/relay-service"]
 ```
 
-### Confidential Computing（使用中データ保護）の適用条件
+### Applicability Conditions for Confidential Computing (Data-in-Use Protection)
 
-本基準の第一原則は **端末内完結（Zero-Upload）および E2EE による平文非保持** である。Cloudflare Workers 等の軽量エッジ実行基盤ではハードウェア TEE を直接選択できないため、**エッジ層は静的配信・認可プロキシ・暗号文リレーに限定して平文を保持しないことで適合とする**。
+The primary principle of this guideline is **local-only processing (Zero-Upload) and zero plaintext retention via E2EE**. Because lightweight edge runtimes such as Cloudflare Workers do not directly expose hardware TEEs, **the edge layer achieves conformance by restricting its scope to static delivery, authorization proxying, and ciphertext relaying without holding plaintext sensitive data**.
 
-一方、業務要件上やむを得ずサーバ側コンテナ内で **`CONFIDENTIAL` 以上の平文データ**（復号・集計・署名鍵操作・機密 AI 推論等）を処理する場合は、通信時（TLS 1.3）・保管時（CMEK / E2EE）に加えて、**使用中データ（Data-in-Use）を [[term:confidential-computing]] で保護する**。
+Where operational requirements unavoidably require processing **plaintext data classified as `CONFIDENTIAL` or higher** inside a server-side container (e.g., decryption, aggregation, signing-key operations, or confidential AI inference), systems MUST protect **data in use** with [[term:confidential-computing]] in addition to data in transit (TLS 1.3) and data at rest (CMEK / E2EE):
 
-1. **ハードウェアメモリ暗号化（TEE）**: AMD SEV-SNP / Intel TDX（または同等のハードウェア TEE）対応ノード・エンクレーブ上でコンテナを実行し、ハイパーバイザおよびクラウド事業者運用者からのメモリ読み出しを遮断する。
-2. **リモートアテステーション連動の鍵解放**: TEE のハードウェア計測値と SHA-256 ダイジェスト固定されたコンテナイメージの真正性を検証したワークロードに限り、Workload Identity Federation / [[term:cloud-kms]]（例: Google Cloud Confidential Space + Workload Identity Pool、AWS Nitro Enclaves KMS 条件）経由で復号鍵を払い出す。
-3. **運用・デバッグ面の遮断**: 機密ワークロードに対して SSH・デバッグシェル・シリアルコンソール閲覧・非暗号化コアダンプ取得を無効化する。
+1. **Hardware Memory Encryption (TEE)**: Run the container on a node or enclave supporting AMD SEV-SNP, Intel TDX, or an equivalent hardware TEE to block memory inspection by the hypervisor and cloud provider operators.
+2. **Attestation-Gated Key Release**: Release decryption keys via Workload Identity Federation and [[term:cloud-kms]] (e.g., Google Cloud Confidential Space with Workload Identity Pool, or AWS Nitro Enclaves KMS attestation conditions) solely to workloads whose hardware TEE measurements and SHA-256 pinned container image digest pass remote attestation.
+3. **Operational and Debug Surface Lockdown**: Disable SSH, interactive debug shells, serial console access, and unencrypted core dumps for all confidential workloads.
 
-```d2 alt="利用者の暗号化データをハードウェア隔離TEEコンテナ内で復号・処理する際、リモートアテステーションで測定値とコンテナダイジェストを検証したワークロードに限りCloud KMSから復号鍵を解放し、非PII監査イベントをWORM記録する構成図" caption="図 3.3 Confidential Computing（TEE）リモートアテステーションと条件付き KMS 鍵解放フロー"
+```d2 alt="Architecture diagram showing encrypted client payloads decrypted inside a hardware-isolated TEE container where Cloud KMS releases decryption keys only after remote attestation verifies hardware measurements and the pinned container digest, while non-PII audit events are recorded in a separately governed WORM audit log" caption="Figure 3.3 Confidential Computing (TEE) Remote Attestation and Conditional KMS Key Release Flow"
 direction: right
 
-client: "クライアント / 呼出元\n機密ペイロード送信\n(通信時暗号化 TLS)"
-tee: "ハードウェア隔離 TEE\n暗号化メモリ (SEV-SNP / TDX 等)\nSSH・デバッグ面無効化"
-attest: "リモートアテステーション\nハードウェア計測値 &\nコンテナダイジェスト検証"
-kms: "Cloud KMS / HSM\n条件付き鍵解放ポリシー\n(Attestation 合格時のみ)" { shape: cylinder }
-audit: "WORM 監査ログ\n鍵解放・実行証跡\n(別権限アカウント隔離)" { shape: cylinder }
+client: "Client / Caller\nSend Encrypted Payload\n(In-Transit TLS)"
+tee: "Hardware-Isolated TEE\nEncrypted Memory (SEV-SNP / TDX)\nSSH & Debug Surfaces Disabled"
+attest: "Remote Attestation\nVerify Hardware Measurement &\nPinned Container Digest"
+kms: "Cloud KMS / HSM\nConditional Key Release Policy\n(Only on Attestation Pass)" { shape: cylinder }
+audit: "WORM Audit Log\nKey Release & Execution Evidence\n(Isolated Separate-Privilege Account)" { shape: cylinder }
 
-client -> tee: "暗号化データ"
-tee -> attest: "ハードウェア証跡提出"
-attest -> kms: "真正性確認トークン"
-kms -> tee: "DEK 解放 (TEE 内部限定)"
-tee -> audit: "非 PII 監査イベント"
+client -> tee: "Encrypted Data"
+tee -> attest: "Submit Hardware Evidence"
+attest -> kms: "Attestation Token"
+kms -> tee: "Release DEK (Inside TEE Only)"
+tee -> audit: "Non-PII Audit Event"
 ```
 
-## 3.7 監査ログ設計・常時診断（CRSA）・復旧レジリエンス（DS-211 / DS-220 / DS-222 整合）
+## 3.7 Audit Logging, Continuous Risk Assessment (CRSA), and Recovery Resilience (DS-211 / DS-220 / DS-222 Alignment)
 
-侵入の早期発見・公開面リスクの常時削減・万一の侵害時における確実な事業復旧を、下図の 4 段階レジリエンス循環ループとして統合運用する。
+Early intrusion detection, continuous external attack surface reduction, and verified recovery from security incidents are operated as an integrated four-stage resilience loop shown in Figure 3.4.
 
-```d2 alt="別権限WORM監査ログ収集（DS-222）からASM/CSPMによる常時リスク診断CRSA（DS-211）、振る舞い検知とDead API撤去・自動封じ込め、イミュータブルバックアップからの年次クリーン復旧訓練（DS-220）へ循環する運用レジリエンス図" caption="図 3.4 運用レジリエンス循環ループ（WORM 監査ログ → CRSA → 封じ込め → 復旧訓練）"
+```d2 alt="Operational resilience loop cycling from separately governed WORM audit log collection (DS-222) to continuous risk assessment CRSA via ASM/CSPM (DS-211), behavioral detection with automated containment and Dead API removal, and annual clean-room restoration drills from immutable backups (DS-220)" caption="Figure 3.4 Operational Resilience Loop (WORM Audit Logs -> CRSA -> Containment -> Recovery Drills)"
 direction: right
 
-log: "1. WORM 監査ログ\n構造化 JSON・UTC 同期\n別権限アカウント隔離 (DS-222)" { shape: cylinder }
-crsa: "2. 常時リスク診断 (CRSA)\nASM 公開資産自動発見\nCSPM 構成逸脱検知 (DS-211)"
-contain: "3. 検知・封じ込め・撤去\nSigma 異常検知・自動遮断\nDead API 14 日以内撤去"
-recover: "4. 復旧・レジリエンス\nイミュータブルバックアップ\n年次クリーン復旧訓練 (DS-220)" { shape: cylinder }
+log: "1. WORM Audit Logs\nStructured JSON / UTC Sync\nIsolated Account (DS-222)" { shape: cylinder }
+crsa: "2. Continuous Risk Assessment (CRSA)\nASM Asset Discovery\nCSPM Drift Detection (DS-211)"
+contain: "3. Detection, Containment & Removal\nSigma Anomaly Alert / Auto-Block\nDead API Removal within 14 Days"
+recover: "4. Recovery & Resilience\nImmutable Backups\nAnnual Clean Restore Drill (DS-220)" { shape: cylinder }
 
-log -> crsa: "SIEM 集約・相関分析"
-crsa -> contain: "逸脱・異常アラート"
-contain -> recover: "侵害時クリーン復元"
-recover -> log: "RTO 実測・設計改善還流"
+log -> crsa: "SIEM Aggregation & Correlation"
+crsa -> contain: "Drift / Anomaly Alerts"
+contain -> recover: "Clean Restore on Compromise"
+recover -> log: "Measured RTO & Design Feedback"
 ```
 
-### 監査ログ取得・改ざん防止（DS-222）
+### Audit Log Capture and Tamper Resistance (DS-222)
 
-侵入検知と事後フォレンジックを可能にするため、すべてのシステムは構造化 JSON 形式で以下の必須ログを取得し、**UTC 時刻同期（NTP）** を維持する。ログは本番運用権限から分離された **別アカウント／別権限の改ざん防止ストア（WORM / Object Lock 等）** へリアルタイム転送し、SIEM 等へ集約する。
+To enable intrusion detection and post-incident forensics, all systems MUST capture the required logs below in structured JSON format synchronized to **UTC (NTP)**. Logs MUST be streamed in real time to a **tamper-resistant store (WORM / Object Lock) in a separate account or privilege domain** isolated from production operator credentials and aggregated into a SIEM.
 
-| ログ種別 | 必須記録項目（PII 非含有） | 改ざん防止・保全 |
+| Log Category | Mandatory Fields (No PII) | Tamper Resistance & Retention |
 | --- | --- | --- |
-| 認証・MFA ログ | 仮名主体 ID、認証方式（AAL）、成否、端末健全性結果、UTC 時刻 | WORM 転送・3 年保存 |
-| 認可・特権操作ログ | 主体 ID、対象リソース、要求/許可結果、JIT チケット ID | WORM 転送・ハッシュ連鎖 |
-| データアクセス・消去ログ | 資産 ID、データ分類、操作種別、暗号学的消去の鍵 ID | WORM 転送・監査記録 |
-| 構成変更・CI/CD ログ | 変更差分参照、承認者 MFA 結果、ビルド来歴 ID | WORM 転送・改ざん検知 |
-| ネットワーク・WAF/DNS/Egress | 送信元 IP/ASN、宛先、HTTP ステータス、遮断ルール ID | 集約分析・90 日保存 |
+| Authentication & MFA logs | Pseudonymous principal ID, authentication method (AAL), outcome, device posture result, UTC timestamp | WORM forwarding; 3-year retention |
+| Authorization & privileged action logs | Principal ID, target resource, requested/granted decision, JIT ticket ID | WORM forwarding; hash chaining |
+| Data access & erasure logs | Asset ID, data classification, operation type, cryptographic erasure key ID | WORM forwarding; audit record |
+| Configuration change & CI/CD logs | Change diff reference, approver MFA result, build provenance ID | WORM forwarding; tamper detection |
+| Network, WAF, DNS & Egress logs | Source IP/ASN, destination, HTTP status, blocking rule ID | Aggregated analysis; 90-day retention |
 
-### 常時リスク診断・対処（DS-211: [[term:crsa]]）
+### Continuous Risk Assessment and Remediation (DS-211: [[term:crsa]])
 
-- **[[term:asm-cspm]] の継続運用**: 外部公開資産（ドメイン・IP・API・証明書）を自動発見し、クラウド構成ミス・公開バケット・過剰 IAM・設定ドリフトを常時検出する。
-- **Dead API 撤去・是正連動**: 検出された未登録公開資産や重大構成逸脱は自動的にチケット起票し、Dead API は {{dead_api_days}} 暦日以内に撤去・無効化する。
+- **Continuous [[term:asm-cspm]] Operation**: Automatically discover externally exposed assets (domains, IP addresses, APIs, certificates) and continuously detect cloud misconfigurations, public buckets, overly broad IAM grants, and configuration drift.
+- **Automated Ticketing and Dead API Decommissioning**: Unregistered external exposures and high-severity configuration drift MUST automatically generate remediation tickets, and Dead APIs MUST be decommissioned or disabled within {{dead_api_days}} calendar days.
 
-### サイバーレジリエンスと復旧（DS-220 / NIST CSF 2.0 Recover）
+### Cyber Resilience and Recovery (DS-220 / NIST CSF 2.0 Recover)
 
-- **RPO / RTO とイミュータブルバックアップ**: 重要システムごとに許容データ損失時間（RPO）と目標復旧時間（RTO）を定義し、本番管理者権限では削除・暗号化解除できない **イミュータブル（WORM）バックアップ** を別リージョン／別アカウントへ隔離保管する。
-- **クリーン環境へのリストア訓練**: 年 1 回以上、本番と隔離されたクリーン環境へバックアップから復元し、整合性検証・所要時間測定（RTO 達成確認）を実施する。
+- **RPO / RTO and Immutable Backups**: Define Recovery Point Objectives (RPO) and Recovery Time Objectives (RTO) for each critical system, and store **immutable (WORM) backups**—which production administrators cannot delete or decrypt—in an isolated region and separate account.
+- **Clean-Room Restoration Drills**: At least annually, restore critical systems from immutable backups into an environment isolated from production to verify integrity and measure actual recovery time against the target RTO.
 
-## 3.8 第3章 規範要件
+## 3.8 Chapter 3 Normative Requirements
 
-:::requirement{id=SEC-SYS-01 title="Strict-CSP と SRI 整合性検証の強制" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=viewer profile=web}
-すべての公開 HTML および公文書ビューアは `'unsafe-inline'`・`'unsafe-eval'`・`object-src` を禁止した [[term:strict-csp]] ヘッダと Subresource Integrity（SRI、強度は付録 B 参照）属性を付与して配信しなければならない。
+:::requirement{id=SEC-SYS-01 title="Enforcement of Strict-CSP and SRI Integrity Verification" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=viewer profile=web}
+All publicly delivered HTML pages and official document viewers MUST be served with a [[term:strict-csp]] header that prohibits `'unsafe-inline'`, `'unsafe-eval'`, and `object-src`, together with Subresource Integrity (SRI; see Appendix B for required hash strength) attributes.
 :::
 
-:::requirement{id=SEC-SYS-02 title="フィッシング耐性 MFA と鍵レス認証の必須化" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=cloud}
-運用者権限・本流ブランチ統合・本番リリース署名・鍵ローテーションには、フィッシング耐性 MFA（WebAuthn Passkey）を必須とし、ワークロード間認証には短命 OIDC / Workload Identity を用いること。静的パスワードおよび恒久的サービス鍵の配布を禁止する。
+:::requirement{id=SEC-SYS-02 title="Mandatory Phishing-Resistant MFA and Keyless Workload Authentication" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=cloud}
+Operator privileges, mainline branch integration, production release signing, and key rotation MUST require phishing-resistant MFA (WebAuthn Passkey), and workload-to-workload authentication MUST use short-lived OIDC or Workload Identity. Distributing static passwords or permanent service account keys MUST be prohibited.
 :::
 
-:::requirement{id=SEC-SYS-03 title="隔離フォークと短命書き込みトークン" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=studio profile=cloud}
-AI エージェントへ発行するリポジトリ書き込み資格情報は、[[term:isolated-git-workspace]] 上の隔離フォークに限定し、有効期限（TTL）を {{fork_token_ttl_seconds}} 秒以下に設定しなければならない。
+:::requirement{id=SEC-SYS-03 title="Isolated Forks and Short-Lived Write Tokens" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=studio profile=cloud}
+Repository write credentials issued to AI agents MUST be restricted to an isolated fork inside an [[term:isolated-git-workspace]] and MUST have a lifetime (TTL) of no more than {{fork_token_ttl_seconds}} seconds.
 :::
 
-:::requirement{id=SEC-SYS-04 title="CDR 無害化パイプラインと iframe 隔離" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=xml-pdf profile=all}
-外部由来の XML・PDF・ZIP を描画または変換する処理は、静的セキュリティ監査および [[term:cdr]] 無害化パイプラインを通過したデータのみを下流レンダラへ渡し、HTML 描画は `sandbox` 付き `iframe` 内に隔離しなければならない。
+:::requirement{id=SEC-SYS-04 title="CDR Sanitization Pipeline and iframe Isolation" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=xml-pdf profile=all}
+Processing pipelines that render or transform externally sourced XML, PDF, or ZIP inputs MUST pass only data that has cleared static security auditing and [[term:cdr]] sanitization to downstream renderers, and MUST isolate rendered HTML inside a sandboxed `iframe`.
 :::
 
-:::requirement{id=SEC-SYS-05 title="硬化コンテナとダイジェスト固定" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=container}
-本番稼働コンテナはマルチステージビルド・非 `root` 実行ユーザー・`HEALTHCHECK` 定義・SHA-256 ダイジェストピン留め済みベースイメージを使用し、ビルドツールチェーンまたはシェルを実行イメージへ残存させることを禁止する。
+:::requirement{id=SEC-SYS-05 title="Hardened Containers and Digest Pinning" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=container}
+Production containers MUST use multi-stage builds, a non-`root` execution user, a `HEALTHCHECK` definition, and SHA-256 digest-pinned base images, and MUST NOT retain build toolchains or interactive shells in the runtime image.
 :::
 
-:::requirement{id=SEC-SYS-06 title="ローカルプレビューのループバック限定と CSRF 防御" level=MUST status=active basis=POL-ZERO-UPLOAD since=2026.12 component=preview profile=local}
-ローカルプレビューサーバはループバックアドレス `127.0.0.1` のみにバインドし、ランダムケイパビリティトークン、`Referrer-Policy: no-referrer`、および状態変更リクエストに対する CSRF 検証を強制しなければならない。
+:::requirement{id=SEC-SYS-06 title="Loopback-Only Local Preview and CSRF Protection" level=MUST status=active basis=POL-ZERO-UPLOAD since=2026.12 component=preview profile=local}
+Local preview servers MUST bind exclusively to the loopback address `127.0.0.1` and MUST enforce a randomly generated capability token, `Referrer-Policy: no-referrer`, and CSRF verification on all state-changing requests.
 :::
 
-:::requirement{id=SEC-SYS-07 title="機密平文処理コンテナの Confidential Computing 適用" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=container}
-業務要件上サーバ側コンテナ内で `CONFIDENTIAL` 以上の平文データ処理（復号・集計・署名鍵操作・機密 AI 推論等）を本番稼働させる場合は、[[term:confidential-computing]]（AMD SEV-SNP / Intel TDX 等のハードウェア TEE）上で実行し、リモートアテステーションで検証されたダイジェスト固定コンテナのみへ復号鍵を解放しなければならない。TEE を利用できない軽量エッジ実行基盤では、機密平文を保持・復号する本番機能を有効化してはならない（必要な場合は TEE 基盤への移管、クライアント端末からの直接提示への転換、または `SEC-GOV-03` に基づく期限付き例外承認を要する）。
+:::requirement{id=SEC-SYS-07 title="Confidential Computing for Server-Side Sensitive Plaintext Containers" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=services profile=container}
+Where operational requirements necessitate running server-side containers in production that process plaintext data classified as `CONFIDENTIAL` or higher (including decryption, aggregation, signing-key operations, or confidential AI inference), those workloads MUST execute inside [[term:confidential-computing]] (hardware TEEs such as AMD SEV-SNP or Intel TDX) and release decryption keys only to digest-pinned containers verified via remote attestation. Lightweight edge runtimes without hardware TEE support MUST NOT enable production capabilities that retain or decrypt sensitive plaintext (where required, workloads MUST be migrated to a TEE platform, redesigned for direct client-side presentation, or governed by a time-bounded exception approved under `SEC-GOV-03`).
 :::
 
-:::requirement{id=SEC-SYS-08 title="開発者・運用者の本人確認・認証保証・リカバリ統制" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=all}
-開発者および運用者のオンボーディング時には DS-511 / NIST SP 800-63-4 に整合する身元確認（IAL2 以上）を実施し、特権運用者・リリース承認者・鍵管理者にはハードウェア固定のフィッシング耐性認証（AAL3 相当）を必須とする。認証器紛失時のリカバリは初回と同等以上の再身元確認とディープフェイク対策を経なければならず、電話やチャット単独での MFA リセットを禁止する。
+:::requirement{id=SEC-SYS-08 title="Developer and Operator Identity Proofing, Assurance Levels, and Recovery Controls" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=all}
+Developer and operator onboarding MUST perform identity proofing aligned with DS-511 / NIST SP 800-63-4 (IAL2 or higher), and privileged operators, release approvers, and key custodians MUST use hardware-bound, phishing-resistant authentication (equivalent to AAL3). Lost-authenticator recovery MUST undergo re-proofing at an equal or higher assurance level with deepfake countermeasures, and MFA resets conducted solely via telephone or chat MUST be prohibited.
 :::
 
-:::requirement{id=SEC-SYS-09 title="トークン最小スコープ・種別別 TTL・送信者制限" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=cloud}
-OAuth 2.0 / OIDC を利用するシステムは RFC 9700 に準拠し（Implicit・ROPC 禁止、PKCE 必須、リダイレクト URI 完全一致）、ワイルドカードスコープの禁止・`aud` 検証・種別別 TTL 上限（アクセストークン {{access_token_ttl_minutes}} 分、ワークロード OIDC {{workload_oidc_ttl_minutes}} 分、隔離フォーク {{fork_token_ttl_seconds}} 秒）を強制しなければならない。高権限 API のトークンは [[term:dpop]]（RFC 9449）または mTLS（RFC 8705）による送信者制限を適用しなければならない。
+:::requirement{id=SEC-SYS-09 title="Token Scope Minimization, Per-Type TTLs, and Sender Constraints" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=cloud}
+Systems using OAuth 2.0 / OIDC MUST conform to RFC 9700 (prohibiting Implicit and ROPC grants, requiring PKCE, and enforcing exact redirect URI matching), prohibit wildcard scopes, validate `aud` claims, and enforce per-type TTL ceilings ({{access_token_ttl_minutes}} minutes for access tokens, {{workload_oidc_ttl_minutes}} minutes for workload OIDC tokens, and {{fork_token_ttl_seconds}} seconds for isolated fork write tokens). High-privilege API tokens MUST be sender-constrained using [[term:dpop]] (RFC 9449) or mTLS (RFC 8705).
 :::
 
-:::requirement{id=SEC-SYS-10 title="常時特権ゼロ・職務分離・権限棚卸し・Break-Glass 統制" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=all}
-本番・鍵管理権限には [[term:zsp-jit]] と職務分離（作成者・承認者・監査管理者の分離）を適用し、退職・契約終了時は当日中（緊急時 {{offboarding_emergency_minutes}} 分以内）に全アクセスとトークンを失効させなければならない。四半期ごとの権限再認証、{{inactive_account_days}} 日未使用アカウントの凍結、および [[term:break-glass]] 口座の分割保管・利用時即時アラート・24 時間以内ローテーションを必須とする。
+:::requirement{id=SEC-SYS-10 title="Zero Standing Privileges, Separation of Duties, Access Recertification, and Break-Glass Governance" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=all}
+Production and key-management privileges MUST enforce [[term:zsp-jit]] and Separation of Duties (separating authors, approvers, and audit administrators), and all access and active tokens MUST be revoked on the same day upon offboarding or contract termination (within {{offboarding_emergency_minutes}} minutes in emergencies). Quarterly access recertification, automatic suspension of accounts inactive for {{inactive_account_days}} days, and [[term:break-glass]] controls—including split custody, immediate usage alerting, and credential rotation within 24 hours—MUST be enforced.
 :::
 
-:::requirement{id=SEC-SYS-11 title="開発者・運用者端末の健全性検証と動的アクセス制御" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=cloud}
-特権運用者およびソースコード・機密データへアクセスする開発者の端末は [[term:device-posture]]（ディスク暗号化・OS/ブラウザ更新・EDR/MDM 稼働・管理端末証明書）をアクセス時に検証し、非準拠端末からのアクセスを動的に拒否または制限しなければならない。
+:::requirement{id=SEC-SYS-11 title="Endpoint Device Posture Verification and Dynamic Access Control" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=iam profile=cloud}
+Endpoints used by privileged operators and developers accessing source code or sensitive data MUST undergo [[term:device-posture]] verification at access time (disk encryption, OS/browser patch currency, active EDR/MDM, and managed device certificate), and access from non-compliant endpoints MUST be dynamically denied or restricted.
 :::
 
-:::requirement{id=SEC-SYS-12 title="クラウド選定評価・責任共有・データレジデンシー・出口戦略" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=cloud profile=cloud}
-`CONFIDENTIAL` 以上のデータを扱うクラウド基盤は、責任共有境界の文書化、第三者評価（[[term:ismap]]・SOC 2 Type II・ISO/IEC 27017 等）の事前・年次確認、データ・ログ・バックアップのリージョン制約、および契約終了時の返還・消去を含む出口戦略を整備しなければならない。
+:::requirement{id=SEC-SYS-12 title="Cloud Evaluation, Shared Responsibility, Data Residency, and Exit Strategy" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=cloud profile=cloud}
+Cloud platforms processing data classified as `CONFIDENTIAL` or higher MUST maintain documented shared-responsibility boundaries, pre-onboarding and annual verification of third-party assurance assessments (such as [[term:ismap]], SOC 2 Type II, or ISO/IEC 27017), region constraints covering data, logs, and backups, and an exit strategy addressing data return and verified erasure upon termination.
 :::
 
-:::requirement{id=SEC-SYS-13 title="必須監査ログの取得・UTC 時刻同期・改ざん防止保全" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=all}
-すべての本番システムは認証・認可・特権操作・データアクセス/消去・構成変更・WAF/DNS/Egress の必須ログを UTC 時刻同期済みの構造化形式で取得し、本番権限から分離された改ざん防止ストア（WORM 等）へ即時転送しなければならない。
+:::requirement{id=SEC-SYS-13 title="Mandatory Audit Logging, UTC Synchronization, and Tamper-Evident Preservation" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=all}
+All production systems MUST capture mandatory authentication, authorization, privileged operation, data access/erasure, configuration change, and WAF/DNS/Egress logs in structured format synchronized to UTC, and MUST forward them immediately to a tamper-evident store (such as WORM) isolated from production privileges.
 :::
 
-:::requirement{id=SEC-SYS-14 title="ASM/CSPM 常時診断とイミュータブルバックアップ復旧訓練" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=cloud}
-外部公開面とクラウド構成は [[term:asm-cspm]] による [[term:crsa]] で常時監視しなければならない。また重要システムごとに RPO/RTO を定め、隔離されたイミュータブルバックアップからのクリーン環境リストア訓練を年 1 回以上実施しなければならない。
+:::requirement{id=SEC-SYS-14 title="Continuous ASM/CSPM Assessment and Immutable Backup Restoration Drills" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=operations profile=cloud}
+Externally exposed surfaces and cloud configurations MUST be continuously monitored via [[term:crsa]] using [[term:asm-cspm]]. In addition, RPO and RTO targets MUST be defined for each critical system, and clean-room restoration drills from isolated immutable backups MUST be executed at least annually.
 :::
 
-## 3.9 実装例（Sorane Stack）
+## 3.9 Implementation Examples (Sorane Stack)
 
-:::informative[実装例（非規範）: Sorane Stack におけるシステム構築例]
-- **4 層分離とライセンス隔離**: Layer 0 コア（MIT/Apache-2.0、Rust/Wasm）、Layer 1 サービス（`soraneSend`, `mikaki`, `sorane-sites`, `moji`）、Layer 2 ワークベンチ（`sorane` CLI / MCP / Studio）を下流の `AGPL-3.0-only` 製品群から一方向分離している。
-- **マルチ CSP ハイブリッド実装**: Cloudflare を静的配信（`sorane-sites` / `sorane.dev` / `faq` / `pp2026` / `pqc`）・ゼロ知識 E2EE リレー（`soraneSend` パブリック）・隔離 Git ワークスペース（`sorane studio` Mode 3 / `env.ARTIFACTS`）の主軸とし、Google Cloud は ① 別プロジェクト／別権限の WORM 監査ログ退避先、② `soraneSend` の規制・[[term:ismap]]・国内リージョン適合プロファイル（Cloud Run / Confidential Space + Cloud KMS）、③ 将来本番で `CONFIDENTIAL` 以上の平文復号を有効化する場合（例: `mikaki` UserInfo 復号）の TEE 実行基盤として分業する。
+:::informative[Implementation Example (Non-Normative): System Architecture in the Sorane Stack]
+- **Four-Layer Separation and License Isolation**: Layer 0 core libraries (`MIT OR Apache-2.0`, Rust/Wasm), Layer 1 services (`soraneSend`, `mikaki`, `sorane-sites`, `moji`), and Layer 2 workbench components (`sorane` CLI / MCP / Studio) are unidirectionally isolated from downstream `AGPL-3.0-only` products.
+- **Hybrid Multi-CSP Deployment**: Cloudflare serves as the primary platform for static delivery (`sorane-sites` / `sorane.dev` / `faq` / `pp2026` / `pqc`), the zero-knowledge E2EE relay (`soraneSend` public profile), and isolated Git workspaces (`sorane studio` Mode 3 / `env.ARTIFACTS`). Google Cloud handles (1) WORM audit log archival in a separate project and privilege domain, (2) regulated, [[term:ismap]]-aligned, domestic-region profiles for `soraneSend` (Cloud Run / Confidential Space + Cloud KMS), and (3) hardware TEE execution if future production workloads require server-side decryption of `CONFIDENTIAL` or higher plaintext (e.g., `mikaki` UserInfo decryption).
 :::

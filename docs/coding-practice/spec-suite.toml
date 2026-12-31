@@ -1,0 +1,54 @@
+[spec-suite]
+id = "SORANE-CODE"
+title = "Sorane Coding & Engineering Practice"
+version = "0.1.0-draft"
+status = "draft"
+lang = "en"
+author = "Sorane Engineering Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "Table of Contents"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Coding Practice Specification IR"]
+
+[[spec-suite.components]]
+id = "foundations"
+title = "Part 1: Engineering Principles & Evidence"
+root = "."
+chapters = [
+  "chapters/01-principles-and-evidence.md",
+]
+
+[[spec-suite.components]]
+id = "implementation"
+title = "Part 2: Language & Runtime Practices"
+root = "."
+chapters = [
+  "chapters/02-rust-core-practice.md",
+  "chapters/03-web-wasm-and-workers.md",
+]
+
+[[spec-suite.components]]
+id = "verification"
+title = "Part 3: Testing, CI & Supply Chain"
+root = "."
+chapters = [
+  "chapters/04-testing-fuzzing-and-contracts.md",
+  "chapters/05-ci-and-supply-chain.md",
+]
+
+[[spec-suite.components]]
+id = "ai-engineering"
+title = "Part 4: AI-Assisted Engineering"
+root = "."
+chapters = [
+  "chapters/06-ai-assisted-engineering.md",
+]

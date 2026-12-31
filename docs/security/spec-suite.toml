@@ -1,16 +1,16 @@
 [spec-suite]
 id = "SORANE-SEC-GL"
-title = "AI駆動型セキュア設計・開発ガイドライン"
+title = "AI-Driven Secure-by-Design Architecture & Engineering Guidelines"
 version = "0.1.0-draft"
 status = "draft"
-lang = "ja"
+lang = "en"
 author = "Security Architecture Working Group"
 size = "A4"
 margin = "20mm 16mm"
 writing_mode = "horizontal"
 spread = false
 toc = true
-toc_title = "目次"
+toc_title = "Table of Contents"
 pdf_standard = "pdf-a3b-ua1"
 watermark = "DRAFT"
 classification = "TLP:CLEAR"
@@ -21,7 +21,7 @@ attachments = ["spec-ir.json:application/json:Security Guidelines Specification 
 
 [[spec-suite.components]]
 id = "front-matter"
-title = "表紙・文書管理"
+title = "Cover & Document Control"
 root = "."
 chapters = [
   "chapters/00-cover.md",
@@ -29,7 +29,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "preface"
-title = "まえがき"
+title = "Preface"
 root = "."
 chapters = [
   "chapters/00-preface.md",
@@ -37,7 +37,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "foundations"
-title = "第1部 基本理念・データ管理"
+title = "Part 1: Principles & Data Management"
 root = "."
 chapters = [
   "chapters/01-philosophy-and-threat-model.md",
@@ -46,7 +46,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "engineering"
-title = "第2部 システム構築・セキュアコーディング"
+title = "Part 2: System Building & Secure Coding"
 root = "."
 chapters = [
   "chapters/03-secure-system-building.md",
@@ -55,7 +55,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "ai-defense"
-title = "第3部 脆弱性診断・AI 修正・AI 統治"
+title = "Part 3: AI Remediation & Agentic Governance"
 root = "."
 chapters = [
   "chapters/05-ai-agile-remediation.md",
@@ -64,7 +64,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "supply-chain-crypto"
-title = "第4部 サプライチェーン保全・暗号アジリティー"
+title = "Part 4: Supply Chain & Crypto-Agility"
 root = "."
 chapters = [
   "chapters/07-supply-chain-security.md",
@@ -73,7 +73,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "governance"
-title = "第5部 ガバナンス・納品成果物・守るべき基準一覧"
+title = "Part 5: Governance, Deliverables & Master Requirements"
 root = "."
 chapters = [
   "chapters/09-governance-conformance-and-references.md",
@@ -81,7 +81,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "appendices"
-title = "付録"
+title = "Appendices"
 root = "."
 chapters = [
   "chapters/appendix-a-standards-and-comparison.md",

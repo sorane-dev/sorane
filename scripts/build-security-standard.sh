@@ -3,17 +3,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-${REPO_ROOT}/dist/security-standard}"
-SEC_DIR="${REPO_ROOT}/docs/security"
-MANIFEST="${SEC_DIR}/spec-suite.toml"
-CHAPTERS_DIR="${SEC_DIR}/chapters"
-VARS_FILE="${SEC_DIR}/vars.yaml"
-GLOSSARY_FILE="${SEC_DIR}/glossary.yaml"
-LINT_OPTIONS_FILE="${OUT_DIR}/lint-options.json"
-BUILD_VARS_FILE="${OUT_DIR}/build-vars.yaml"
-BUILD_CONFIG_FILE="${OUT_DIR}/build-config.toml"
+DOC_LANG="${DOC_LANG:-all}"
+SEC_ROOT="${REPO_ROOT}/docs/security"
+VARS_FILE="${SEC_ROOT}/vars.yaml"
 DADS_THEME="${REPO_ROOT}/../mark/assets/themes/dads.yaml"
-DADS_TOKENS="${SEC_DIR}/dads-tokens.css"
-DADS_PRINT_CSS="${SEC_DIR}/dads-print.css"
+DADS_TOKENS="${SEC_ROOT}/dads-tokens.css"
+DADS_PRINT_CSS="${SEC_ROOT}/dads-print.css"
 
 DOC_STATUS="${DOC_STATUS:-DRAFT}"
 DOC_REVISION="${DOC_REVISION:-0.1.0-draft}"
@@ -86,10 +81,39 @@ if [[ -f "${NOTO_DIR}/NotoSans-Regular.ttf" && -f "${NOTO_DIR}/NotoSans-Bold.ttf
   )
 fi
 
-rm -rf "${OUT_DIR}"
-mkdir -p "${OUT_DIR}" "${OUT_DIR}/ai-markdown"
+if [[ "${SKIP_PARITY_CHECK:-0}" != "1" && -f "${REPO_ROOT}/scripts/check-doc-parity.py" ]]; then
+  echo "[0/7] Checking EN/JA parity and subordinate traceability..."
+  python3 "${REPO_ROOT}/scripts/check-doc-parity.py"
+fi
 
-cat > "${BUILD_VARS_FILE}" <<YAML
+build_edition() {
+  local lang="$1"
+  local target_out="$2"
+  local edition_dir
+  local site_title
+  local site_summary
+
+  if [[ "${lang}" == "ja" ]]; then
+    edition_dir="${SEC_ROOT}/ja"
+    site_title="AI駆動型セキュア設計・開発ガイドライン (SORANE-SEC-GL)"
+    site_summary="AI-Driven Secure-by-Design Architecture & Engineering Guidelines (Japanese synchronized edition; canonical English in docs/security/)."
+  else
+    edition_dir="${SEC_ROOT}"
+    site_title="AI-Driven Secure-by-Design Architecture & Engineering Guidelines (SORANE-SEC-GL)"
+    site_summary="Canonical English internal normative security guideline for the Sorane project referencing Japan's Digital Agency DS series and US/UK/EU standards (external reference: Informative)."
+  fi
+
+  local manifest="${edition_dir}/spec-suite.toml"
+  local chapters_dir="${edition_dir}/chapters"
+  local glossary_file="${edition_dir}/glossary.yaml"
+  local lint_options_file="${target_out}/lint-options.json"
+  local build_vars_file="${target_out}/build-vars.yaml"
+  local build_config_file="${target_out}/build-config.toml"
+
+  rm -rf "${target_out}"
+  mkdir -p "${target_out}" "${target_out}/ai-markdown"
+
+  cat > "${build_vars_file}" <<YAML
 doc_version: "${DOC_VERSION}"
 doc_revision: "${DOC_REVISION}"
 doc_status: "${DOC_STATUS}"
@@ -100,26 +124,27 @@ build_date_jst: "${BUILD_DATE_JST}"
 build_commit: "${BUILD_COMMIT}"
 YAML
 
-{
-  echo "[standalone]"
-  echo "cover_page = false"
-  echo "classification = \"${TLP_BANNER}\""
-  echo "header = \"SORANE-SEC-GL\""
-  echo "footer = \"${FOOTER_TEXT}\""
-  if [[ -n "${DOC_WATERMARK}" ]]; then
-    echo "watermark = \"${DOC_WATERMARK}\""
-  fi
-} > "${BUILD_CONFIG_FILE}"
+  {
+    echo "[standalone]"
+    echo "cover_page = false"
+    echo "classification = \"${TLP_BANNER}\""
+    echo "header = \"SORANE-SEC-GL\""
+    echo "footer = \"${FOOTER_TEXT}\""
+    if [[ -n "${DOC_WATERMARK}" ]]; then
+      echo "watermark = \"${DOC_WATERMARK}\""
+    fi
+  } > "${build_config_file}"
 
-echo "[1/7] Building multi-chapter WebPub HTML + spec-ir.json (${DOC_STATUS}, built ${BUILD_TS_JST}, rev ${BUILD_COMMIT})..."
-"${RENDER_CMD[@]}" --config "${BUILD_CONFIG_FILE}" --spec-suite "${MANIFEST}" \
-  --highlight \
-  --vars "${BUILD_VARS_FILE}" \
-  "${THEME_ARGS[@]}" \
-  --no-print-link-urls \
-  --out-dir "${OUT_DIR}"
+  echo "[1/7] (${lang}) Building multi-chapter WebPub HTML + spec-ir.json (${DOC_STATUS}, rev ${BUILD_COMMIT})..."
+  "${RENDER_CMD[@]}" --config "${build_config_file}" --spec-suite "${manifest}" \
+    --highlight \
+    --vars "${VARS_FILE}" \
+    --vars "${build_vars_file}" \
+    "${THEME_ARGS[@]}" \
+    --no-print-link-urls \
+    --out-dir "${target_out}"
 
-python3 - "${GLOSSARY_FILE}" "${LINT_OPTIONS_FILE}" <<'PY'
+  python3 - "${glossary_file}" "${lint_options_file}" <<'PY'
 import json, re, sys
 glossary = {}
 cur = None
@@ -142,57 +167,72 @@ with open(sys.argv[2], "w", encoding="utf-8") as out:
     json.dump({"glossary": glossary}, out, ensure_ascii=False, indent=2)
 PY
 
-echo "[2/7] Generating semantic spec dependency graphs (Mermaid & SVG)..."
-"${RENDER_CMD[@]}" --no-config --spec-graph-mermaid --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/spec-graph.mmd"
-"${RENDER_CMD[@]}" --no-config --spec-graph-svg --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/spec-graph.svg"
+  echo "[2/7] (${lang}) Generating semantic spec dependency graphs (Mermaid & SVG)..."
+  "${RENDER_CMD[@]}" --no-config --spec-graph-mermaid --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/spec-graph.mmd"
+  "${RENDER_CMD[@]}" --no-config --spec-graph-svg --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/spec-graph.svg"
 
-echo "[3/7] Exporting AI-ready Markdown and llms-full.txt..."
-"${RENDER_CMD[@]}" --no-config --ai-markdown --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" --out-dir "${OUT_DIR}/ai-markdown" "${CHAPTERS_DIR}"
-"${RENDER_CMD[@]}" --no-config --llms-full-txt \
-  --site-title "AI駆動型セキュア設計・開発ガイドライン (SORANE-SEC-GL)" \
-  --site-summary "AI-Driven Secure-by-Design Architecture & Engineering Guidelines (Sorane project internal normative guideline referencing Digital Agency DS series and international standards; external reference: Informative)." \
-  --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/llms-full.txt"
+  echo "[3/7] (${lang}) Exporting AI-ready Markdown and llms-full.txt..."
+  "${RENDER_CMD[@]}" --no-config --ai-markdown --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" --out-dir "${target_out}/ai-markdown" "${chapters_dir}"
+  "${RENDER_CMD[@]}" --no-config --llms-full-txt \
+    --site-title "${site_title}" \
+    --site-summary "${site_summary}" \
+    --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/llms-full.txt"
 
-echo "[4/7] Verifying FEEL decision table in chapter 5..."
-"${RENDER_CMD[@]}" --no-config --verify-decisions-json "${CHAPTERS_DIR}/05-ai-agile-remediation.md" > "${OUT_DIR}/decisions-verification.json"
+  echo "[4/7] (${lang}) Verifying FEEL decision table in chapter 5..."
+  "${RENDER_CMD[@]}" --no-config --verify-decisions-json "${chapters_dir}/05-ai-agile-remediation.md" > "${target_out}/decisions-verification.json"
 
-echo "[5/7] Running gov-accessible lint and generating SARIF 2.1.0 report..."
-"${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/lint.sarif"
+  echo "[5/7] (${lang}) Running gov-accessible lint and generating SARIF 2.1.0 report..."
+  "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/lint.sarif"
 
-echo "[6/7] Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans CJK JP + DADS + ${DOC_STATUS} watermark + ${TLP_BANNER}) via sorane-typeset..."
-"${TYPESET_CMD[@]}" \
-  --webpub \
-  "${FONT_ARGS[@]}" \
-  --extra-css "${DADS_PRINT_CSS}" \
-  --highlight \
-  --pdf-standard pdf-a3b-ua1 \
-  --attach "${OUT_DIR}/spec-ir.json:application/json:Security Standard Specification IR" \
-  -o "${OUT_DIR}/sorane-security-standard.pdf" \
-  "${OUT_DIR}"
+  echo "[6/7] (${lang}) Building deterministic PDF/A-3b + PDF/UA-1 via sorane-typeset..."
+  "${TYPESET_CMD[@]}" \
+    --webpub \
+    "${FONT_ARGS[@]}" \
+    --extra-css "${DADS_PRINT_CSS}" \
+    --highlight \
+    --pdf-standard pdf-a3b-ua1 \
+    --attach "${target_out}/spec-ir.json:application/json:Security Standard Specification IR" \
+    -o "${target_out}/sorane-security-standard.pdf" \
+    "${target_out}"
 
-echo "[7/7] Building deterministic EPUB 3.3 via sorane-typeset..."
-"${TYPESET_CMD[@]}" \
-  --webpub \
-  --extra-css "${DADS_PRINT_CSS}" \
-  --highlight \
-  -o "${OUT_DIR}/sorane-security-standard.epub" \
-  "${OUT_DIR}"
+  echo "[7/7] (${lang}) Building deterministic EPUB 3.3 via sorane-typeset..."
+  "${TYPESET_CMD[@]}" \
+    --webpub \
+    --extra-css "${DADS_PRINT_CSS}" \
+    --highlight \
+    -o "${target_out}/sorane-security-standard.epub" \
+    "${target_out}"
 
-echo "[+] Building 25-slide visual deck (Strict-CSP Web Deck + 16:9 PDF + Marp Markdown)..."
-DOC_STATUS="${DOC_STATUS}" DOC_REVISION="${DOC_REVISION}" DOC_CLASSIFICATION="${DOC_CLASSIFICATION}" TLP_BANNER="${TLP_BANNER}" \
-  "${REPO_ROOT}/scripts/build-security-slides.sh" "${OUT_DIR}"
+  echo "[+] (${lang}) Building 25-slide visual deck..."
+  DOC_LANG="${lang}" DOC_STATUS="${DOC_STATUS}" DOC_REVISION="${DOC_REVISION}" DOC_CLASSIFICATION="${DOC_CLASSIFICATION}" TLP_BANNER="${TLP_BANNER}" \
+    "${REPO_ROOT}/scripts/build-security-slides.sh" "${target_out}"
 
-echo "Security standard built successfully in ${OUT_DIR}:"
-ls -lh \
-  "${OUT_DIR}/toc.html" \
-  "${OUT_DIR}/spec-ir.json" \
-  "${OUT_DIR}/spec-graph.mmd" \
-  "${OUT_DIR}/spec-graph.svg" \
-  "${OUT_DIR}/llms.txt" \
-  "${OUT_DIR}/llms-full.txt" \
-  "${OUT_DIR}/decisions-verification.json" \
-  "${OUT_DIR}/lint.sarif" \
-  "${OUT_DIR}/sorane-security-standard.pdf" \
-  "${OUT_DIR}/sorane-security-standard.epub" \
-  "${OUT_DIR}/slides/index.html" \
-  "${OUT_DIR}/slides/sorane-security-slides.pdf"
+  echo "Security standard (${lang}) built successfully in ${target_out}:"
+  ls -lh \
+    "${target_out}/toc.html" \
+    "${target_out}/spec-ir.json" \
+    "${target_out}/llms-full.txt" \
+    "${target_out}/decisions-verification.json" \
+    "${target_out}/lint.sarif" \
+    "${target_out}/sorane-security-standard.pdf" \
+    "${target_out}/sorane-security-standard.epub" \
+    "${target_out}/slides/index.html" \
+    "${target_out}/slides/sorane-security-slides.pdf"
+}
+
+case "${DOC_LANG}" in
+  en)
+    build_edition en "${OUT_DIR}"
+    ;;
+  ja)
+    build_edition ja "${OUT_DIR}"
+    ;;
+  all)
+    build_edition en "${OUT_DIR}"
+    build_edition ja "${OUT_DIR}/ja"
+    ;;
+  *)
+    echo "error: unsupported DOC_LANG=${DOC_LANG} (expected: en, ja, or all)" >&2
+    exit 1
+    ;;
+esac

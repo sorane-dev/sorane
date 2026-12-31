@@ -1,95 +1,95 @@
 ---
-title: 付録 B 技術パラメータシート（現行推奨プロファイル 2026.12）
-description: TLS バージョン・暗号スイート・PQC アルゴリズム・サンセット期限・証明書・HTTP ヘッダ・トークン TTL・保存期限・パーサ上限および代表 CBOM / CDDL / X.509 サンプルを集約する。
-lang: ja
+title: Appendix B. Technical Parameter Sheet (Current Recommended Profile 2026.12)
+description: Consolidates current recommended values for TLS versions, cipher suites, PQC algorithms, sunset deadlines, certificates, HTTP headers, token TTLs, retention periods, parser budgets, and representative CBOM, CDDL, and X.509 samples.
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 付録 B 技術パラメータシート（現行推奨プロファイル 2026.12）
+# Appendix B. Technical Parameter Sheet (Current Recommended Profile 2026.12)
 
 :::lead
-本付録は、本編の原則・規範要件を現行時点（プロファイル `pqc-hybrid-2026.12`）で実装・設定する際の具体的なパラメータ値を集約したシートである。技術動向や国際標準の改訂に伴い、本編の原則を変更せずに本付録のみを独立更新する。
+This appendix consolidates concrete technical parameter values for implementing and configuring the principles and normative requirements of the main body under the current recommended profile (`pqc-hybrid-2026.12`). As technology and international standards evolve, this appendix is updated independently without altering the invariant principles in Chapters 1 through 9.
 :::
 
-## B.1 TLS・トランスポート暗号パラメータ
+## B.1 TLS and Transport Cryptography Parameters
 
-| パラメータ | 現行推奨値・必須設定 | 禁止・非推奨 |
+| Parameter | Current Recommended / Mandatory Setting | Prohibited / Deprecated |
 | --- | --- | --- |
-| プロトコルバージョン | **TLS 1.3（RFC 8446）必須** | TLS 1.2 以下（レガシー互換例外のみ Waiver 必須）、SSL 全版 |
-| 鍵交換グループ | **`X25519MLKEM768`** / **`SecP256r1MLKEM768`**（ハイブリッド PQC 優先） | 2048bit 以下の有限体 DH |
-| 暗号スイート | `TLS_AES_256_GCM_SHA384` / `TLS_CHACHA20_POLY1305_SHA256` | CBC・RC4・3DES・NULL・匿名暗号 |
-| HSTS | `max-age=63072000; includeSubDomains; preload` | HTTP 平文リダイレクトなし・短い `max-age` |
-| サービス間認証 | mTLS（RFC 8705 準拠または短命 OIDC） | 無認証の内部通信 |
+| Protocol Version | **TLS 1.3 (RFC 8446) REQUIRED** | TLS 1.2 and earlier (legacy compatibility exceptions require a Waiver), all SSL versions |
+| Key Exchange Groups | **`X25519MLKEM768`** / **`SecP256r1MLKEM768`** (hybrid PQC preferred) | Finite-field DH 2048-bit or smaller |
+| Cipher Suites | `TLS_AES_256_GCM_SHA384` / `TLS_CHACHA20_POLY1305_SHA256` | CBC, RC4, 3DES, NULL, anonymous ciphers |
+| HSTS | `max-age=63072000; includeSubDomains; preload` | Missing HTTPS redirect or short `max-age` |
+| Service-to-Service Authentication | mTLS (RFC 8705) or short-lived OIDC | Unauthenticated internal network traffic |
 
-## B.2 鍵交換・KEM（E2EE / 保管）およびサンセット期限
+## B.2 Key Exchange / KEM (E2EE / Storage) and Sunset Deadlines
 
-| 用途 | 現行既定値 | バックアップ / 備考 | 古典単独廃止期限 |
+| Use Case | Current Default | Backup / Notes | Classical-Only Sunset Deadline |
 | --- | --- | --- | --- |
-| E2EE・データ鍵ラップ | **`X-Wing`**（`ML-KEM-768 + X25519 + SHA3-256`）または **`ML-KEM-1024`**（FIPS 203） | 同一エンベロープ内で古典 KEM と併存ラップ禁止 | **{{bsi_kem_sunset}}** |
-| 機関 / 規格期限 | NSA CNSA 2.0: 2025–2030 / UK NCSC: {{ncsc_high_priority_year}} 優先移行・{{ncsc_full_pqc_year}} 完了 | 棚卸し完了目標: {{ncsc_discovery_year}} | — |
+| E2EE & Data Key Wrapping | **`X-Wing`** (`ML-KEM-768 + X25519 + SHA3-256`) or **`ML-KEM-1024`** (FIPS 203) | Co-resident classical-only KEM wrapping in the same envelope is prohibited | **{{bsi_kem_sunset}}** |
+| Agency / Standards Timelines | NSA CNSA 2.0: 2025–2030 / UK NCSC: {{ncsc_high_priority_year}} high-priority migration, {{ncsc_full_pqc_year}} completion | Discovery completion target: {{ncsc_discovery_year}} | — |
 
-## B.3 電子署名・リリース署名・コード署名
+## B.3 Digital Signatures, Release Signing, and Code Signing
 
-| 用途 | 現行推奨値 | 多数学基盤バックアップ | 古典単独廃止期限 |
+| Use Case | Current Recommended Value | Multi-Math Backup | Classical-Only Sunset Deadline |
 | --- | --- | --- | --- |
-| リリース・高保証署名 | **`ML-DSA-65`** / **`ML-DSA-87`**（FIPS 204） | **`SLH-DSA-SHAKE-256f`**（FIPS 205） | **{{bsi_sig_sunset}}** |
-| 鍵長下限 | ECDSA P-256 以上（移行中）/ RSA-3072 以上（新規推奨外） | 追跡中: FN-DSA（FIPS 206）/ HQC | RSA-2048 以下の新規禁止 |
+| Release & High-Assurance Signing | **`ML-DSA-65`** / **`ML-DSA-87`** (FIPS 204) | **`SLH-DSA-SHAKE-256f`** (FIPS 205) | **{{bsi_sig_sunset}}** |
+| Minimum Key Size | ECDSA P-256+ (transitional) / RSA-3072+ (not recommended for new deployments) | Tracked: FN-DSA (FIPS 206) / HQC | New RSA-2048 or smaller prohibited |
 
-## B.4 共通鍵 AEAD・ハッシュ・KDF・パスワード
+## B.4 Symmetric AEAD, Hashing, KDF, and Passwords
 
-| 機能 | 現行推奨値 | 運用制約・禁止 |
+| Function | Current Recommended Value | Operational Constraints / Prohibitions |
 | --- | --- | --- |
-| 共通鍵 AEAD | `AES-256-GCM`（SPN）/ `ChaCha20-Poly1305`（ARX）/ `Camellia-256-GCM`（Feistel・CRYPTREC 推奨） | 96-bit nonce 再使用厳禁、128-bit 鍵の新規利用非推奨 |
-| ハッシュ / SRI | `SHA-384` / `SHA-512` / `SHA3-256`・`SHA3-512`（SRI は **`SHA-384` 以上**） | MD5 / SHA-1 禁止 |
-| KDF | `HKDF-SHA-384` / `HKDF-SHA-512` | 平文結合や独自ハッシュ禁止 |
-| レガシーパスワード保護 | `Argon2id`（新規は Passkey 移行） | 平文保存・高速ハッシュ単体禁止 |
+| Symmetric AEAD | `AES-256-GCM` (SPN) / `ChaCha20-Poly1305` (ARX) / `Camellia-256-GCM` (Feistel, CRYPTREC recommended) | 96-bit nonce reuse strictly prohibited; new 128-bit keys deprecated |
+| Hash / SRI | `SHA-384` / `SHA-512` / `SHA3-256` / `SHA3-512` (SRI MUST use **`SHA-384` or stronger**) | MD5 and SHA-1 prohibited |
+| KDF | `HKDF-SHA-384` / `HKDF-SHA-512` | Raw concatenation or custom hash constructions prohibited |
+| Legacy Password Protection | `Argon2id` (migrate new systems to Passkeys) | Plaintext storage or unsalted fast hashes prohibited |
 
-## B.5 証明書・PKI・トラストアンカー
+## B.5 Certificates, PKI, and Trust Anchors
 
-| パラメータ | 現行推奨値・運用基準 |
+| Parameter | Current Recommended Value / Operational Standard |
 | --- | --- |
-| 公開サーバ証明書有効期間 | **47 日以下指向**（現行上限 90 日、ACME 等による自動更新必須） |
-| 透明性・発行統制 | Certificate Transparency（CT）必須、DNS CAA レコード設定 |
-| トラストアンカー更新 | 日本公的 CA（GPKI / LGPKI / MOJ CRCA / JPKI）および EU LOTL/TSL 更新時は公式フィンガープリント照合＋SHA-256 検証＋変更開示 |
+| Public Server Certificate Validity | **Target 47 days or less** (current maximum 90 days; automated renewal via ACME or equivalent REQUIRED) |
+| Transparency & Issuance Control | Certificate Transparency (CT) REQUIRED; DNS CAA records configured |
+| Trust Anchor Updates | Updates to Japanese public CAs (GPKI / LGPKI / MOJ CRCA / JPKI) and EU LOTL/TSL MUST undergo official fingerprint matching, SHA-256 verification, and change disclosure |
 
-## B.6 HTTP セキュリティヘッダ・Cookie
+## B.6 HTTP Security Headers and Cookies
 
-| ヘッダ / 属性 | 現行推奨値 |
+| Header / Attribute | Current Recommended Value |
 | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`（オフラインは `connect-src 'none'`） |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'` (offline surfaces MUST add `connect-src 'none'`) |
 | `X-Content-Type-Options` | `nosniff` |
-| `Referrer-Policy` | `no-referrer` または `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | 業務上不要な端末 API（カメラ・マイク・位置情報等）をすべて無効化 |
-| セッション Cookie | `Secure; HttpOnly; SameSite=Lax/Strict; Path=/`（`__Host-` 接頭辞推奨） |
+| `Referrer-Policy` | `no-referrer` or `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | Explicitly disable all unneeded device APIs (camera, microphone, geolocation, etc.) |
+| Session Cookies | `Secure; HttpOnly; SameSite=Lax/Strict; Path=/` (`__Host-` prefix recommended) |
 
-## B.7 本人確認（IAL/AAL/FAL）・トークン TTL・運用 SLA
+## B.7 Identity Assurance (IAL/AAL/FAL), Token TTLs, and Operational SLAs
 
-| 項目 | 現行パラメータ値 |
+| Item | Current Parameter Value |
 | --- | --- |
-| 本人確認水準（一般開発者） | IAL2 相当 / AAL2 以上（同期パスキー可）/ FAL2 |
-| 本人確認水準（特権・承認・鍵管理） | IAL2+〜IAL3 相当 / **AAL3（デバイス固定 FIDO2 キー）** / FAL3 指向 |
-| アクセストークン TTL 上限 | **{{access_token_ttl_minutes}} 分**（DPoP / mTLS 送信者制限） |
-| CI/CD ワークロード OIDC TTL 上限 | **{{workload_oidc_ttl_minutes}} 分**（リポ・ブランチ・環境条件固定） |
-| AI 隔離フォーク書き込み TTL 上限 | **{{fork_token_ttl_seconds}} 秒** |
-| JIT 特権昇格セッション | 最大 **{{jit_session_max_hours}} 時間**（アイドルタイムアウト **{{jit_idle_timeout_minutes}} 分**） |
-| 退職緊急失効 / 非アクティブ凍結 | 緊急時 **{{offboarding_emergency_minutes}} 分以内** / **{{inactive_account_days}} 日**未使用凍結 |
-| Dead API 撤去 / 例外承認期限 | 検知後 **{{dead_api_days}} 暦日以内** / Waiver 最長 **{{exception_max_days}} 暦日** |
-| 脆弱性修正 MTTR 目標 | Critical: **{{critical_mttr_minutes}} 分** / High: **{{high_mttr_hours}} 時間** |
+| Identity Assurance (General Developers) | IAL2 equivalent / AAL2 or higher (synced Passkeys permitted) / FAL2 |
+| Identity Assurance (Privileged, Approval, Key Management) | IAL2+ to IAL3 equivalent / **AAL3 (device-bound FIDO2 key)** / FAL3 target |
+| Access Token Max TTL | **{{access_token_ttl_minutes}} minutes** (DPoP / mTLS sender-constrained) |
+| CI/CD Workload OIDC Max TTL | **{{workload_oidc_ttl_minutes}} minutes** (pinned to repository, branch, and environment claims) |
+| AI Isolated-Fork Write Token Max TTL | **{{fork_token_ttl_seconds}} seconds** |
+| JIT Privileged Elevation Session | Max **{{jit_session_max_hours}} hours** (idle timeout **{{jit_idle_timeout_minutes}} minutes**) |
+| Emergency Offboarding / Inactive Account Freeze | Within **{{offboarding_emergency_minutes}} minutes** (emergency) / freeze after **{{inactive_account_days}} days** of inactivity |
+| Dead API Removal / Waiver Maximum Duration | Within **{{dead_api_days}} calendar days** of detection / Waiver max **{{exception_max_days}} calendar days** |
+| Vulnerability Remediation MTTR Targets | Critical: **{{critical_mttr_minutes}} minutes** / High: **{{high_mttr_hours}} hours** |
 
-## B.8 データ保存期限（TTL）・パーサ予算上限
+## B.8 Data Retention Periods (TTL) and Parser Budget Limits
 
-| 項目 | 現行パラメータ値 |
+| Item | Current Parameter Value |
 | --- | --- |
-| 端末内処理（Wasm 等） | **0 秒**（タブ閉鎖でメモリ解放） |
-| 一時セッション / AI 隔離フォーク | **{{retention_session_hours}} 時間** / **{{retention_fork_hours}} 時間** |
-| 暗号化リレー一時保管物 | **{{retention_relay_days}} 日**（または DL 完了即時）＋暗号学的消去 |
-| アプリ・WAF ログ / 監査ログ | **{{retention_app_log_days}} 日** / **{{retention_audit_log_years}} 年**（WORM） |
-| XML パーサ上限 | 署名検証 16 MiB / 深度 128 / C14N 32 MiB（累積 64 MiB） |
-| Markdown パーサ上限 | プレビュー 1 MiB / HTML 2 MiB / 階層 32 / 表 1,000 セル |
+| Client-Side Local Processing (Wasm, etc.) | **0 seconds** (memory released upon tab close) |
+| Ephemeral Sessions / AI Isolated Forks | **{{retention_session_hours}} hours** / **{{retention_fork_hours}} hours** |
+| Encrypted Relay Temporary Payloads | **{{retention_relay_days}} days** (or immediate upon download completion) + cryptographic erasure |
+| Application & WAF Logs / Audit Logs | **{{retention_app_log_days}} days** / **{{retention_audit_log_years}} years** (WORM) |
+| XML Parser Budgets | Signature verification 16 MiB / nesting depth 128 / C14N 32 MiB (cumulative 64 MiB) |
+| Markdown Parser Budgets | Preview 1 MiB / HTML output 2 MiB / nesting depth 32 / tables 1,000 cells |
 
-## B.9 代表 CBOM プロファイル（CycloneDX 1.6）
+## B.9 Representative CBOM Profile (CycloneDX 1.6)
 
 ```cyclonedx preview
 {
@@ -108,7 +108,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:kem:x-wing",
       "name": "X-Wing (ML-KEM-768 + X25519 + SHA3-256)",
-      "description": "既定ハイブリッド耐量子 KEM（HNDL 対策）",
+      "description": "Default hybrid post-quantum KEM (HNDL mitigation)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -123,7 +123,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:kem:ml-kem-1024",
       "name": "ML-KEM-1024 (FIPS 203)",
-      "description": "CNSA 2.0 相当の高強度耐量子 KEM",
+      "description": "High-strength post-quantum KEM aligned with CNSA 2.0",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -138,7 +138,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:sig:ml-dsa-87",
       "name": "ML-DSA-87 (FIPS 204)",
-      "description": "リリース署名・高保証電子署名用耐量子署名",
+      "description": "Post-quantum digital signature for release and high-assurance signing",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -153,7 +153,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:sig:slh-dsa-shake-256f",
       "name": "SLH-DSA-SHAKE-256f (FIPS 205)",
-      "description": "格子暗号の保守的バックアップ（ハッシュベース署名）",
+      "description": "Conservative hash-based backup for lattice signatures",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -168,7 +168,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:aead:aes-256-gcm",
       "name": "AES-256-GCM",
-      "description": "SPN 構造 AEAD（量子安全共通鍵）",
+      "description": "SPN-based AEAD (quantum-resistant symmetric cipher)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -184,7 +184,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:aead:chacha20-poly1305",
       "name": "ChaCha20-Poly1305",
-      "description": "ARX 構造 AEAD（非ブロック暗号代替）",
+      "description": "ARX-based AEAD (non-block-cipher alternative)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -199,7 +199,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:aead:camellia-256-gcm",
       "name": "Camellia-256-GCM",
-      "description": "Feistel 構造 AEAD（CRYPTREC 推奨・構造的多様性）",
+      "description": "Feistel-based AEAD (CRYPTREC recommended, structural diversity)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -215,7 +215,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:legacy:ecdh-p256",
       "name": "ECDH-ES-P256 (Legacy Fallback Only)",
-      "description": "移行対象（2031-12-31 までに廃止予定・併存ラップ禁止）",
+      "description": "Migration target (sunset by 2031-12-31; co-resident wrapping prohibited)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -230,7 +230,7 @@ status: draft
       "type": "cryptographic-asset",
       "bom-ref": "crypto:legacy:es256",
       "name": "ECDSA-P256-SHA256 (Legacy Migration Candidate)",
-      "description": "移行対象（2035-12-31 までにハイブリッド/PQC へ移行）",
+      "description": "Migration target (transition to hybrid/PQC by 2035-12-31)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -245,9 +245,9 @@ status: draft
 }
 ```
 
-## B.10 暗号アジリティー対応エンベロープ構造（CDDL 図）
+## B.10 Crypto-Agile Envelope Structure (CDDL Diagram)
 
-```cddl preview layout=diagram alt="暗号アジリティー対応 COSE 配信エンベロープの CDDL 型依存関係図" caption="図 B.1 暗号アジリティー対応エンベロープ CDDL 構造"
+```cddl preview layout=diagram alt="CDDL type dependency diagram of a crypto-agile COSE delivery envelope" caption="Figure B.1 Crypto-Agile Envelope CDDL Structure"
 crypto-envelope = {
   version: uint,
   profile: tstr,
@@ -271,7 +271,7 @@ sig-block = {
 }
 ```
 
-## B.11 PQC / X.509 証明書検査サンプル
+## B.11 PQC / X.509 Certificate Inspection Sample
 
 ```x509 preview
 -----BEGIN CERTIFICATE-----

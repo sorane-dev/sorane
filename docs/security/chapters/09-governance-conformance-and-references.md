@@ -1,301 +1,301 @@
 ---
-title: 第9章 ガバナンス・納品成果物・守るべき基準一覧・参考文献
-description: 版数管理・配布ラベル運用、適合評価の原則、運用 RACI、工程ゲート、納品成果物一覧、守るべき規範要件サマリ、トレーサビリティ、参考文献を収める。
-lang: ja
+title: Chapter 9. Governance, Deliverables, Master Requirements, and References
+description: Defines version control and distribution labeling, conformance evaluation principles, operational RACI, lifecycle phase gates, deliverables catalog, master normative requirements summary, traceability, and references.
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 第9章 ガバナンス・納品成果物・守るべき基準一覧・参考文献
+# Chapter 9. Governance, Deliverables, Master Requirements, and References
 
-本章は、責任分掌（RACI）・定期監査と訓練サイクル・工程ゲート・納品成果物一覧・**守るべき規範要件の一覧**・例外承認手続き・追跡可能性・参考文献を定める。
+This chapter establishes roles and responsibilities (RACI), periodic audit and drill cycles, lifecycle phase gates, the required deliverables catalog, the **master summary of normative requirements**, waiver procedures, requirements traceability, and references.
 
-## 9.1 版数管理・改訂ポリシー・配布ラベル運用
+## 9.1 Version Control, Revision Policy, and Distribution Labeling
 
-- **版数体系**: 初期公表版を `0.1.0` とし、公表前は `0.1.0-draft` とする。以降はセマンティックバージョニング（`MAJOR.MINOR.PATCH`）で管理する。
-- **自動刻印**: ビルドごとに表紙・フッターへビルド日時（JST / UTC）と Git 短縮コミット SHA を埋め込む。
-- **透かし・TLP ラベル**: `DRAFT` ステータス時は全ページに `DRAFT` 透かしを重畳する。正式公開・配布時は [[term:tlp]] ラベル（現行公開ドラフトは `TLP:CLEAR`）をヘッダ・フッター帯およびメタデータへ付与する。
+- **Versioning Scheme**: The initial public release is designated `0.1.0`, and pre-publication drafts are designated `0.1.0-draft`. Subsequent revisions are managed under Semantic Versioning (`MAJOR.MINOR.PATCH`).
+- **Automated Stamping**: Every build automatically embeds the build timestamp (JST / UTC) and abbreviated Git commit SHA into the cover page and running footers.
+- **Watermarks and TLP Labels**: While in `DRAFT` status, a visible `DRAFT` watermark is overlaid on every page. For public release and distribution, a [[term:tlp]] label (currently `TLP:CLEAR` for the public draft) is applied to header/footer banners and document metadata.
 
-## 9.2 適合評価の原則
+## 9.2 Conformance Evaluation Principles
 
-本書は、Sorane プロジェクト（`sorane-dev` 配下リポジトリ群）における **内部規範（Normative）** として策定し、デジタル庁 DS シリーズおよび米英欧の国際標準を参考に要件を整理している。外部組織が参照する場合は **Informative（参考ガイドライン）** として活用できる。適合性評価は **第 1.1 節で定めた適合ティア（Tier 1 / Tier 2 / Tier 3）ごとの適用対象範囲における規範要件（`:::requirement`）ならびにポリシー台帳の達成有無のみ** によって判定し、非該当の要件（例: 非暗号ユーティリティに対する暗号・[[term:pqc]] 実行要件や、下流製品における上流由来領域）を過剰に適用しない。特定のクラウド事業者や特定のソフトウェアスタックの採用有無も条件に含まれず、組織は同一の機械可読証跡（OSCAL / CycloneDX SBOM・CBOM・AI BOM / CSAF VEX / SARIF / 情報資産台帳）を用いて適合を主張できる。
+This document is established as an **internal normative standard (Normative)** for the Sorane project (the repositories under `sorane-dev`), structuring its requirements with reference to Japan's Digital Agency DS series and leading US, UK, and EU international standards. External organizations MAY use this document as an **Informative** reference guideline. Conformance evaluation is determined **solely by whether the normative requirements (`:::requirement`) and policy register applicable to the conformance tier defined in Section 1.1 (Tier 1 / Tier 2 / Tier 3) have been satisfied**, without over-applying non-applicable requirements (for example, cryptographic or [[term:pqc]] runtime requirements to non-cryptographic utilities, or upstream-owned domains to downstream products). Adoption of any specific cloud service provider or software stack is NOT a condition of conformance; organizations may assert conformance using the same machine-readable evidence (OSCAL / CycloneDX SBOM, CBOM, and AI BOM / CSAF VEX / SARIF / Information Asset Register).
 
-## 9.3 セキュリティ運用 RACI と定期サイクル
+## 9.3 Security Operations RACI and Periodic Cycles
 
 ```raci
-title: セキュリティ運用・データ管理・脆弱性対応 RACI
+title: Security Operations, Data Management, and Vulnerability Response RACI
 tasks:
-  - task: 規範要件・脅威モデル・暗号アジリティー方針の策定と年次改訂
+  - task: Author and annually revise normative requirements, threat models, and crypto-agility policies
     responsible: Security Lead
     accountable: Maintainer
     consulted: Downstream Consumer
     informed: AI Remediation Agent
-  - task: 情報資産棚卸し・TLP ラベル検査・保存期限消去の監査
+  - task: Audit information asset inventory, TLP label checks, and retention-expiry erasure
     responsible: Security Lead
     accountable: Maintainer
     consulted: Service Owner
     informed: Downstream Consumer
-  - task: 振る舞いアラート (Sigma) の監視と暫定封じ込め判断
+  - task: Monitor behavioral alerts (Sigma) and make interim containment decisions
     responsible: Security Lead
     accountable: Security Lead
     consulted: Maintainer
     informed: Downstream Consumer
-  - task: 隔離フォークでの最小差分パッチ・回帰テスト生成
+  - task: Generate minimal-diff patches and regression tests in an isolated fork
     responsible: AI Remediation Agent
     accountable: Maintainer
     consulted: Security Lead
     informed: Release Approver
-  - task: 本流マージ・Passkey 承認・SLSA L3 リリース実行
+  - task: Merge to mainline, perform Passkey approval, and execute SLSA L3 release
     responsible: Release Approver
     accountable: Maintainer
     consulted: Security Lead
     informed: Downstream Consumer
-  - task: トラストアンカー更新・鍵ローテーション・緊急切替訓練
+  - task: Update trust anchors, rotate keys, and execute emergency failover drills
     responsible: Security Lead
     accountable: Maintainer
     consulted: Release Approver
     informed: Downstream Consumer
-  - task: EU CRA 24h / 72h / 14d 報告および CSAF 2.0 VEX 公開
+  - task: Submit EU CRA 24h / 72h / 14d notifications and publish CSAF 2.0 VEX
     responsible: Security Lead
     accountable: Maintainer
     consulted: Release Approver
     informed: Downstream Consumer
 ```
 
-### 定期監査・訓練・例外承認ルール
+### Periodic Audits, Drills, and Waiver Rules
 
-継続的なセキュリティ保証を維持するため、開発・リリース・四半期・半期・年次の 4 周期で点検・訓練・基準改訂を循環させる。
+To sustain continuous security assurance, inspections, drills, and standards updates operate across four recurring cycles: per-PR/release, quarterly, semi-annual, and annual.
 
-```d2 alt="全PRとリリース時の自動検証、四半期ごとの棚卸しと権限再認証、半期ごとの42分対応と暗号切替訓練、年次のリストア訓練と標準改訂が循環し、例外承認が期限付きで統制される継続的ガバナンスサイクル図" caption="図 9.1 継続的ガバナンス・監査・訓練サイクル"
+```d2 alt="Continuous governance cycle diagram showing automated verification on every PR and release, quarterly asset inventory and access recertification, semi-annual 42-minute AI remediation and crypto failover drills, annual clean restore drills and standards revisions, and time-bounded MFA-signed waiver oversight" caption="Figure 9.1 Continuous Governance, Audit, and Drill Cycle"
 direction: right
 
-c1: "1. 全 PR / リリース\nSARIF・IaC・Fuzz ゼロ\nSBOM / CBOM / SLSA L3"
-c2: "2. 四半期点検\n資産棚卸し・全権限再認証\nDead API・CA/LOTL 照合"
-c3: "3. 半期訓練\n42 分 AI 修正訓練\n暗号消去・緊急切替訓練"
-c4: "4. 年次監査・改訂\nクリーン復旧 (RTO) 訓練\n脆弱性診断・付録 A/B 改訂"
-waiver: "例外承認 (Waiver)\n代替統制・最長 90 日\nMFA 署名付き失効管理"
+c1: "1. Every PR / Release\nZero SARIF / IaC / Fuzz\nSBOM / CBOM / SLSA L3"
+c2: "2. Quarterly Audit\nAsset Inventory & Recertification\nDead API & CA/LOTL Check"
+c3: "3. Semi-Annual Drills\n42-Min AI Remediation Drill\nCrypto-Shred & Failover Drill"
+c4: "4. Annual Audit & Update\nClean Restore (RTO) Drill\nPentest & Appendix A/B Sync"
+waiver: "Exception Waiver\nCompensating Control, Max 90d\nMFA-Signed Expiry Tracking"
 
 c1 -> c2 -> c3 -> c4
-c4 -> c1: "基準還流"
-c2 -> waiver: "期限監視"
+c4 -> c1: "Standards Feedback"
+c2 -> waiver: "Expiry Monitoring"
 ```
 
-- **四半期点検**: 全情報資産棚卸し台帳の更新（シャドーデータ突合含む）、全権限の再認証（Access Recertification）・{{inactive_account_days}} 日非アクティブアカウント凍結確認・[[term:break-glass]] 口座点検、公開エンドポイントの Dead API 棚卸し、CI SHA ピン更新、バンドル済み日本公的 CA / EU LOTL フィンガープリント照合を実施する。
-- **半期訓練**: 第5章の 42 分完結インシデント対応シミュレーション（振る舞い検知 → 隔離フォーク AI 修正 → 4 重検証ゲート → Passkey 承認 → SLSA L3 / VEX 公開）、暗号学的消去（Crypto-Shredding）検証、および暗号緊急プロファイル切替訓練を合成データで実行し、実測値を記録する。
-- **年次改訂**: 国内外標準（NIST / UK NCSC / EU CRA 整合規格 / BSI / CRYPTREC / ISO 27701 / DS シリーズ）の改定差分を付録 A の OSCAL カタログ・適合マトリクスおよび付録 B の技術パラメータシートへ反映する。
-- **例外承認（Waiver）**: 規範要件を一時的に満たせない場合は、① 技術的理由、② 代替緩和統制、③ 最長 {{exception_max_days}} 暦日の失効期限を明記し、責任者のフィッシング耐性 MFA 署名付きで記録する。
+- **Quarterly Audit**: Update the full Information Asset Register (including shadow data reconciliation), perform full access recertification, verify suspension of accounts inactive for {{inactive_account_days}} days, inspect [[term:break-glass]] accounts, inventory public endpoints for Dead APIs, refresh CI SHA pins, and verify fingerprints of bundled Japanese public CAs and the EU LOTL.
+- **Semi-Annual Drills**: Execute the 42-minute end-to-end incident response simulation from Chapter 5 (behavioral detection → isolated-fork AI remediation → four-stage verification gate → Passkey approval → SLSA L3 / VEX publication), cryptographic erasure (Crypto-Shredding) verification, and emergency cryptographic profile failover drills using synthetic data, recording measured timings.
+- **Annual Revision**: Incorporate updates from domestic and international standards (NIST, UK NCSC, EU CRA harmonized standards, BSI, CRYPTREC, ISO/IEC 27701, and Digital Agency DS series) into the OSCAL catalog and conformance matrix in Appendix A and the technical parameter sheet in Appendix B.
+- **Exception Waivers**: Where a normative requirement cannot be temporarily satisfied, document (1) the technical rationale, (2) compensating mitigating controls, and (3) a maximum expiration period of {{exception_max_days}} calendar days, signed by the accountable owner using phishing-resistant MFA.
 
-### 9.3.1 セキュリティ・バイ・デザイン工程ゲート（DS-200 / DS-201 整合）
+### 9.3.1 Security-by-Design Phase Gates (Aligned with DS-200 / DS-201)
 
-企画・調達から設計・実装・検証・リリース・運用・廃棄までのシステムライフサイクル全工程にゲートを設け、次工程へ進む前に必須の納品成果物（`DLV-01〜23`）を確認する。
+Phase gates are established across every stage of the system lifecycle—from planning and procurement through design, implementation, verification, release, operations, and decommissioning—requiring verification of mandatory deliverables (`DLV-01` through `DLV-23`) before advancing to the next phase.
 
-```d2 alt="企画・設計、実装・配信、運用・改善、廃棄・移行の4フェーズにまたがるDS-200の7工程ゲートと、主要納品成果物DLV-01から23の対応関係を示すシステムライフサイクル全体図" caption="図 9.2 システムライフサイクル全体（DS-200 7 工程ゲート）と主要納品成果物マップ"
+```d2 alt="End-to-end system lifecycle diagram mapping the seven DS-200 phase gates across four macro phases (Planning and Design, Implementation and Delivery, Operations and Improvement, Decommissioning and Migration) to deliverables DLV-01 through DLV-23" caption="Figure 9.2 Full System Lifecycle (DS-200 7-Phase Gates) and Deliverables Map"
 direction: right
 
-s1: "I. 企画・設計\n1. 企画・調達\nリスク分析・ISMAP・ZDR\n2. 設計・台帳・IAM\n[DLV-01〜09]"
-s2: "II. 実装・配信\n3. 実装・検証\nメモリ安全・CDR・再診断\n4. リリース・SLSA・SBOM\n[DLV-10〜19]"
-s3: "III. 運用・改善\n5. WORM ログ・CRSA\nAI 42 分修正・VEX\n6. 再認証・復旧訓練\n[DLV-20〜22]"
-s4: "IV. 廃棄・移行\n7. データ返還・TTL 満了\n暗号学的消去\n非 PII 消去証跡\n[DLV-23]"
+s1: "I. Planning & Design\n1. Planning & Procurement\nRisk Analysis, ISMAP, ZDR\n2. Design, Register, IAM\n[DLV-01..09]"
+s2: "II. Build & Delivery\n3. Implementation & Test\nMemory Safety, CDR, Retest\n4. Release, SLSA, SBOM\n[DLV-10..19]"
+s3: "III. Ops & Improvement\n5. WORM Logs & CRSA\n42-Min AI Fix & VEX\n6. Recert & Restore Drill\n[DLV-20..22]"
+s4: "IV. Decommission\n7. Data Return & TTL End\nCrypto-Shredding\nNon-PII Erasure Proof\n[DLV-23]"
 
-s1 -> s2: "設計ゲート承認"
-s2 -> s3: "本番配信・監視開始"
-s3 -> s4: "寿命到達・廃棄"
-s3 -> s1: "脅威・設計見直し還流"
+s1 -> s2: "Design Gate Approval"
+s2 -> s3: "Prod Release & Monitoring"
+s3 -> s4: "End-of-Life Disposal"
+s3 -> s1: "Threat & Design Feedback"
 ```
 
-各工程の必須ゲート成果物と対応標準を下表に示す。
+The mandatory gate deliverables and primary aligned standards for each lifecycle phase are summarized below.
 
-| ライフサイクル工程 | 必須ゲート成果物・検証内容 | 主な対応標準 |
+| Lifecycle Phase | Mandatory Gate Deliverables and Verification Criteria | Primary Aligned Standards |
 | --- | --- | --- |
-| 企画・要件定義 | ハイブリッドリスク分析（ベースライン×事業被害）、データ最小化・分類方針 | DS-200 / DS-201 |
-| 調達・クラウド選定 | 責任共有モデル、[[term:ismap]] 等第三者評価確認、リージョン制約・出口戦略 | DS-310 / DS-920 |
-| 設計 | STRIDE 脅威モデル、DPIA、IAL/AAL/FAL・トークン設計、信頼境界レビュー | DS-210 / DS-511 |
-| 開発・CI/CD | メモリ安全・静的解析ゼロ警告、IaC 検査、SBOM/CBOM・SLSA 来歴 | DS-202 / SLSA v1.1 |
-| テスト・リリース前 | 敵対的ファズ、Web/API/基盤脆弱性診断および再診断（リテスト）合格 | DS-221 |
-| 運用・保守 | WORM 監査ログ、[[term:asm-cspm]] 常時診断、四半期棚卸し、年次リストア訓練 | DS-211 / DS-220 / DS-222 |
-| 廃棄・移行 | データ返還確認、鍵破棄（[[term:crypto-shredding]]）、非 PII 消去証跡記録 | NIST SP 800-88 / DS-310 |
+| Planning & Requirements | Hybrid risk analysis (baseline × business impact), data minimization and classification policy | DS-200 / DS-201 |
+| Procurement & Cloud Selection | Shared responsibility model, third-party assessment verification ([[term:ismap]], etc.), residency constraints, and exit strategy | DS-310 / DS-920 |
+| Design | STRIDE threat model, DPIA, IAL/AAL/FAL and token design, trust boundary review | DS-210 / DS-511 |
+| Development & CI/CD | Memory safety, zero static analysis warnings, IaC inspection, SBOM/CBOM and SLSA provenance | DS-202 / SLSA v1.1 |
+| Testing & Pre-Release | Adversarial fuzzing, Web/API/infrastructure vulnerability assessment, and passing retest | DS-221 |
+| Operations & Maintenance | WORM audit logs, continuous [[term:asm-cspm]] assessment, quarterly inventory, annual restore drill | DS-211 / DS-220 / DS-222 |
+| Decommissioning & Migration | Data return verification, key destruction ([[term:crypto-shredding]]), non-PII erasure proof record | NIST SP 800-88 / DS-310 |
 
-## 9.4 設計・開発・運用で残すべき納品成果物・証跡一覧
+## 9.4 Required Deliverables and Evidence Catalog across Design, Development, and Operations
 
-企画から廃棄までの各工程で作成・更新・保全すべき設計書、基盤構成図、台帳、SBOM/CBOM 等の納品成果物を以下に定義する。外部公開または調達契約時には、機密区分（第2章）と TLP 2.0 ラベルを付与した上で引き渡す。
+The following catalog defines the design documents, infrastructure diagrams, registers, SBOM/CBOM records, and operational evidence that MUST be produced, maintained, and preserved from planning through decommissioning. Prior to external disclosure or procurement delivery, each artifact MUST be labeled with its confidentiality classification (Chapter 2) and TLP 2.0 marking.
 
-| ID | 工程 | 納品成果物・証跡 | 推奨形式 | 更新・提出契機 | 責任ロール / 保存期限 |
+| ID | Phase | Deliverable / Evidence | Recommended Format | Update / Submission Trigger | Accountable Role / Retention |
 | --- | --- | --- | --- | --- | --- |
-| `DLV-01` | 企画・調達 | ハイブリッドリスク分析書（DS-201） | Markdown / PDF | 企画時・大規模変更時 | Security Lead / 3 年 |
-| `DLV-02` | 企画・調達 | 責任共有マトリクス・クラウド評価確認書（ISMAP 等・出口戦略） | Markdown / PDF | 選定時・年次見直し | Service Owner / 3 年 |
-| `DLV-03` | 企画・調達 | 高リスク AI 審査・学習不使用（ZDR）契約確認書 | Markdown / PDF | AI 導入時・更新時 | AI 統括責任者 / 3 年 |
-| `DLV-04` | 設計 | **システム基盤構成図・信頼境界図**（Egress 境界含む） | D2 / Mermaid / SVG | 設計時・構成変更時 | Architect / 最新＋3 年 |
-| `DLV-05` | 設計 | **データフロー図（DFD）**・STRIDE 脅威モデル | Mermaid / 構造化 YAML | 設計時・機能改修時 | Architect / 最新＋3 年 |
-| `DLV-06` | 設計 | データ保護影響評価（DPIA） | 構造化 YAML / PDF | 設計時・年次見直し | Security Lead / 3 年 |
-| `DLV-07` | 設計 | **情報資産棚卸し台帳**（分類・TLP・PII・TTL・消去方式） | JSON / CSV / YAML | 四半期ごと | Service Owner / 3 年 |
-| `DLV-08` | 設計 | IAM・IAL/AAL/FAL・トークン TTL 設計書＋認可ポリシー | Rego / Cedar / PDF | 設計時・権限変更時 | IAM Owner / 3 年 |
-| `DLV-09` | 設計 | 監査ログ設計書（必須種別・UTC 同期・WORM 転送先） | Markdown / IaC | 設計時・構成変更時 | SecOps / 3 年 |
-| `DLV-10` | 開発・検証 | 静的解析・セキュリティ Lint レポート | SARIF 2.1.0 | 全 PR / リリース時 | CI/CD / 1 年 |
-| `DLV-11` | 開発・検証 | IaC 静的セキュリティ検査結果 | SARIF / JSON | 全 IaC 変更時 | SRE / 1 年 |
-| `DLV-12` | 開発・検証 | 敵対的ファズ・回帰テスト・FEEL 決定表検証結果 | JSON / ログ | 全 PR / リリース時 | Developer / 1 年 |
-| `DLV-13` | 開発・検証 | 第三者脆弱性診断報告書・**再診断（リテスト）合格書** | PDF / SARIF | 初回公開前・年次 | Security Lead / 3 年 |
-| `DLV-14` | リリース | **SBOM**（ソフトウェア部品表） | CycloneDX 1.6 JSON | 全リリース | Release Eng / 3 年 |
-| `DLV-15` | リリース | **CBOM**（暗号資産表・PQC 移行期限付き） | CycloneDX 1.6 JSON | 全リリース・暗号変更 | Crypto Owner / 3 年 |
-| `DLV-16` | リリース | **AI BOM / ML-BOM**（モデル・評価データ来歴） | CycloneDX 1.6 JSON | AI 変更時・リリース | AI 統括責任者 / 3 年 |
-| `DLV-17` | リリース | **SLSA v1.1 Build L3 Provenance** | in-toto JSON | 全安定リリース | CI/CD / 3 年 |
-| `DLV-18` | リリース | チェックサム・耐量子リリース署名（付録 B 準拠） | Checksum + PQC 署名 | 全安定リリース | Release Approver / 3 年 |
-| `DLV-19` | リリース | CSAF 2.0 / OpenVEX・トラストアンカー照合記録 | JSON / Markdown | 脆弱性公表・四半期 | Security Lead / 3 年 |
-| `DLV-20` | 運用・廃棄 | RPO/RTO・復旧手順書・年次リストア訓練報告書 | Markdown / PDF | 年 1 回以上 | SRE / 3 年 |
-| `DLV-21` | 運用・廃棄 | 四半期権限再認証・Break-Glass 点検記録 | JSON / PDF | 四半期ごと | IAM Owner / 3 年 |
-| `DLV-22` | 運用・廃棄 | インシデント対応記録・42 分訓練報告書 | Markdown / PDF | 発生時・半期訓練 | CSIRT / 3 年 |
-| `DLV-23` | 運用・廃棄 | 暗号学的消去（Crypto-Shredding）証跡・返還完了証明 | 非 PII JSON / PDF | 期限到来・廃棄時 | Service Owner / 3 年 |
+| `DLV-01` | Planning & Procurement | Hybrid Risk Analysis Report (DS-201) | Markdown / PDF | Initial planning / major change | Security Lead / 3 years |
+| `DLV-02` | Planning & Procurement | Shared Responsibility Matrix & Cloud Assessment Record (ISMAP, etc., Exit Strategy) | Markdown / PDF | Selection / annual review | Service Owner / 3 years |
+| `DLV-03` | Planning & Procurement | High-Risk AI Assessment & Zero Data Retention (ZDR) Contract Verification | Markdown / PDF | AI adoption / contract renewal | AI Governance Lead / 3 years |
+| `DLV-04` | Design | **System Architecture & Trust Boundary Diagram** (including egress boundaries) | D2 / Mermaid / SVG | Design / architecture change | Architect / Latest + 3 years |
+| `DLV-05` | Design | **Data Flow Diagram (DFD)** & STRIDE Threat Model | Mermaid / Structured YAML | Design / functional modification | Architect / Latest + 3 years |
+| `DLV-06` | Design | Data Protection Impact Assessment (DPIA) | Structured YAML / PDF | Design / annual review | Security Lead / 3 years |
+| `DLV-07` | Design | **Information Asset Register** (classification, TLP, PII, TTL, erasure method) | JSON / CSV / YAML | Quarterly | Service Owner / 3 years |
+| `DLV-08` | Design | IAM, IAL/AAL/FAL, and Token TTL Design Specification + Authorization Policies | Rego / Cedar / PDF | Design / privilege change | IAM Owner / 3 years |
+| `DLV-09` | Design | Audit Logging Design Specification (mandatory events, UTC sync, WORM sink) | Markdown / IaC | Design / configuration change | SecOps / 3 years |
+| `DLV-10` | Build & Verification | Static Analysis and Security Lint Report | SARIF 2.1.0 | Every PR / release | CI/CD / 1 year |
+| `DLV-11` | Build & Verification | IaC Static Security Inspection Results | SARIF / JSON | Every IaC change | SRE / 1 year |
+| `DLV-12` | Build & Verification | Adversarial Fuzzing, Regression Test, and FEEL Decision Table Verification Results | JSON / Logs | Every PR / release | Developer / 1 year |
+| `DLV-13` | Build & Verification | Third-Party Vulnerability Assessment Report & **Passing Retest Certificate** | PDF / SARIF | Pre-launch / annually | Security Lead / 3 years |
+| `DLV-14` | Release | **SBOM** (Software Bill of Materials) | CycloneDX 1.6 JSON | Every release | Release Eng / 3 years |
+| `DLV-15` | Release | **CBOM** (Cryptography Bill of Materials, with PQC migration deadlines) | CycloneDX 1.6 JSON | Every release / crypto change | Crypto Owner / 3 years |
+| `DLV-16` | Release | **AI BOM / ML-BOM** (model and evaluation dataset provenance) | CycloneDX 1.6 JSON | AI change / release | AI Governance Lead / 3 years |
+| `DLV-17` | Release | **SLSA v1.1 Build L3 Provenance** | in-toto JSON | Every stable release | CI/CD / 3 years |
+| `DLV-18` | Release | Checksums & Post-Quantum Release Signatures (per Appendix B) | Checksum + PQC Signature | Every stable release | Release Approver / 3 years |
+| `DLV-19` | Release | CSAF 2.0 / OpenVEX Advisories & Trust Anchor Verification Record | JSON / Markdown | Vulnerability disclosure / quarterly | Security Lead / 3 years |
+| `DLV-20` | Operations & Disposal | RPO/RTO Targets, Recovery Runbook, and Annual Restore Drill Report | Markdown / PDF | At least annually | SRE / 3 years |
+| `DLV-21` | Operations & Disposal | Quarterly Access Recertification & Break-Glass Inspection Record | JSON / PDF | Quarterly | IAM Owner / 3 years |
+| `DLV-22` | Operations & Disposal | Incident Response Records & 42-Minute Drill Report | Markdown / PDF | Per incident / semi-annual drill | CSIRT / 3 years |
+| `DLV-23` | Operations & Disposal | Cryptographic Erasure (Crypto-Shredding) Proof & Data Return Certificate | Non-PII JSON / PDF | Upon TTL expiry / decommissioning | Service Owner / 3 years |
 
-## 9.5 守るべき規範要件サマリ（領域別マスター一覧）
+## 9.5 Master Summary of Normative Requirements (By Domain)
 
-本書全体の規範要件（詳細本文は 9.10 の自動生成一覧を参照）を領域別に一覧化する。
+The table below summarizes all normative requirements across this guideline by domain (see Section 9.10 for the auto-generated full listing).
 
-| 章・領域 | 要件 ID | 中核となる遵守事項 | 主な検証手段・証跡 |
+| Chapter / Domain | Requirement IDs | Core Compliance Obligations | Primary Verification & Evidence |
 | --- | --- | --- | --- |
-| 第1章 基本原則 | `SEC-ARCH-01..04` | ゼロアップロード、コンテンツ非実行、E2EE 平文非保持、Dead API 7日撤去 | CSP 監査・DPIA・API 台帳 |
-| 第2章 データ管理 | `SEC-DATA-01..06` | データ最小化、情報資産台帳棚卸し、4区分＋TLPラベル、TTL 自動失効、Crypto-Shredding、シャドーデータ突合 | `DLV-07`・`DLV-23` |
-| 第3章 システム構築・IAM | `SEC-SYS-01..14` | Strict-CSP/SRI、MFA/鍵レス、隔離フォーク、CDR、硬化コンテナ、Confidential Computing、IAL/AAL/FAL、RFC 9700/DPoP/TTL、ZSP/JIT/SoD/Break-Glass、端末健全性、DS-310、WORM 監査ログ、CRSA・リストア訓練 | `DLV-02,04,08,09,20,21` |
-| 第4章 セキュア実装 | `SEC-CODE-01..07` | メモリ安全・静的解析ゼロ警告、パニック回避、Sans-IO、パーサ上限・XXE拒否、ログ自動マスク、パス封じ込め/SSRF防御、敵対的ファジング | `DLV-10,12` |
-| 第5章 診断・AI 修正 | `SEC-REM-01..06` | Sigma 振る舞い検知、AI パッチ 4 重検証ゲート、本番隔離＆即時失効、MTTR/CRA 期限、FEEL 決定表検証、定期脆弱性診断＆再診断 | `DLV-12,13,22` |
-| 第6章 AI 統治 | `SEC-AI-01..06` | 非信頼データ分離、MCP 最小権限、エディション適用後 RAG、実行上限＆キルスイッチ、AI BOM、高リスク審査・ZDR・入力禁止 | `DLV-03,16` |
-| 第7章 サプライチェーン | `SEC-SC-01..07` | SLSA L3 独立来歴、耐量子リリース署名、CI SHA 固定、ロックビルド・ライセンス隔離、SBOM/CBOM/VEX、Viewer SRI 検証、IaC 検査・CI Egress・本番 PII 禁止 | `DLV-11,14,15,17,18,19` |
-| 第8章 暗号アジリティー | `SEC-PQC-01..08` | ハイブリッド KEM・併存ラップ禁止、識別子固定、多数学基盤予備、CBOM ドリフト、整合性/PKI 分離、3段階サンセット、暗号抽象化・ハードコード禁止、鍵用途分離・切替訓練 | `DLV-15,19`・付録 B |
-| 第9章 ガバナンス | `SEC-GOV-01..06` | 版数/時刻/透かし自動刻印、適合評価の中立性、例外承認期限管理、半期訓練、DS-200 工程ゲート、納品成果物保全 | `DLV-01..23` |
-| 付録 A 基準整合 | `SEC-STD-01..03` | 国内外基準マッピング更新、EU CRA 段階報告、証跡の機械可読出力 | OSCAL / ICS / `spec-ir.json` |
+| Chapter 1: Foundations | `SEC-ARCH-01..04` | Zero-Upload, non-execution of content, zero server-side E2EE plaintext, 7-day Dead API removal | CSP audit, DPIA, API inventory |
+| Chapter 2: Data Management | `SEC-DATA-01..06` | Data minimization, asset register inventory, 4-tier classification + TLP labels, automated TTL expiry, Crypto-Shredding, shadow data reconciliation | `DLV-07`, `DLV-23` |
+| Chapter 3: System Building & IAM | `SEC-SYS-01..14` | Strict-CSP/SRI, phishing-resistant MFA/keyless auth, isolated forks, CDR, hardened containers, Confidential Computing, IAL/AAL/FAL, RFC 9700/DPoP/TTL, ZSP/JIT/SoD/Break-Glass, device posture, DS-310, WORM audit logs, CRSA & restore drills | `DLV-02,04,08,09,20,21` |
+| Chapter 4: Secure Coding | `SEC-CODE-01..07` | Memory safety & zero static analysis warnings, panic avoidance, Sans-IO, parser limits & XXE rejection, automatic log redaction, path confinement/SSRF defense, adversarial fuzzing | `DLV-10,12` |
+| Chapter 5: Assessment & AI Remediation | `SEC-REM-01..06` | Sigma behavioral detection, 4-stage AI patch verification gate, production isolation & immediate revocation, MTTR/CRA deadlines, FEEL decision table verification, periodic pentesting & retesting | `DLV-12,13,22` |
+| Chapter 6: Agentic AI Governance | `SEC-AI-01..06` | Untrusted data isolation, MCP least privilege, post-edition RAG, execution budgets & kill switches, AI BOM, high-risk review/ZDR/input restrictions | `DLV-03,16` |
+| Chapter 7: Supply Chain Security | `SEC-SC-01..07` | SLSA L3 independent provenance, post-quantum release signing, CI SHA pinning, locked builds & license isolation, SBOM/CBOM/VEX, Viewer SRI verification, IaC checks / CI egress / no production PII | `DLV-11,14,15,17,18,19` |
+| Chapter 8: Crypto-Agility | `SEC-PQC-01..08` | Hybrid KEM & no co-resident classical wrapping, fixed algorithm identifiers, multi-math backups, CBOM drift gating, integrity/PKI separation, 3-stage sunset, crypto abstraction / no hardcoding, key usage separation & failover drills | `DLV-15,19`, Appendix B |
+| Chapter 9: Governance | `SEC-GOV-01..06` | Automated version/timestamp/watermark stamping, vendor-neutral conformance, waiver expiry governance, semi-annual drills, DS-200 phase gates, deliverables preservation | `DLV-01..23` |
+| Appendix A: Standards Alignment | `SEC-STD-01..03` | Domestic/international standards mapping updates, phased EU CRA reporting, machine-readable compliance output | OSCAL / ICS / `spec-ir.json` |
 
-## 9.6 要件トレーサビリティマトリクス
+## 9.6 Requirements Traceability Matrix
 
 ```traceability
-title: 主要規範要件の追跡可能性マトリクス
+title: Core Normative Requirements Traceability Matrix
 requirements:
   - id: SEC-ARCH-01
-    title: Zero-Upload / connect-src 'none' 強制
+    title: Enforce Zero-Upload and connect-src 'none'
     status: verified
     owner: core
     decisions: ["01-philosophy-and-threat-model.md#sec-arch-01"]
     tests: ["strict-csp offline viewer audit"]
   - id: SEC-DATA-02
-    title: 全情報資産の台帳棚卸し・TLP ラベル・暗号学的消去
+    title: Full information asset register, TLP labeling, and cryptographic erasure
     status: verified
     owner: governance
     decisions: ["02-data-management-and-minimization.md#sec-data-02"]
     tests: ["information-asset-register schema validation"]
   - id: SEC-SYS-01
-    title: Strict-CSP と SRI 整合性検証の強制
+    title: Enforce Strict-CSP and SRI integrity verification
     status: verified
     owner: viewer
     decisions: ["03-secure-system-building.md#sec-sys-01"]
     tests: ["csp preview audit"]
   - id: SEC-SYS-08..10
-    title: 本人確認（IAL/AAL/FAL）・トークン統制（RFC 9700/DPoP）・ZSP/JIT 最小特権
+    title: Identity assurance (IAL/AAL/FAL), token governance (RFC 9700/DPoP), and ZSP/JIT least privilege
     status: verified
     owner: iam
     decisions: ["03-secure-system-building.md#sec-sys-08"]
     tests: ["iam policy & token ttl verification"]
   - id: SEC-SYS-13..14
-    title: 監査ログ WORM・CRSA 常時診断・イミュータブルバックアップ復旧訓練
+    title: WORM audit logs, continuous CRSA assessment, and immutable backup restore drills
     status: verified
     owner: operations
     decisions: ["03-secure-system-building.md#sec-sys-13"]
     tests: ["log retention & restore drill verification"]
   - id: SEC-CODE-01
-    title: メモリ安全言語と静的解析ゼロ警告
+    title: Memory-safe languages and zero static analysis warnings
     status: verified
     owner: core
     decisions: ["04-secure-coding-standard.md#sec-code-01"]
     tests: [".github/workflows/ci.yml"]
   - id: SEC-REM-05
-    title: FEEL トリアージ決定表の自動検証
+    title: Automated verification of FEEL triage decision tables
     status: verified
     owner: governance
     decisions: ["05-ai-agile-remediation.md#dt-vuln-triage"]
     tests: ["verify-decisions-json gate"]
   - id: SEC-SC-01
-    title: SLSA v1.1 Build L3 独立 Observer 署名
+    title: SLSA v1.1 Build L3 independent Observer signing
     status: in-progress
     owner: ci-cd
     decisions: ["07-supply-chain-security.md#sec-sc-01"]
     tests: ["isolated observer release workflow"]
   - id: SEC-PQC-04
-    title: CycloneDX 1.6 CBOM ドリフト検知ゲート
+    title: CycloneDX 1.6 CBOM drift detection gate
     status: in-progress
     owner: ci-cd
     decisions: ["08-pqc-and-crypto-agility.md#sec-pqc-04"]
     tests: ["cbom drift check"]
   - id: SEC-GOV-05
-    title: セキュリティ・バイ・デザイン工程ゲートとハイブリッドリスク分析
+    title: Security-by-Design phase gates and hybrid risk analysis
     status: verified
     owner: governance
     decisions: ["09-governance-conformance-and-references.md#sec-gov-05"]
     tests: ["sbd phase-gate review checklist"]
 ```
 
-## 9.7 未解決の標準化追跡課題
+## 9.7 Open Standardization Tracking Issues
 
-:::issue{id=ISS-STD-01 title="FIPS 206 (FN-DSA) および HQC 最終仕様追従" status=open owner=security-lead}
-NIST による最終標準化完了後、45 暦日以内に CBOM スキーマおよび付録 B 推奨プロファイルへの対応要否を評価する。
+:::issue{id=ISS-STD-01 title="Track Final Specifications for FIPS 206 (FN-DSA) and HQC" status=open owner=security-lead}
+Within 45 calendar days of NIST publishing the finalized standards, evaluate whether updates to the CBOM schema and the Appendix B recommended profile are required.
 :::
 
-:::issue{id=ISS-STD-02 title="EU CRA 整合規格 (EN 40000 系) 差分照合" status=open owner=security-lead}
-欧州標準化機関の最終確定版が公表された時点で、付録 A の OSCAL カタログおよび ICS/PICS 適合声明を更新する。
+:::issue{id=ISS-STD-02 title="Reconcile Gaps Against EU CRA Harmonized Standards (EN 40000 Series)" status=open owner=security-lead}
+Once the European Standardization Organizations publish the finalized harmonized standards, update the OSCAL catalog and ICS/PICS conformance matrix in Appendix A accordingly.
 :::
 
-:::issue{id=ISS-STD-03 title="SLSA Build L3・耐量子リリース署名とマルチ CSP KMS 検証の横展開" status=open owner=maintainer}
-独立 Observer 署名・CBOM ドリフト検査および Google Cloud KMS / Cloudflare 等向け運用プロファイルの検証を段階展開する。
+:::issue{id=ISS-STD-03 title="Roll Out SLSA Build L3, Post-Quantum Release Signing, and Multi-CSP KMS Verification" status=open owner=maintainer}
+Progressively deploy independent Observer signing, CBOM drift gating, and operational verification profiles for Google Cloud KMS, Cloudflare, and other target CSPs across repositories.
 :::
 
-## 9.8 第9章 規範要件
+## 9.8 Chapter 9 Normative Requirements
 
-:::requirement{id=SEC-GOV-01 title="版数・タイムスタンプ・ステータス表示の自動化" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-本書の配布成果物はビルドごとに版数・ステータス（`DRAFT` / `STABLE`）・ビルド日時・ソースリビジョンを自動刻印しなければならない。正式承認前の版には視認可能な `DRAFT` 透かしを表示すること。
+:::requirement{id=SEC-GOV-01 title="Automated Version, Timestamp, and Status Stamping" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+Every distributed build artifact of this guideline MUST automatically stamp its version number, status (`DRAFT` / `STABLE`), build timestamp, and source revision. Pre-approval draft editions MUST display a visible `DRAFT` watermark.
 :::
 
-:::requirement{id=SEC-GOV-02 title="適合評価の実装非依存性" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=governance profile=all}
-適合性評価は規範要件の達成有無のみに基づいて行わなければならず、特定のクラウド事業者または特定の製品・スタックの採用を必須条件としてはならない。
+:::requirement{id=SEC-GOV-02 title="Implementation-Neutral Conformance Evaluation" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=governance profile=all}
+Conformance evaluation MUST be based solely on whether applicable normative requirements are satisfied and MUST NOT mandate the adoption of any specific cloud service provider, commercial product, or software stack.
 :::
 
-:::requirement{id=SEC-GOV-03 title="例外承認の期限管理" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-規範要件への一時的例外（Waiver）は技術的理由・代替緩和統制・最長 {{exception_max_days}} 暦日の失効期限を付して責任者のフィッシング耐性 MFA 署名付きで記録しなければならない。
+:::requirement{id=SEC-GOV-03 title="Time-Bounded Exception Waiver Governance" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+Any temporary exception (waiver) to a normative requirement MUST be recorded with its technical rationale, compensating mitigating controls, and a maximum expiration period of {{exception_max_days}} calendar days, authenticated by the accountable owner's phishing-resistant MFA signature.
 :::
 
-:::requirement{id=SEC-GOV-04 title="半期インシデント・消去・切替訓練の実施" level=SHOULD status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=operations profile=all}
-AI 俊敏脆弱性修正の 42 分対応訓練、暗号学的消去（Crypto-Shredding）検証、および暗号緊急プロファイル切替訓練を半期ごとに実施し、実測値を改訂履歴へ反映することを推奨する。
+:::requirement{id=SEC-GOV-04 title="Semi-Annual Incident Response, Erasure, and Crypto Failover Drills" level=SHOULD status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=operations profile=all}
+Organizations SHOULD conduct semi-annual drills covering the 42-minute AI-assisted vulnerability remediation workflow, cryptographic erasure (Crypto-Shredding) verification, and emergency cryptographic profile failover, recording measured results in the revision or audit log.
 :::
 
-:::requirement{id=SEC-GOV-05 title="セキュリティ・バイ・デザイン工程ゲートとハイブリッドリスク分析" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-すべてのシステム開発・改修は DS-200 / DS-201 に整合する工程ゲート（企画〜調達〜設計〜開発〜診断〜運用〜廃棄）を適用し、ベースライン統制と事業被害評価を組み合わせたハイブリッドリスク分析の結果を各工程移行前に記録しなければならない。
+:::requirement{id=SEC-GOV-05 title="Security-by-Design Phase Gates and Hybrid Risk Analysis" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+All system development and modification initiatives MUST apply lifecycle phase gates aligned with DS-200 and DS-201 (planning, procurement, design, development, assessment, operations, and decommissioning) and MUST record the results of hybrid risk analysis combining baseline controls and business impact assessment prior to each phase transition.
 :::
 
-:::requirement{id=SEC-GOV-06 title="納品成果物・設計図書・BOM 証跡の保全と提出" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-システム開発・運用プロジェクトは、9.4 の納品成果物一覧（`DLV-01`〜`DLV-23`：基盤構成図・DFD・情報資産台帳・SARIF・脆弱性診断＆再診断書・SBOM/CBOM/AI BOM・SLSA 来歴・リリース署名・復旧訓練記録・消去証跡等）を規定形式で作成・更新し、所定の保存期限にわたり保全しなければならない。
+:::requirement{id=SEC-GOV-06 title="Preservation and Delivery of Required Deliverables, Design Docs, and BOM Evidence" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+System development and operations projects MUST create, update, and preserve the deliverables cataloged in Section 9.4 (`DLV-01` through `DLV-23`, including architecture diagrams, DFDs, Information Asset Registers, SARIF reports, vulnerability assessment and passing retest reports, SBOM/CBOM/AI BOMs, SLSA provenance, release signatures, restore drill reports, and erasure proofs) in the specified formats for the required retention periods.
 :::
 
-## 9.9 改訂履歴
+## 9.9 Revision History
 
 ```rev-history
-title: SORANE-SEC-GL 改訂履歴
+title: SORANE-SEC-GL Revision History
 entries:
   - version: "0.1.0-draft"
     date: "2026-12-30"
     author: "Security Architecture Working Group"
-    summary: "初版ドラフト作成（公表前レビュー版）。"
+    summary: "Initial draft created (pre-publication review edition)."
 ```
 
-## 9.10 自動生成カタログ・索引
+## 9.10 Auto-Generated Catalogs and Index
 
-### 規範要件一覧
+### List of Normative Requirements
 
 :::list-of-requirements
 
-### 課題一覧
+### List of Issues
 
 :::list-of-issues
 
-### 索引
+### Index
 
-:::index 索引
+:::index Index
 
-## 9.11 参考文献
+## 9.11 References
 
 ```references
 - id: NIST-SSDF
@@ -367,7 +367,7 @@ entries:
   org: "IETF"
   url: "https://www.rfc-editor.org/rfc/rfc9116"
 - id: CRYPTREC
-  title: "CRYPTREC 暗号リストおよび耐量子計算機暗号（PQC）移行指針"
+  title: "CRYPTREC Ciphers List and Post-Quantum Cryptography (PQC) Migration Guidelines"
   org: "CRYPTREC"
   url: "https://www.cryptrec.go.jp/"
 - id: AGENTIC-THREAT-ADV
@@ -379,12 +379,12 @@ entries:
   org: "Confidential Computing Consortium"
   url: "https://confidentialcomputing.io/"
 - id: DS-511
-  title: "DS-511 行政手続等での本人確認におけるデジタルアイデンティティの取扱いに関するガイドライン（Normative）"
-  org: "デジタル庁"
+  title: "DS-511 Guidelines for Handling Digital Identity in Administrative Procedures (Normative)"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-512
-  title: "DS-512 行政手続等での本人確認におけるデジタルアイデンティティの取扱いに関するガイドライン 解説書（Informative）"
-  org: "デジタル庁"
+  title: "DS-512 Explanatory Guide to Digital Identity Guidelines in Administrative Procedures (Informative)"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: NIST-SP-800-63-4
   title: "NIST SP 800-63-4 (63A-4 / 63B-4 / 63C-4): Digital Identity Guidelines"
@@ -415,65 +415,65 @@ entries:
   org: "IETF"
   url: "https://www.rfc-editor.org/rfc/rfc8693"
 - id: DS-200
-  title: "DS-200 政府情報システムにおけるセキュリティ・バイ・デザインガイドライン"
-  org: "デジタル庁"
+  title: "DS-200 Security-by-Design Guidelines for Government Information Systems"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-201
-  title: "DS-201 政府情報システムにおけるセキュリティリスク分析ガイドライン ～ベースラインと事業被害の組み合わせアプローチ～"
-  org: "デジタル庁"
+  title: "DS-201 Security Risk Analysis Guidelines for Government Information Systems (Baseline and Business Impact Hybrid Approach)"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-202
-  title: "DS-202 CI／CDパイプラインにおけるセキュリティの留意点に関する技術レポート"
-  org: "デジタル庁"
+  title: "DS-202 Technical Report on Security Considerations in CI/CD Pipelines"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-210
-  title: "DS-210 ゼロトラストアーキテクチャ適用方針"
-  org: "デジタル庁"
+  title: "DS-210 Policy on Applying Zero Trust Architecture"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-211
-  title: "DS-211 常時リスク診断・対処（CRSA）のエンタープライズアーキテクチャ（EA）"
-  org: "デジタル庁"
+  title: "DS-211 Enterprise Architecture (EA) for Continuous Risk Assessment and Remediation (CRSA)"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-220
-  title: "DS-220 政府情報システムにおけるサイバーセキュリティフレームワーク導入に関する技術レポート"
-  org: "デジタル庁"
+  title: "DS-220 Technical Report on Adopting the Cybersecurity Framework in Government Information Systems"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-221
-  title: "DS-221 政府情報システムにおける脆弱性診断導入ガイドライン"
-  org: "デジタル庁"
+  title: "DS-221 Guidelines for Implementing Vulnerability Assessments in Government Information Systems"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-222
-  title: "DS-222 政府情報システムにおける脅威の検知・対応のためのログ取得・分析導入ガイドブック"
-  org: "デジタル庁"
+  title: "DS-222 Guidebook for Log Collection and Analysis to Detect and Respond to Threats in Government Information Systems"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-310
-  title: "DS-310 政府情報システムにおけるクラウドサービスの適切な利用に係る基本方針"
-  org: "デジタル庁"
+  title: "DS-310 Basic Policy on Appropriate Use of Cloud Services in Government Information Systems"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: DS-920
-  title: "DS-920 行政の進化と革新のための生成AIの調達・利活用に係るガイドライン"
-  org: "デジタル庁"
+  title: "DS-920 Guidelines for Procurement and Utilization of Generative AI for Administrative Evolution and Innovation"
+  org: "Digital Agency (Japan)"
   url: "https://www.digital.go.jp/resources/standard_guidelines"
 - id: NIST-CSF-2
   title: "NIST Cybersecurity Framework (CSF) 2.0"
   org: "NIST"
   url: "https://www.nist.gov/cyberframework"
 - id: ISMAP
-  title: "政府情報システムのためのセキュリティ評価制度（ISMAP）"
-  org: "デジタル庁 / NISC / 総務省 / 経済産業省"
+  title: "Information system Security Management and Assessment Program (ISMAP)"
+  org: "Digital Agency / NISC / MIC / METI (Japan)"
   url: "https://www.ismap.go.jp/"
 ```
 
-## 9.12 内部運用付録（デュアルエディション分離）
+## 9.12 Internal Operations Appendix (Dual-Edition Separation)
 
-外部公開版（`audience: external`）では以下の内部運用ブロックおよびマスク箇所は出力から自動除外・置換される。
+In the external public edition (`audience: external`), the following internal-only block and redacted tokens are automatically excluded or masked during publication.
 
 :::internal-only
-### 緊急インシデント連絡網・エスカレーション手順（社内限定）
+### Emergency Incident Contacts and Escalation Procedure (Internal Only)
 
-- 一次窓口: Security Lead（非公開チャネル: `[内部連絡先プレースホルダ]`）
-- 緊急トークン失効手順: 対象隔離ワークスペースの短命トークンを即時 revoke し、不変監査ログの保全スナップショットを取得する。
-- EU CRA 報告責任者: Maintainer 承認の下で SRP ドラフトを作成する。
+- Primary Contact: Security Lead (private channel: `[Internal Contact Placeholder]`)
+- Emergency Token Revocation Procedure: Immediately revoke short-lived tokens for the affected isolated workspace and capture an immutable audit log preservation snapshot.
+- EU CRA Reporting Coordinator: Draft the ENISA SRP submission under Maintainer approval.
 :::
 
-外部向け配布時は内部識別子 [redacted: INTERNAL-ESCALATION-RUNBOOK-ID] が `[REDACTED]` としてマスクされる。
+For external distribution, the internal identifier [redacted: INTERNAL-ESCALATION-RUNBOOK-ID] is automatically masked as `[REDACTED]`.
