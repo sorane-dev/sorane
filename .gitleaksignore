@@ -1,0 +1,5 @@
+# Reviewed false positives in reachable Git history (CODE-CI-02).
+# Never add path-wide ignores; list exact commit:file:rule:line fingerprints only.
+
+# Historical prose in SORANE-CODE Ch. 4 (`basis=SEC-REM-06` / specification text); contains no credentials.
+3b9bc8dd7d4f506f829f28a154c7174614ceb57e:docs/coding-practice/chapters/04-testing-fuzzing-and-contracts.md:generic-api-key:68

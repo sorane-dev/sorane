@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Reusable Security CI Triad (CODE-CI-01 / CODE-CI-02):
+#   1. Gitleaks (full reachable Git history secret scan)
+#   2. zizmor (offline GitHub Actions & Dependabot static audit)
+#   3. OSV-Scanner (tracked Cargo.lock & package-lock.json advisory audit)
+#
+# Callers MUST pin this workflow to a full 40-character commit SHA.
+
+name: Reusable Security Triad
+
+on:
+  workflow_call:
+    inputs:
+      run_gitleaks:
+        description: Run Gitleaks across reachable Git history
+        type: boolean
+        default: true
+      run_zizmor:
+        description: Run zizmor offline static audit on .github/
+        type: boolean
+        default: true
+      run_osv:
+        description: Run OSV-Scanner on tracked Cargo.lock and package-lock.json files
+        type: boolean
+        default: true
+      zizmor_min_severity:
+        description: Minimum zizmor severity (low, medium, high)
+        type: string
+        default: medium
+
+permissions:
+  contents: read
+
+jobs:
+  security-triad:
+    name: Security triad (Gitleaks, zizmor, OSV)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install checksum-pinned security tools
+        id: tools
+        run: |
+          set -euo pipefail
+          install_root="${RUNNER_TEMP}/sorane-security-tools"
+          download_dir="$(mktemp -d "${RUNNER_TEMP}/sorane-sec-dl.XXXXXX")"
+          trap 'rm -rf "$download_dir"' EXIT
+          mkdir -p "$install_root"
+
+          download() {
+            local repository="$1" version="$2" asset="$3" expected="$4" binary="$5"
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 15 --max-time 120 --retry 2 \
+              "https://github.com/${repository}/releases/download/${version}/${asset}" \
+              --output "${download_dir}/${asset}"
+            local actual
+            actual="$(sha256sum "${download_dir}/${asset}")"
+            if [ "${actual%% *}" != "$expected" ]; then
+              echo "Security tool archive checksum mismatch: ${binary}" >&2
+              exit 1
+            fi
+            if [[ "$asset" == *.tar.gz ]]; then
+              tar -xzf "${download_dir}/${asset}" -C "$download_dir" "$binary"
+              install -m 0755 "${download_dir}/${binary}" "${install_root}/${binary}"
+            else
+              install -m 0755 "${download_dir}/${asset}" "${install_root}/${binary}"
+            fi
+          }
+
+          download zizmorcore/zizmor v1.31.1 zizmor-x86_64-unknown-linux-gnu.tar.gz \
+            d185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99 zizmor
+          download gitleaks/gitleaks v8.30.1 gitleaks_8.30.1_linux_x64.tar.gz \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks
+          download google/osv-scanner v2.7.0 osv-scanner_linux_amd64 \
+            160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b osv-scanner
+
+          "${install_root}/zizmor" --version
+          "${install_root}/gitleaks" version
+          "${install_root}/osv-scanner" --version
+          printf '%s\n' "$install_root" >> "$GITHUB_PATH"
+
+      - name: Scan reachable commit history for secrets (Gitleaks)
+        if: ${{ inputs.run_gitleaks && !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          gitleaks git --log-opts=HEAD --ignore-gitleaks-allow --redact=100 --no-banner --log-level=warn --timeout=300 .
+
+      - name: Audit workflows, actions and Dependabot config (zizmor)
+        if: ${{ inputs.run_zizmor && !cancelled() && steps.tools.outcome == 'success' }}
+        env:
+          ZIZMOR_MIN_SEVERITY: ${{ inputs.zizmor_min_severity }}
+        run: |
+          set -euo pipefail
+          case "$ZIZMOR_MIN_SEVERITY" in
+            low|medium|high) ;;
+            *)
+              echo "Invalid zizmor_min_severity: $ZIZMOR_MIN_SEVERITY" >&2
+              exit 2
+              ;;
+          esac
+          if [ ! -d .github ]; then
+            echo "No .github directory present; skipping zizmor."
+            exit 0
+          fi
+          zizmor --offline --strict-collection --min-severity="$ZIZMOR_MIN_SEVERITY" --format=github --no-progress .github
+
+      - name: Audit tracked lockfiles for advisories (OSV-Scanner)
+        if: ${{ inputs.run_osv && !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mapfile -t lockfiles < <(git ls-files | grep -E '(^|/)(Cargo\.lock|package-lock\.json)$' || true)
+          if [ "${#lockfiles[@]}" -eq 0 ]; then
+            echo "No tracked Cargo.lock or package-lock.json files present; skipping OSV-Scanner."
+            exit 0
+          fi
+          args=(scan)
+          if [ -f osv-scanner.toml ]; then
+            args+=(--config=osv-scanner.toml)
+          fi
+          for lf in "${lockfiles[@]}"; do
+            args+=(--lockfile="$lf")
+          done
+          osv-scanner "${args[@]}"
