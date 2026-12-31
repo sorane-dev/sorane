@@ -16,7 +16,7 @@ DADS_TOKENS="${REPO_ROOT}/docs/security/dads-tokens.css"
 PRINT_CSS="${BOOK_DIR}/textbook-print.css"
 
 DOC_STATUS="${DOC_STATUS:-LIVING}"
-DOC_REVISION="${DOC_REVISION:-1.1.0}"
+DOC_REVISION="${DOC_REVISION:-2.0.0-beta.1}"
 DOC_VERSION="${DOC_VERSION:-${DOC_REVISION}}"
 DOC_CLASSIFICATION="${DOC_CLASSIFICATION:-TLP:CLEAR / PUBLIC}"
 TLP_BANNER="${TLP_BANNER:-TLP:CLEAR}"
@@ -149,8 +149,8 @@ echo "[3/7] Exporting AI-ready Markdown and llms-full.txt..."
   --site-summary "Living Textbook based on SORANE-SEC-GL: AI-Driven Secure-by-Design Architecture & Engineering (Probabilistic Generation x Deterministic Verification)." \
   --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/llms-full.txt"
 
-echo "[4/7] Verifying FEEL decision table in chapter 7..."
-"${RENDER_CMD[@]}" --no-config --verify-decisions-json "${CHAPTERS_DIR}/07-adversarial-testing-and-remediation.md" > "${OUT_DIR}/decisions-verification.json"
+echo "[4/7] Verifying FEEL decision table in chapter 10..."
+"${RENDER_CMD[@]}" --no-config --verify-decisions-json "${CHAPTERS_DIR}/10-observability-detection-remediation-and-resilience.md" > "${OUT_DIR}/decisions-verification.json"
 
 echo "[5/7] Running gov-accessible lint and generating SARIF 2.1.0 report..."
 "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/lint.sarif"

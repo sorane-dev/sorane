@@ -1,19 +1,23 @@
 ---
-title: 第8章 総合ケーススタディ：セキュアシステムを一気通貫で設計する
-description: 第0〜7章の全要素を統合し、公文書・機密文書の検証と安全な共有を行う次世代プラットフォームを一気通貫で設計。適合ティア割り当て、DFD/信頼境界、Sans-IO/CSP 実装境界、PQC 配置、CI/AI 統治、トレードオフ判断表と ADR 活用を解説する。
+title: 第11章 総合ケーススタディ：セキュアシステムを一気通貫で設計する
+description: 第0〜10章の全要素を統合し、公文書・機密文書の検証と安全な共有を行う次世代プラットフォームを一気通貫で設計。適合ティア割り当て、DFD/信頼境界、Sans-IO/CSP 実装境界、PQC 配置、CI/AI 統治、トレードオフ判断表と ADR 活用を解説する。
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2026-12-31"
 status: living
 ---
 
-# 第8章 総合ケーススタディ：セキュアシステムを一気通貫で設計する
+# 第11章 総合ケーススタディ：セキュアシステムを一気通貫で設計する
+
+:::informative[v2.0 改訂予定について]
+本章は、第 4 部（本番運用・検知・レジリエンスと総合実践）の一部として章番号・構成を再編したものです。第 1〜10 章の完全統合ウォークスルーと ADR/Waiver 組織運用を含む全面書き下しは、v2.0 Batch 4 で公開予定です。
+:::
 
 :::lead
 ここまでの各章で、個別の設計原則と検証器（Verifier）を学んできました。最終章では、Sorane エコシステムの実設計を題材に、**「公文書・機密文書の検証と安全な共有を行う次世代プラットフォーム」**をゼロから一気通貫で設計し、実務で必ず直面する**トレードオフの判断**までを追体験します。
 :::
 
-## 8.1 課題定義と適合ティアの割り当て（過剰設計の回避）
+## 11.1 課題定義と適合ティアの割り当て（過剰設計の回避）
 
 構築するシステムの要件は次の 4 つです。
 
@@ -32,11 +36,11 @@ status: living
 | 文書パーサ / 署名検証コア（Rust + Wasm） | PDF / XML / 署名検証・[[term:cdr]] | **Tier 2** | `#![forbid(unsafe_code)]`・[[term:sans-io]]・境界付きパーサ・ファジング |
 | 公開ポータル・説明書・静的サイト | 静的 HTML / PDF / EPUB 配信 | **Tier 3** | [[term:strict-csp]]・HSTS `preload`・SHA-384 [[term:sri]]・CI SHA 固定 |
 
-## 8.2 全体 DFD と信頼境界・データライフサイクル
+## 11.2 全体 DFD と信頼境界・データライフサイクル
 
 次に、**「どのデータは端末から出さなくてよいか」「どこで信頼境界を越えるか」**を 1 枚の DFD に落とします。
 
-```d2 alt="利用者のブラウザ端末内Wasmサンドボックスで公文書検査とCDRを完結させ、エッジAPIゲートウェイがPasskeyとDPoPとスキーマを検証し、内部のTier 1バックエンドが原子的認可とハイブリッドPQC暗号化リレーと暗号学的消去を行い、隔離AIとCI環境が非実行IR・最小権限MCP・SLSA L3来歴・Passkey HITLで検証する総合アーキテクチャ図" caption="図 8.1 次世代文書検証・共有プラットフォームの信頼境界とデータフロー"
+```d2 alt="利用者のブラウザ端末内Wasmサンドボックスで公文書検査とCDRを完結させ、エッジAPIゲートウェイがPasskeyとDPoPとスキーマを検証し、内部のTier 1バックエンドが原子的認可とハイブリッドPQC暗号化リレーと暗号学的消去を行い、隔離AIとCI環境が非実行IR・最小権限MCP・SLSA L3来歴・Passkey HITLで検証する総合アーキテクチャ図" caption="図 11.1 次世代文書検証・共有プラットフォームの信頼境界とデータフロー"
 direction: right
 
 z_client: "Zone A: 端末・ブラウザ（非信頼）" {
@@ -71,20 +75,20 @@ z_ai.ci -> z_core.auth: "Passkey HITL 承認後に反映"
 
 この図の最大の美しさは、**文書の中身（機密 PDF / XML）が Zone A から一歩も外へ出ない**点です。悪意ある細工ファイルが持ち込まれても、権限を持たない Wasm サンドボックスの中で処理されて完結し、サーバ側侵害の引き金になりません。
 
-## 8.3 各レイヤーの設計と「検証器」の対応表
+## 11.3 各レイヤーの設計と「検証器」の対応表
 
-第 0〜7 章の原則が、どの実装とどの自動検証器（答え合わせ）で守られるかを一覧にします。
+第 0〜10 章の原則が、どの実装とどの自動検証器（答え合わせ）で守られるかを一覧にします。
 
 | 層 | 採用する設計パターン | 自動的に赤くする決定的検証器 |
 | --- | --- | --- |
-| **データ・認証・認可**（第2章） | ゼロアップロード既定、TLP 2.0、DEK 破棄による [[term:crypto-shredding]]、Passkey + [[term:dpop]]、SQL `WHERE` への原子的認可結合 | 未分類データの保存拒否テスト、**負例認可マトリクス**、禁止トークン（バイパス分岐）検査 |
-| **コア・UI 実装**（第3章） | `#![forbid(unsafe_code)]`、パニック禁止、[[term:sans-io]] 時刻/I/O 注入、5 項目上限パーサ、[[term:cdr]]、[[term:strict-csp]]、SHA-384 [[term:sri]] | `cargo clippy -D warnings`、ESLint `innerHTML` 禁止、SSRF/パス脱出単体テスト、CSP/SRI ヘッダ検証 |
-| **暗号・PQC**（第4章） | プロファイル ID 抽象化、ハイブリッド PQC [[term:kem]]（古典単独併存ラップ禁止）、`SignatureIntegrity` / `TrustVerdict` 型分離 | CycloneDX [[term:cbom]] ドリフトゲート、併存ラップ拒否テスト、ダウングレード負例テスト |
-| **供給網・CI**（第5章） | 40 桁 SHA 固定、[[term:oidc]]、ロックビルド、独立 Observer による [[term:slsa]] Build L3、[[term:sbom]] / [[term:vex]]、耐量子リリース署名 | Gitleaks、zizmor、OSV-Scanner / `cargo deny`、IaC 静的検査、`gh attestation verify` |
-| **AI 統治**（第6章） | `AGENTS.md` 契約、非実行 IR 分離、読取専用 [[term:mcp]] + 厳格 JSON Schema、隔離フォーク、Passkey [[term:hitl]] | MCP スキーマ検証、テスト改変差分監査、ステップ・トークン予算上限 |
-| **継続検証・修復**（第7章） | DI によるゼロバイパス、[[term:fuzzing]]、配備後 [[term:smoke-test]]・自動ロールバック、[[term:feel]] | クラッシュの [[term:regression-test]] 永続化、負例スモークプローブ、`--verify-decisions-json` |
+| **データ・認証・認可**（第2〜3章） | ゼロアップロード既定、TLP 2.0、DEK 破棄による [[term:crypto-shredding]]、Passkey + [[term:dpop]]、SQL `WHERE` への原子的認可結合 | 未分類データの保存拒否テスト、**負例認可マトリクス**、禁止トークン（バイパス分岐）検査 |
+| **コア・UI 実装**（第8章） | `#![forbid(unsafe_code)]`、パニック禁止、[[term:sans-io]] 時刻/I/O 注入、5 項目上限パーサ、[[term:cdr]]、[[term:strict-csp]]、SHA-384 [[term:sri]] | `cargo clippy -D warnings`、ESLint `innerHTML` 禁止、SSRF/パス脱出単体テスト、CSP/SRI ヘッダ検証 |
+| **暗号・PQC**（第9章） | プロファイル ID 抽象化、ハイブリッド PQC [[term:kem]]（古典単独併存ラップ禁止）、`SignatureIntegrity` / `TrustVerdict` 型分離 | CycloneDX [[term:cbom]] ドリフトゲート、併存ラップ拒否テスト、ダウングレード負例テスト |
+| **供給網・CI**（第8章） | 40 桁 SHA 固定、[[term:oidc]]、ロックビルド、独立 Observer による [[term:slsa]] Build L3、[[term:sbom]] / [[term:vex]]、耐量子リリース署名 | Gitleaks、zizmor、OSV-Scanner / `cargo deny`、IaC 静的検査、`gh attestation verify` |
+| **AI 統治**（第9章） | `AGENTS.md` 契約、非実行 IR 分離、読取専用 [[term:mcp]] + 厳格 JSON Schema、隔離フォーク、Passkey [[term:hitl]] | MCP スキーマ検証、テスト改変差分監査、ステップ・トークン予算上限 |
+| **継続検証・修復**（第7章・第10章） | DI によるゼロバイパス、[[term:fuzzing]]、配備後 [[term:smoke-test]]・自動ロールバック、[[term:feel]] | クラッシュの [[term:regression-test]] 永続化、負例スモークプローブ、`--verify-decisions-json` |
 
-## 8.4 実務アーキテクトが下すべき 5 つのトレードオフ判断
+## 11.4 実務アーキテクトが下すべき 5 つのトレードオフ判断
 
 教科書どおりに全部を理想化すると現実の開発が止まります。現場のアーキテクトは、次のトレードオフを意識的に判断し、**決定理由を記録（[[term:adr]]）**します。
 
@@ -100,9 +104,9 @@ z_ai.ci -> z_core.auth: "Passkey HITL 承認後に反映"
 コードには「今どう動いているか」しか残らず、半年後のメンバーや AI には「なぜ別のやり方を捨てたのか」が分かりません。重要な設計判断を **(1) 背景・制約、(2) 検討した選択肢、(3) 決定内容、(4) 結果とトレードオフ** の 1 ページでリポジトリに残すのが **[[term:adr]]** です。AI エージェントに設計変更を依頼する際も、過去の ADR を読ませれば「昔わざと却下した危険な案を再び提案する」事故を防げます。
 :::
 
-## 8.5 総合演習（Capstone Exercise）
+## 11.5 総合演習（Capstone Exercise）
 
-:::informative[総合演習 8.1：自システムの「1 枚セキュア設計書」を仕上げる]
+:::informative[総合演習 11.1：自システムの「1 枚セキュア設計書」を仕上げる]
 現在担当している（または想定する）システムを 1 つ選び、次の 4 点を A4・1〜2 枚でまとめてみてください。これがそのまま事業者向け設計審査の土台になります。
 
 1. **適合ティア割り当て**: コンポーネントを Tier 1 / 2 / 3 に分け、それぞれに適用する統制と「あえて適用しない統制」を書く。
@@ -111,7 +115,7 @@ z_ai.ci -> z_core.auth: "Passkey HITL 承認後に反映"
 4. **ADR 1 本**: 本章の 5 つのトレードオフのうち、自システムで最も悩ましい 1 つを選び、決定理由と期限付き見直し条件を記録する。
 :::
 
-## 8.6 規範リファレンス
+## 11.6 規範リファレンス
 
 - [`SORANE-ARCH` 全章]({{arch_url}})（4 層トポロジ、適合ティア、ライセンス境界、STRIDE、IAM/PQC 配置）
 - [`SORANE-SEC-GL` 第9章 ガバナンス・納品成果物・守るべき基準一覧]({{sec_gl_url}})
