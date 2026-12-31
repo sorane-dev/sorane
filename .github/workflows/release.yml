@@ -38,6 +38,7 @@ jobs:
         with:
           shared-key: "release-sorane"
           cache-on-failure: false
+          lookup-only: true
 
       - name: Build CLI release binary
         shell: bash
@@ -51,11 +52,13 @@ jobs:
 
       - name: Package deterministic release archive
         shell: bash
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
           export SOURCE_DATE_EPOCH
-          tag="${{ inputs.release_tag || github.ref_name }}"
+          tag="${RELEASE_TAG_INPUT}"
           stage="stage/sorane-${tag}-x86_64-unknown-linux-gnu"
           mkdir -p "$stage" release-dist
           cp target/release/sorane README.md LICENSE-MIT LICENSE-APACHE "$stage/"
@@ -85,4 +88,6 @@ jobs:
       release_tag: ${{ inputs.release_tag }}
       tooling_ref: ${{ github.sha }}
       upload_release: ${{ github.ref_type == 'tag' || inputs.release_tag != '' }}
-    secrets: inherit
+    secrets:
+      RELEASE_PQC_SIGNING_KEY_JSON: ${{ secrets.RELEASE_PQC_SIGNING_KEY_JSON }}
+      RELEASE_PQC_BACKUP_KEY_JSON: ${{ secrets.RELEASE_PQC_BACKUP_KEY_JSON }}

@@ -115,8 +115,12 @@ jobs:
 
       - name: Build sorane-render and sorane-typeset
         run: |
-          cargo build --locked --manifest-path .work/mark/Cargo.toml --bin sorane-render
-          cargo build --locked --manifest-path .work/typeset/Cargo.toml -p sorane-typeset --features cli --bin sorane-typeset
+          rm -rf "$RUNNER_TEMP/work"
+          mkdir -p "$RUNNER_TEMP/work"
+          mv .work/mark "$RUNNER_TEMP/work/mark"
+          mv .work/typeset "$RUNNER_TEMP/work/typeset"
+          cargo build --locked --manifest-path "$RUNNER_TEMP/work/mark/Cargo.toml" --bin sorane-render
+          cargo build --locked --manifest-path "$RUNNER_TEMP/work/typeset/Cargo.toml" -p sorane-typeset --features cli --bin sorane-typeset
 
       - name: Self-test security standard verifier
         run: python3 scripts/verify-security-standard.py --self-test
@@ -138,9 +142,9 @@ jobs:
 
       - name: Build SORANE-SEC-GL (WebPub, spec-ir, FEEL, SARIF, PDF/A-3b+UA-1, EPUB 3.3, slides)
         env:
-          SORANE_RENDER_BIN: ${{ github.workspace }}/.work/mark/target/debug/sorane-render
-          SORANE_TYPESET_BIN: ${{ github.workspace }}/.work/typeset/target/debug/sorane-typeset
-          DADS_THEME: ${{ github.workspace }}/.work/mark/assets/themes/dads.yaml
+          SORANE_RENDER_BIN: ${{ runner.temp }}/work/mark/target/debug/sorane-render
+          SORANE_TYPESET_BIN: ${{ runner.temp }}/work/typeset/target/debug/sorane-typeset
+          DADS_THEME: ${{ runner.temp }}/work/mark/assets/themes/dads.yaml
           DOC_LANG: ja
           DOC_STATUS: ${{ inputs.doc_status || 'DRAFT' }}
           DOC_REVISION: ${{ inputs.doc_revision || '0.1.0-draft' }}
