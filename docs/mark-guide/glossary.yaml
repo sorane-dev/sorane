@@ -1,0 +1,60 @@
+commonmark:
+  title: "CommonMark"
+  description: "Unambiguous specification and test corpus for standard Markdown syntax (pinned at version 0.31.2 in sorane-mark)"
+  href: "https://spec.commonmark.org/"
+gfm:
+  title: "GFM"
+  description: "GitHub Flavored Markdown extensions adding pipe tables, task lists, strikethrough, and autolinks"
+  href: "https://github.github.com/gfm/"
+spec-suite:
+  title: "Specification Suite"
+  description: "Multi-chapter or multi-repository technical publication built from spec-suite.toml with shared variables, glossary, WebPub HTML, and Spec IR"
+  href: "https://sorane.dev/schemas/spec-suite.toml.schema.json"
+spec-ir:
+  title: "Specification IR"
+  description: "Machine-readable JSON intermediate representation (sorane-mark/specs/v1) extracting requirements, issues, algorithms, policies, and cross-references"
+  href: "https://github.com/sorane-dev/mark"
+feel:
+  title: "FEEL"
+  description: "Friendly Enough Expression Language from OMG DMN used to statically verify decision tables and evaluate test cases"
+  href: "https://www.omg.org/dmn/"
+sarif:
+  title: "SARIF 2.1.0"
+  description: "Static Analysis Results Interchange Format (OASIS standard) emitted by sorane-render --lint-sarif for CI and code scanning integration"
+  href: "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html"
+webpub:
+  title: "Web Publication Manifest"
+  description: "W3C publication.json manifest describing ordered chapter HTML files, navigation, and shared stylesheets for Vivliostyle and sorane-typeset"
+  href: "https://www.w3.org/TR/pub-manifest/"
+pdf-a3b:
+  title: "PDF/A-3b"
+  description: "ISO 19005-3 archival PDF conformance level allowing embedded machine-readable associated files such as spec-ir.json"
+  href: "https://www.iso.org/standard/57229.html"
+pdf-ua1:
+  title: "PDF/UA-1"
+  description: "ISO 14289-1 universal accessibility PDF standard enforcing logical tag trees, language metadata, heading hierarchy, and figure descriptions"
+  href: "https://www.iso.org/standard/64599.html"
+jlreq:
+  title: "JLREQ"
+  description: "W3C Requirements for Japanese Text Layout covering ruby, kinsoku line breaking, yakumono spacing, warichu, and vertical composition"
+  href: "https://www.w3.org/TR/jlreq/"
+critic-markup:
+  title: "CriticMarkup"
+  description: "Inline editorial revision notation for insertions, deletions, substitutions, comments, and highlights controlled by host render options"
+  href: "https://criticmarkup.com/"
+strict-csp:
+  title: "Strict-CSP"
+  description: "Content-Security-Policy disallowing unsafe-inline and unsafe-eval across web previews, Web Components, and standalone HTML publications"
+  href: "https://web.dev/articles/strict-csp"
+sans-io:
+  title: "Sans-IO"
+  description: "Architectural style keeping filesystem, network, and clock I/O out of core parsing and rendering crates so native CLIs and WebAssembly stay deterministic"
+  href: "https://github.com/sorane-dev/mark"
+dads:
+  title: "DADS"
+  description: "Digital Agency Design System (Japan) design tokens and accessible color/typography conventions supported natively by sorane-mark themes"
+  href: "https://design.digital.go.jp/"
+tlp:
+  title: "TLP 2.0"
+  description: "FIRST Traffic Light Protocol version 2.0 classification markings (TLP:CLEAR, TLP:GREEN, TLP:AMBER, TLP:AMBER+STRICT, TLP:RED)"
+  href: "https://www.first.org/tlp/"

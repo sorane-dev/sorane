@@ -1,0 +1,44 @@
+[spec-suite]
+id = "SORANE-INTEGRATION"
+title = "Sorane Layer 1 Cross-Service Integration Guides"
+version = "0.1.0-draft"
+status = "draft"
+lang = "en"
+author = "Sorane Architecture Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "Table of Contents"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Cross-Service Integration Specification IR"]
+
+[[spec-suite.components]]
+id = "identity-consent"
+title = "Part 1: Unified Identity, DPoP & AuthZEN Consent"
+root = "."
+chapters = [
+  "chapters/01-identity-and-consent-mikaki.md",
+]
+
+[[spec-suite.components]]
+id = "procedure-portal"
+title = "Part 2: Procedure Portal & AI FAQ Pipeline"
+root = "."
+chapters = [
+  "chapters/02-procedure-portal-sites-to-send.md",
+]
+
+[[spec-suite.components]]
+id = "workbench-moji"
+title = "Part 3: AI Document Workbench, Artifacts & Moji"
+root = "."
+chapters = [
+  "chapters/03-studio-artifacts-and-moji.md",
+]

@@ -11,7 +11,10 @@ Umbrella repository for the `sorane-dev` ecosystem: the English-canonical normat
 | **`SORANE-SEC-GL`** | [`docs/security/`](docs/security/spec-suite.toml) · [`docs/security/ja/`](docs/security/ja/spec-suite.toml) | **EN canonical** + synchronized JA | Upper normative security guideline (`Normative` internally / `Informative` externally) with 25-slide visual deck | `./scripts/build-security-standard.sh` |
 | **`SORANE-ARCH`** | [`docs/architecture/`](docs/architecture/spec-suite.toml) | **EN only** | Subordinate ecosystem system architecture, tier assignments, trust boundaries & STRIDE (`DLV-04`/`DLV-05`), IAM/crypto (`DLV-07`/`DLV-08`), and workbench design | `./scripts/build-architecture.sh` |
 | **`SORANE-CODE`** | [`docs/coding-practice/`](docs/coding-practice/spec-suite.toml) | **EN only** | Subordinate Rust/TS/Wasm/Workers coding practice, fuzzing/contracts, security CI, and AI engineering / `AGENTS.md` rules | `./scripts/build-coding-practice.sh` |
-| **`SORANE-STACK-MANUAL`** | [`docs/manual/`](docs/manual/spec-suite.toml) | JA | Consumer-facing Sorane Stack manual & API reference | `./scripts/build-manual.sh` |
+| **`SORANE-OPS`** | [`docs/operations/`](docs/operations/spec-suite.toml) | **EN only** | Subordinate security operations runbooks (`DLV-14..23`: 42-min IR, PQC/CA drills, SLSA L3 release signing, recertification, restore & Crypto-Shredding) | `./scripts/build-operations.sh` |
+| **`SORANE-INTEGRATION`** | [`docs/integration/`](docs/integration/spec-suite.toml) | **EN only** | End-to-end Layer 1–2 cross-service integration guides (`mikaki`, `sites`, `send`, `sorane studio`, `moji`) | `./scripts/build-integration.sh` |
+| **`SORANE-MARK-GUIDE`** | [`docs/mark-guide/`](docs/mark-guide/spec-suite.toml) | **EN only** | `sorane-mark` syntax, `[spec-suite]` authoring, and live auto-generated 169-fence & 48-lint-rule catalogs | `./scripts/build-mark-guide.sh` |
+| **`SORANE-STACK-MANUAL`** | [`docs/manual/`](docs/manual/spec-suite.toml) · [`docs/manual/ja/`](docs/manual/ja/spec-suite.toml) | **EN canonical** + JA edition | Developer manual & API cookbook (Rust crates, Wasm loaders, CLI, 11-tool MCP, JSON Schemas) | `./scripts/build-manual.sh` |
 
 ## Repository Structure
 

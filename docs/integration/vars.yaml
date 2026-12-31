@@ -1,0 +1,8 @@
+integration_id: "SORANE-INTEGRATION"
+integration_title: "Sorane Layer 1 Cross-Service Integration Guides"
+integration_version: "0.1.0-draft"
+parent_guideline_id: "SORANE-SEC-GL"
+parent_arch_id: "SORANE-ARCH"
+okf_spec_version: "sorane-okf/0.3"
+okfc_schema_version: "1"
+relay_form_max_kib: "64"
