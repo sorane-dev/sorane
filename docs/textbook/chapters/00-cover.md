@@ -13,7 +13,7 @@ toc: false
 **AI-Driven Secure-by-Design Architecture & Engineering Textbook**
 
 :::lead
-AI は間違える。それでも、適切な規約と決定的検証器による「答え合わせ」を組み合わせれば、従来以上に堅牢なシステムを設計・実装できる。本書は `SORANE-SEC-GL` の思想をベースに、現代のセキュアシステム開発における「なぜそう設計するのか」「どう実装し検証するのか」を解説する Living Textbook です。
+生成 AI を使えば、動く PoC を数時間で作れる時代になりました。しかし、**Vibe Coding で作ったデモを「本番で安全に運用し続けられるシステム」へ引き上げるまでには、深い溝があります。** 本書は `SORANE-SEC-GL` の思想をベースに、LLM 任せにせず「規約と決定的検証器の閉ループ」という**プロセス**で堅牢なシステムをつくる設計・実装・運用の教科書です。
 :::
 
 ## 書誌・版管理情報（Document Control）
@@ -35,8 +35,9 @@ AI は間違える。それでも、適切な規約と決定的検証器によ�
 
 | 版 | 日付 | 状態 | 主な改訂内容 |
 | --- | --- | --- | --- |
-| `{{doc_revision}}` | {{build_date_jst}} | {{doc_status}} | v1.0.0 完全版（付録 B 全章演習解答、付録 C 即戦力テンプレート、表紙・バッジ組版最適化） |
-| `0.1–0.3` | 2026-12-31 | LIVING | Wave 1–3 段階公開（第 0〜8 章、FEEL 決定表形式検証、付録 A 30 項目チェックリスト） |
+| `{{doc_revision}}` | {{build_date_jst}} | {{doc_status}} | 表紙・第 0 章の導入を「PoC / Vibe Coding から本番運用へ越える閉ループプロセス」へ改訂 |
+| `1.0.0` | 2026-12-31 | LIVING | 完全版（全 8 章＋付録 A〜C、FEEL 決定表形式検証、組版最適化） |
+| `0.1–0.3` | 2026-12-31 | LIVING | Wave 1–3 段階公開 |
 
 :::informative[Living Textbook について（{{doc_classification}}）]
 - **継続更新ポリシー**: 本書は全章の完成を待たず、実務で即座に必要な章から順次公開・改訂する Living Textbook として運用します。改訂のたびに `sorane-typeset` により WebPub HTML・PDF/A-3b + PDF/UA-1・EPUB 3.3・`llms-full.txt` を決定論的にビルドし、表紙およびフッターにビルド日時と Git コミット SHA を自動刻印します。

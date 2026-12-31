@@ -1,7 +1,7 @@
 [spec-suite]
 id = "SORANE-SEC-BOOK"
 title = "AI駆動型セキュア設計・開発の教科書"
-version = "1.0.0"
+version = "1.0.1"
 status = "living"
 lang = "ja"
 author = "Sorane Security Architecture Working Group"
