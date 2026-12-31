@@ -476,7 +476,9 @@ impl<B: WorkspaceBackend> McpServer<B> {
 /// Extract `classification` / `tlp` / `sensitivity` from YAML frontmatter.
 fn extract_frontmatter_classification(markdown: &str) -> Option<String> {
     let trimmed = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
-    let rest = trimmed.strip_prefix("---\n").or_else(|| trimmed.strip_prefix("---\r\n"))?;
+    let rest = trimmed
+        .strip_prefix("---\n")
+        .or_else(|| trimmed.strip_prefix("---\r\n"))?;
     for line in rest.lines() {
         let t = line.trim();
         if t == "---" {
@@ -1257,7 +1259,10 @@ Dual-licensed under MIT OR Apache-2.0.
             })
             .to_string();
             let resp: Value = serde_json::from_str(&srv.handle_json(&req).unwrap()).unwrap();
-            assert_eq!(resp["result"]["isError"], true, "expected reject for {path}");
+            assert_eq!(
+                resp["result"]["isError"], true,
+                "expected reject for {path}"
+            );
         }
 
         let ok_req = json!({

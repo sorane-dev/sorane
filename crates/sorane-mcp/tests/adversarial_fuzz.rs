@@ -62,5 +62,8 @@ fn mcp_survives_malformed_nested_control_and_traversal_inputs() {
         "expected traversal failure, got: {trav}"
     );
     let big = srv.handle_json(&oversized).expect("oversized response");
-    assert!(big.contains("error"), "expected oversized error, got: {big}");
+    assert!(
+        big.contains("error"),
+        "expected oversized error, got: {big}"
+    );
 }
