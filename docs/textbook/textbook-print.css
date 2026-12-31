@@ -220,6 +220,58 @@ tbody tr:nth-child(even) td {
   margin-block: 6pt 10pt;
 }
 
+aside.callout {
+  background: #f6f8fb;
+  border: 1px solid var(--dads-blue-200);
+  border-left: 3.5pt solid var(--dads-blue-900);
+  border-radius: 3px;
+  padding: 7pt 9pt;
+  font-size: 8.6pt;
+  line-height: 1.56;
+  margin-block: 8pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+aside.callout.callout-note {
+  background: #f6f8fb;
+  border-color: var(--dads-blue-200);
+  border-left-color: var(--dads-blue-900);
+}
+
+aside.callout.callout-tip {
+  background: #f5fbf7;
+  border-color: #b7dfc5;
+  border-left-color: var(--dads-green-800);
+}
+
+aside.callout.callout-important {
+  background: #f4f7ff;
+  border-color: #b6c8ff;
+  border-left-color: #0017c1;
+}
+
+aside.callout.callout-warning {
+  background: #fffbf2;
+  border-color: #f3d49b;
+  border-left-color: #b45309;
+}
+
+aside.callout .callout-title {
+  font-weight: 700;
+  color: var(--dads-gray-900);
+  font-size: 8.6pt;
+  border-bottom: 1px solid var(--dads-gray-200);
+  padding-bottom: 3pt;
+  margin: 0 0 4.5pt 0;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+aside.callout > p:last-child {
+  margin-bottom: 0;
+}
+
 .sorane-informative {
   background: #f6f8fb;
   border: 1px solid var(--dads-blue-200);

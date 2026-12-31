@@ -37,7 +37,7 @@ toc: false
 | `1.0.0` | 2026-12-31 | LIVING | 完全版（全 8 章＋付録 A〜C、FEEL 決定表形式検証、組版最適化） |
 | `0.1–0.3` | 2026-12-31 | LIVING | Wave 1–3 段階公開 |
 
-:::informative[Living Textbook について（{{doc_classification}}）]
+:::{note} Living Textbook について（{{doc_classification}}）
 - **継続更新ポリシー**: 本書は実務や教育現場のフィードバックに合わせて継続改訂する Living Textbook として運用します。改訂のたびに `sorane-typeset` により WebPub HTML・PDF/A-3b + PDF/UA-1・EPUB 3.3・`llms-full.txt` を決定論的にビルドし、奥付およびフッターにビルド日時と Git コミット SHA を自動刻印します。
 - **推奨パラメータの収録と更新**: 暗号アルゴリズム・鍵長・TLS プロファイル・トークン TTL・境界上限などの具体的な基準値は、本書単体で引けるよう **付録 D（推奨技術パラメータ基準シート）** に収録しています。脅威動向や標準規格の更新に合わせて、Living Textbook の改訂時に併せて更新します。
 :::
