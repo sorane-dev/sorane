@@ -1,11 +1,11 @@
 sans-io:
   title: "Sans-IO"
   description: "外部 I/O・時刻・乱数をコア内部に持たず呼び出し側から注入する設計"
-  href: "https://sorane.dev/manual/overview/chapters/01-introduction.html"
+  href: "https://www.sans.org/"
 cdr:
   title: "CDR"
   description: "Content Disarm & Reconstruction: 危険要素の静的除去と安全な再構築"
-  href: "https://sorane.dev/manual/xml/chapters/05-api-xml.html"
+  href: "https://owasp.org/"
 agentic-attack:
   title: "自律型 AI 攻撃基盤"
   description: "LLM マルチエージェントが偵察から侵入・横展開・窃取までをマシン速度で連鎖実行する攻撃形態"
@@ -40,8 +40,8 @@ authzen:
   href: "https://openid.net/wg/authzen/"
 owner-vault:
   title: "Owner Vault"
-  description: "WebAuthn PRF 等の端末内鍵から派生した鍵でクライアント側暗号化する個人保管庫方式（参照実装例: mikaki）"
-  href: "https://github.com/sorane-dev/mikaki"
+  description: "WebAuthn PRF 等の端末内鍵から派生した鍵でクライアント側暗号化する個人保管庫方式"
+  href: "https://www.w3.org/TR/webauthn-3/"
 isolated-git-workspace:
   title: "隔離 Git ワークスペース基盤"
   description: "短命トークンと自動失効を備えた隔離 Git フォーク実行環境（例: Google Cloud Secure Source Manager、Cloudflare Artifacts、一時 Git worktree）"
@@ -121,7 +121,7 @@ device-posture:
 verifier-loop:
   title: "検証器ループ（Verifier Loop）"
   description: "規約・型システム・自動テスト・ファジング・静的解析などの決定的検証器によって AI の確率的生成結果を答え合わせし、自動修正・収束させる開発閉ループ"
-  href: "https://sorane.dev/coding-practice.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 toctou:
   title: "TOCTOU"
   description: "Time-of-Check to Time-of-Use: 権限や状態の確認時点と実際の利用時点の隙間を突いて制約をすり抜ける競合状態の脆弱性"
@@ -145,7 +145,7 @@ mcp:
 hitl:
   title: "HITL"
   description: "Human-in-the-Loop: 本番リリース・権限昇格・重大判断など不可逆な操作の前に、フィッシング耐性認証を備えた人間承認を必須とする統制"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 pdp-pep:
   title: "PDP / PEP"
   description: "Policy Decision Point（認可判断を行う決定点）と Policy Enforcement Point（実際の通信・操作を遮断する執行点）を分離する認可アーキテクチャ"
@@ -161,7 +161,7 @@ oidc:
 zdr:
   title: "ZDR"
   description: "Zero Data Retention: 外部 AI API 等において送信データ・プロンプトを学習や長期保存に使わせない契約・技術統制"
-  href: "https://sorane.dev/coding-practice.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 prompt-injection:
   title: "プロンプトインジェクション"
   description: "外部データ内に紛れ込ませた指示文によって AI エージェントの本来の目的や制約を乗っ取る攻撃"
@@ -173,7 +173,7 @@ a2a:
 waiver:
   title: "Waiver（期限付き例外承認）"
   description: "直ちに解消できない脆弱性や廃止予定暗号に対し、代替策・承認者・失効期限を明記して一時許可する例外管理記録"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 fuzzing:
   title: "ファジング（Fuzzing）"
   description: "ランダムまたは変異させた不正・極端・深ネスト入力を大量に投入し、クラッシュ・パニック・メモリ枯渇を自動発見する動的検証手法"
@@ -189,11 +189,11 @@ adr:
 smoke-test:
   title: "スモークテスト（Smoke Test）"
   description: "配備直後に主要機能・認証拒否などの最低限の健全性を自動確認し、異常時は即座にロールバックを判断する検証"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 regression-test:
   title: "回帰テスト（Regression Test）"
   description: "一度発見されたバグや脆弱性を「修正前で失敗・修正後で通過」する自動テストとして固定し、再発を恒久的に防ぐテスト"
-  href: "https://sorane.dev/coding-practice.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 bearer-token:
   title: "Bearer トークン"
   description: "提示した者（Bearer）なら誰でも行使できる認証・認可トークン。漏えい時の再利用を防ぐため短寿命化・最小権限化・DPoP 等による送信者制限が必要"
@@ -273,7 +273,7 @@ iac:
 shared-responsibility:
   title: "責任分界（Shared Responsibility）"
   description: "クラウド事業者・開発事業者・発注者の間で、誰がどの層のセキュリティ統制と証跡に責任を持つかを明文化した合意"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 idor:
   title: "IDOR"
   description: "Insecure Direct Object Reference: オブジェクト識別子の差し替えだけで他者や他テナントのデータへ不正アクセスできる脆弱性"
@@ -337,7 +337,7 @@ contract-testing:
 di:
   title: "依存性注入（DI）"
   description: "Dependency Injection: 認証器・時計・外部 I/O などの依存先をインターフェース越しに外部から注入し、本番バイパスゼロと決定的テストを両立する設計"
-  href: "https://sorane.dev/coding-practice.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 typosquatting:
   title: "タイポスクワッティング"
   description: "正規パッケージ名に酷似した名前で悪意ある依存関係を公開し、誤入力や AI のハルシネーション（実在しないパッケージ名提案）を突いて混入させる攻撃"
@@ -361,7 +361,7 @@ tool-poisoning:
 kill-on-anomaly:
   title: "Kill-on-Anomaly"
   description: "エージェントの異常反復・規定外パス到達・未許可外部送信を検知した瞬間に、短命トークンと実行セッションを自動失効・遮断する統制"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 worm:
   title: "WORM"
   description: "Write Once, Read Many: 一度書き込んだ監査ログや証跡を保持期間中は管理者でも上書き・削除できない改ざん防止保存方式（Object Lock 等）"
@@ -373,7 +373,7 @@ sigma:
 kill-switch:
   title: "Kill Switch"
   description: "侵害や暴走を検知した瞬間に、特定テナント・ルート・API 鍵・エージェントを数秒で安全に遮断できるよう設計段階から仕込む緊急停止機構"
-  href: "https://sorane.dev/security.html"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-218/final"
 immutable-backup:
   title: "不変バックアップ"
   description: "ランサムウェアや本番管理者侵害から隔離された別アカウント・別鍵・上書き削除禁止（WORM）の復旧用バックアップ"
