@@ -1,10 +1,10 @@
 ---
 title: 付録 B 全章 演習問題の解答・解説ガイド
-description: v2.0 全章（第0〜11章）の演習に対する模範解答例、よくある落とし穴、および設計レビュー・社内勉強会・講義向けの評価観点。
+description: 全章（第0〜11章）の演習に対する模範解答例、よくある落とし穴、および設計レビュー・社内勉強会・講義向けの評価観点。
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 付録 B 全章 演習問題の解答・解説ガイド

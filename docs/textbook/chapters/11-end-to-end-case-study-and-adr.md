@@ -4,7 +4,7 @@ description: 第 0〜10 章の全要素を統合した次世代文書検証・�
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 第11章 総合ケーススタディ、アーキテクチャ判断（ADR）とガバナンス
@@ -20,7 +20,7 @@ status: living
 1. 利用者が公的 XML / PDF 文書を開き、構造と電子署名を**安全に閲覧・検証**できる。
 2. 特定の相手やテナント間で機密文書を**暗号化して共有**し、期限到来や削除要求で確実に消去できる。
 3. 文書や設定・PR の監査に **AI エージェント（[[term:mcp]]）および社内 [[term:rag]]** を活用する。
-4. 公開ポータル、仕様書、Living Textbook、配布成果物を継続的にビルド・配信する。
+4. 公開ポータル、仕様書、技術文書、配布成果物を継続的にビルド・配信する。
 
 まず第 1 章の原則に従い、システム全体を「一律の最大統制」にせず、扱うデータ機密性と公開面に応じてコンポーネントごとに **Tier 1 / 2 / 3** を切り分けます。
 
@@ -35,7 +35,7 @@ status: living
 
 ## 11.2 全体 DFD と信頼境界・データ・トークン・クラウド・運用の統合設計
 
-コンポーネントを並べるだけでは全体像は見えません。点線の信頼境界（Zone A〜E）を引いて、「**何が端末から出ないか**」「**どの境界でどのトークンとどの検証器が働くか**」を 1 枚の DFD に落とします。
+コンポーネントを並べるだけでは全体像は見えません。点線の[信頼境界]{.index term="信頼境界" sort="しんらいきょうかい"}（Zone A〜E）を引いて、「**何が端末から出ないか**」「**どの境界でどのトークンとどの検証器が働くか**」を 1 枚の [DFD]{.index term="DFD (データフロー図)" sort="dfd"} に落とします。
 
 ```d2 alt="端末内Wasmで文書検証とCDRを完結するZone A、BFFとPasskeyとDPoPとCSPを強制するZone B、Private VPCとmTLSとToken ExchangeとRLSとPQC暗号化リレーとEgress制御を備えたZone C、隔離AIとRAGとCIと独立SLSA L3 ObserverのZone D、別アカウントのWORM監査ログと不変バックアップのZone Eを結ぶ総合アーキテクチャ図" caption="図 11.1 次世代文書検証・暗号化共有・AI 監査プラットフォームの全体信頼境界"
 direction: down
@@ -76,7 +76,7 @@ z_ai.ci -> z_edge.gw: "Passkey HITL 後に配備"
 z_core.relay -> z_ops.worm: "書込専用・相関 ID"
 ```
 
-このアーキテクチャの最大の美しさは、**単一障害点が存在しないこと**です。悪意ある PDF が持ち込まれても Zone A の権限ゼロ Wasm 内で処理が完結します。万一フロントエンドの周辺スクリプトが侵害されても、BFF の `HttpOnly` Cookie・Strict-CSP・Trusted Types が防ぎ、非ブラウザ経路でトークンが漏れても DPoP / 短寿命 / Token Exchange が横展開を食い止めます。万一アプリ層に `WHERE tenant_id` 漏れが残っても、Zone C の `FORCE ROW LEVEL SECURITY` と別アカウント Egress 制御が被害を閉じ込めます。そしてすべての操作証跡と復旧用バックアップは Zone E へ隔離されています。
+このアーキテクチャの最大の美しさは、**単一障害点が存在しないこと**です。悪意ある PDF が持ち込まれても Zone A の権限ゼロ Wasm 内で処理が完結します。万一フロントエンドの周辺スクリプトが侵害されても、[BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} の `HttpOnly` Cookie・[Strict-CSP]{.index term="Strict-CSP" sort="strict-csp"}・[Trusted Types]{.index term="Trusted Types" sort="trusted types"} が防ぎ、非ブラウザ経路でトークンが漏れても [DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"} / 短寿命 / [Token Exchange]{.index term="Token Exchange (RFC 8693)" sort="token exchange"} が横展開を食い止めます。万一アプリ層に `WHERE tenant_id` 漏れが残っても、Zone C の `FORCE ROW LEVEL SECURITY` と別アカウント [Egress 制御]{.index term="Egress 制御" sort="egress"}が被害を閉じ込めます。そしてすべての操作証跡と復旧用バックアップは Zone E へ隔離されています。
 
 ## 11.3 第 1〜10 章の全レイヤー × 決定的検証器 統合マップ
 
@@ -110,7 +110,7 @@ z_core.relay -> z_ops.worm: "書込専用・相関 ID"
 
 ### 実戦 ADR 記述例（なぜ「その案」を捨てたのかを残す）
 
-コードには「今どう動いているか」しか残らず、半年後のメンバーや AI エージェントには「なぜ昔、別の案をわざと却下したのか」が伝わりません。次のように 1 ページで [[term:adr]] を残しておけば、AI が「せっかく排除した `localStorage`＋万能 JWT を良かれと思って再提案する」事故まで防げます。
+コードには「今どう動いているか」しか残らず、半年後のメンバーや AI エージェントには「なぜ昔、別の案をわざと却下したのか」が伝わりません。次のように 1 ページで [[term:adr]] を残しておけば、AI が「せっかく排除した `localStorage`＋万能 [JWT]{.index term="JWT" sort="jwt"} を良かれと思って再提案する」事故まで防げます。
 
 ```markdown title="docs/adr/0007-bff-session-and-token-exchange.md"
 # ADR-0007: Web/SPA は BFF + __Host- Cookie、サービス間は Token Exchange を採用
@@ -148,8 +148,8 @@ CLI / モバイルアプリ向け API のみ別経路で DPoP (RFC 9449) を強�
 
 技術的な仕組みをどれほど揃えても、組織の中で「例外を握り潰す文化」や「事故が起きたら犯人探しをする文化」が残っていては、システムは数か月で腐敗します。次の 3 つの習慣を日常の開発リズムへ溶け込ませます。
 
-1. **透明で期限付きの [[term:waiver]] 運用**: 「違反ゼロを無理に装う」のをやめ、避けられない暫定例外は代替緩和策・承認者・失効期限付きで Git 管理します。四半期レビューでは「新規 Waiver 件数」と「期限延長回数」を可視化し、慢性化している負債を解消します。
-2. **非難のないポストモーテム（Blameless Postmortem）と検証器への還元**: 障害やセキュリティ指摘が出たとき、「誰が気をつけなかったか」を問うのではなく、「**なぜ現在の [[term:verifier-loop]] ではこの欠陥を事前に赤くできなかったか**」を問い、必ず 1 つ以上の回帰テスト・静的解析ルール・Sigma 検知ルールを追加して閉じます。
+1. **透明で期限付きの [[term:waiver]] 運用**: 「違反ゼロを無理に装う」のをやめ、避けられない暫定例外は代替緩和策・承認者・失効期限付きで Git 管理します。四半期レビューでは「新規 [Waiver]{.index term="Waiver (期限付き例外承認)" sort="waiver"} 件数」と「期限延長回数」を可視化し、慢性化している負債を解消します。
+2. **非難のないポストモーテム（Blameless Postmortem）と検証器への還元**: 障害やセキュリティ指摘が出たとき、「誰が気をつけなかったか」を問うのではなく、「**なぜ現在の [[term:verifier-loop]] ではこの欠陥を事前に赤くできなかったか**」を問い、必ず 1 つ以上の[回帰テスト]{.index term="回帰テスト" sort="かいきてすと"}・静的解析ルール・[Sigma]{.index term="Sigma 検知ルール" sort="sigma"} 検知ルールを追加して閉じます。
 3. **国内外の規制・基準との自然な接続**: 本書の設計をそのまま実装・証跡化すると、主要フレームワークへも無理なく対応できます。
 
 | 国内外の基準・規制 | 主な要求領域 | 本書での対応章・成果物 |
@@ -166,13 +166,13 @@ CLI / モバイルアプリ向け API のみ別経路で DPoP (RFC 9449) を強�
 
 1. **適合ティア割り当て**: 全コンポーネントを Tier 1 / 2 / 3 に分け、「重点的に適用する統制」と「あえて適用しない統制」を書く。
 2. **信頼境界入り DFD（Zone A〜E 相当）**: 非信頼入力・認証/BFF 境界・データ/クラウド境界・外部 AI/CI 境界・独立監査/復旧境界を点線で示し、矢印ごとに [[term:tlp]] 分類・トークン種別・検証方式を書く。
-3. **検証器マトリクス（最低 7 行）**: AI や人間がやりがちなミス（万能 Bearer、動的 SQL、`unwrap()`、併存ラップ、Egress 全許可、RAG ACL 漏れ、テスト弱体化など）に対し、**目視ではなく自動で赤くする検証器**を 1 対 1 で書く。
+3. **検証器マトリクス（最低 7 行）**: AI や人間がやりがちなミス（万能 Bearer、動的 SQL、`unwrap()`、併存ラップ、Egress 全許可、[RAG]{.index term="RAG (検索拡張生成)" sort="rag"} ACL 漏れ、テスト弱体化など）に対し、**目視ではなく自動で赤くする検証器**を 1 対 1 で書く。
 4. **[[term:adr]] 1 本**: 本章の 6 大トレードオフのうち自システムで最も悩ましい 1 つを選び、第 11.4 節の形式で決定理由・検証器・見直し期限を記録する。
 :::
 
-## 11.7 おわりに — Living Textbook `v2.0.0` とその先へ
+## 11.7 おわりに — 堅牢なソフトウェアを「プロセス」として作り続けるために
 
-本書 `v2.0.0` では、「PoC / Vibe Coding の成果物をどうすれば本番で回り続ける堅牢なシステムへ引き上げられるか」という出発点から、要件・データ・トークン・クラウド・実装・暗号・テスト・サプライチェーン・AI 統治・本番運用・ADR までの全体像を一本のストーリーとして書き下しました。
+本書では、「PoC / [Vibe Coding]{.index term="Vibe Coding" sort="vibe coding"} の成果物をどうすれば本番で回り続ける堅牢なシステムへ引き上げられるか」という出発点から、要件・データ・トークン・クラウド・実装・暗号・テスト・サプライチェーン・AI 統治・本番運用・[ADR]{.index term="ADR (Architecture Decision Record)" sort="adr"} までの全体像を一本の体系としてまとめました。
 
 AI の能力はこれからも加速度的に進化します。だからこそ、私たちが磨くべきものは特定のプロンプトの言い回しではなく、**信頼境界を見抜く目、データと命令を分離する設計力、トークンや権限を最小に絞る規律、そして確率的な生成を囲い込む決定的な検証器（Verifier）を設計する力**です。本書が、皆さんの現場で「人の注意力に頼らず、プロセスとして堅牢なソフトウェアをつくる」ための確かな道標になれば幸いです。
 
@@ -180,5 +180,5 @@ AI の能力はこれからも加速度的に進化します。だからこそ�
 
 - Architecture Decision Records（ADR: https://adr.github.io/）
 - デジタル庁 DS シリーズ（DS-210 / DS-211 / DS-511 / DS-512 等）
-- NIST SSDF（SP 800-218）・SLSA v1.1・OWASP ASVS / API / Agentic Top 10
+- NIST SSDF（SP 800-218）・[SLSA]{.index term="SLSA v1.1" sort="slsa"} v1.1・OWASP ASVS / API / Agentic Top 10
 - EU CRA / GDPR・本書の付録 A〜E（チェックリスト・演習解答・テンプレート・推奨パラメータ基準・用語集）

@@ -4,7 +4,7 @@ description: リポジトリ標準 AGENTS.md、SHA 固定 GitHub Actions セキ�
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2026-12-31"
-status: living
+status: published
 ---
 
 # 付録 C 明日から使える即戦力テンプレート集

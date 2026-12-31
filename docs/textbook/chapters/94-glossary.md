@@ -4,7 +4,7 @@ description: 本書全体で登場する全 98 語の主要技術用語・攻撃
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 付録 E 用語・攻撃手法クイックリファレンス
