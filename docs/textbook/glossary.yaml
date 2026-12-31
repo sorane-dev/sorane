@@ -194,3 +194,95 @@ regression-test:
   title: "回帰テスト（Regression Test）"
   description: "一度発見されたバグや脆弱性を「修正前で失敗・修正後で通過」する自動テストとして固定し、再発を恒久的に防ぐテスト"
   href: "https://sorane.dev/coding-practice.html"
+bearer-token:
+  title: "Bearer トークン"
+  description: "提示した者（Bearer）なら誰でも行使できる認証・認可トークン。漏えい時の再利用を防ぐため短寿命化・最小権限化・DPoP 等による送信者制限が必要"
+  href: "https://www.rfc-editor.org/rfc/rfc6750"
+jwt:
+  title: "JWT"
+  description: "JSON Web Token (RFC 7519): 署名または暗号化されたクレーム集合。JWS のペイロードは Base64URL 符号化にすぎず秘密情報の格納には不適"
+  href: "https://www.rfc-editor.org/rfc/rfc7519"
+oauth2:
+  title: "OAuth 2.0 / 2.1"
+  description: "API アクセス権限を安全に委譲するための認可フレームワーク。認証プロトコルである OIDC と混同しないことが重要"
+  href: "https://oauth.net/2.1/"
+pkce:
+  title: "PKCE"
+  description: "Proof Key for Code Exchange (RFC 7636): 認可コード横取り攻撃を防ぐチャレンジ・レスポンス検証。OAuth 2.1 では全クライアントで必須"
+  href: "https://www.rfc-editor.org/rfc/rfc7636"
+token-exchange:
+  title: "Token Exchange"
+  description: "OAuth 2.0 Token Exchange (RFC 8693): 上流で受けたトークンを下流サービス専用の最小スコープ・狭 aud・短寿命トークンへ交換する仕組み"
+  href: "https://www.rfc-editor.org/rfc/rfc8693"
+bff:
+  title: "BFF"
+  description: "Backend for Frontend: SPA の代わりにサーバ側で OAuth トークンを保持・更新し、ブラウザには HttpOnly/Secure/SameSite Cookie のみを渡す構成"
+  href: "https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps"
+confused-deputy:
+  title: "Confused Deputy"
+  description: "混乱した代理人問題: 権限を持つ中間サービスが、検証不足やトークン丸投げによって本来許可されない操作を代理実行してしまう脆弱性"
+  href: "https://cwe.mitre.org/data/definitions/441.html"
+cookie-attributes:
+  title: "Cookie セキュリティ属性"
+  description: "HttpOnly（JS からの読取禁止）・Secure（HTTPS 限定）・SameSite（クロスサイト送信制御）・__Host- プレフィックスによるセッション保護"
+  href: "https://developer.mozilla.org/docs/Web/HTTP/Cookies"
+csrf:
+  title: "CSRF"
+  description: "Cross-Site Request Forgery: 利用者のブラウザに付随する Cookie を悪用し、別サイトから意図しない状態変更リクエストを送信させる攻撃"
+  href: "https://owasp.org/www-community/attacks/csrf"
+cors:
+  title: "CORS"
+  description: "Cross-Origin Resource Sharing: 同一生成元ポリシー（SOP）の例外を応答ヘッダで制御する仕組み。認可の代替にはならない"
+  href: "https://developer.mozilla.org/docs/Web/HTTP/CORS"
+rls:
+  title: "RLS"
+  description: "Row-Level Security: DB エンジン層で行単位のアクセス制御を強制する機能。アプリ層の WHERE 漏れに対する多層防御になる"
+  href: "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+envelope-encryption:
+  title: "エンベロープ暗号"
+  description: "データを DEK（データ暗号化鍵）で暗号化し、その DEK を KMS/HSM 内の KEK（鍵暗号化鍵）でラップして管理する方式"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final"
+rbac-abac-rebac:
+  title: "RBAC / ABAC / ReBAC"
+  description: "ロール基盤（RBAC）・属性基盤（ABAC）・関係グラフ基盤（ReBAC）の代表的な認可モデル"
+  href: "https://openid.net/wg/authzen/"
+mtls:
+  title: "mTLS"
+  description: "相互 TLS（Mutual TLS / RFC 8705）: サーバだけでなくクライアント証明書でも身元を相互検証し、通信とトークンを証明書に束縛する方式"
+  href: "https://www.rfc-editor.org/rfc/rfc8705"
+workload-identity:
+  title: "Workload Identity"
+  description: "静的アクセスキーを使わず、実行基盤が発行する短命の身元証明（OIDC / SPIFFE 等）でワークロードを認証・認可する方式"
+  href: "https://spiffe.io/"
+spiffe:
+  title: "SPIFFE / SPIRE"
+  description: "クラウドやコンテナを跨いでワークロードに暗号学的な身元識別子と短命証明書を自動発行する標準仕様"
+  href: "https://spiffe.io/"
+secret-manager:
+  title: "Secret Manager"
+  description: "API キーや DB 資格情報を平文ファイルやコード外で暗号化保管し、監査ログ・動的発行・自動ローテーションを提供する基盤"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final"
+egress-control:
+  title: "Egress 制御"
+  description: "システムやビルドランナーからの外向き通信を許可リストへ限定し、情報持ち出し・C2 通信・不正ダウンロードを遮断するネットワーク統制"
+  href: "https://www.digital.go.jp/resources/standard_guidelines"
+iac:
+  title: "IaC"
+  description: "Infrastructure as Code: ネットワーク・IAM・ストレージ構成をコード化し、ポリシー検査とレビューの対象にする手法"
+  href: "https://www.digital.go.jp/resources/standard_guidelines"
+shared-responsibility:
+  title: "責任分界（Shared Responsibility）"
+  description: "クラウド事業者・開発事業者・発注者の間で、誰がどの層のセキュリティ統制と証跡に責任を持つかを明文化した合意"
+  href: "https://sorane.dev/security.html"
+idor:
+  title: "IDOR"
+  description: "Insecure Direct Object Reference: オブジェクト識別子の差し替えだけで他者や他テナントのデータへ不正アクセスできる脆弱性"
+  href: "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+privilege-escalation:
+  title: "権限昇格"
+  description: "本来付与されていないロール・操作・他テナント権限を、検証漏れや不適切なトークン転送を通じて獲得する攻撃"
+  href: "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
+defense-in-depth:
+  title: "多層防御"
+  description: "単一の防御策が破られても被害が致命化しないよう、設計・実装・境界・運用の複数層に独立した統制を重ねる原則"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-160/vol-1/rev-1/final"

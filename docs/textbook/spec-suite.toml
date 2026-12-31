@@ -1,7 +1,7 @@
 [spec-suite]
 id = "SORANE-SEC-BOOK"
 title = "AI駆動型セキュア設計・開発の教科書"
-version = "1.1.0"
+version = "2.0.0-beta.1"
 status = "living"
 lang = "ja"
 author = "Sorane Security Architecture Working Group"
@@ -35,46 +35,42 @@ chapters = [
 ]
 
 [[spec-suite.components]]
-id = "foundations"
-title = "第1部 脅威モデルとセキュア・バイ・デザイン"
+id = "part1-architecture"
+title = "第 I 部 要件・アーキテクチャ設計の基礎"
 root = "."
 chapters = [
-  "chapters/01-threat-model-and-verifier-loop.md",
-  "chapters/02-secure-architecture-and-auth.md",
+  "chapters/01-threat-modeling-and-governance.md",
+  "chapters/02-data-lifecycle-and-multitenancy.md",
+  "chapters/03-authn-sessions-tokens-and-authz.md",
+  "chapters/04-cloud-network-isolation-and-secrets.md",
 ]
 
 [[spec-suite.components]]
-id = "implementation"
-title = "第2部 モダン・セキュアコーディング実践"
+id = "part2-engineering"
+title = "第 II 部 実装・暗号・検証エンジニアリング"
 root = "."
 chapters = [
-  "chapters/03-modern-secure-coding.md",
+  "chapters/05-web-api-and-secure-coding.md",
+  "chapters/06-crypto-agility-and-pqc.md",
+  "chapters/07-verification-fuzzing-and-zero-bypass.md",
 ]
 
 [[spec-suite.components]]
-id = "supply-chain-crypto"
-title = "第3部 暗号アジリティーとサプライチェーン防衛"
+id = "part3-supply-chain-and-ai"
+title = "第 III 部 サプライチェーンと AI 時代の統治"
 root = "."
 chapters = [
-  "chapters/04-crypto-agility-and-pqc.md",
-  "chapters/05-supply-chain-and-ci.md",
+  "chapters/08-supply-chain-and-reproducible-builds.md",
+  "chapters/09-ai-dev-governance-and-agentic-security.md",
 ]
 
 [[spec-suite.components]]
-id = "ai-governance"
-title = "第4部 AI 駆動開発のガードレールとエージェント統治"
+id = "part4-operations-and-synthesis"
+title = "第 IV 部 本番運用・検知・レジリエンスと総合実践"
 root = "."
 chapters = [
-  "chapters/06-ai-guardrails-and-governance.md",
-]
-
-[[spec-suite.components]]
-id = "verification-and-synthesis"
-title = "第5部 継続検証・自動修復と総合設計演習"
-root = "."
-chapters = [
-  "chapters/07-adversarial-testing-and-remediation.md",
-  "chapters/08-end-to-end-case-study.md",
+  "chapters/10-observability-detection-remediation-and-resilience.md",
+  "chapters/11-end-to-end-case-study-and-adr.md",
 ]
 
 [[spec-suite.components]]

@@ -30,7 +30,7 @@
     @top-center { content: none; }
     @top-right { content: none; }
     @bottom-left {
-      content: "v1.1.0 | AI駆動型セキュア設計・開発の教科書";
+      content: "v2.0.0-beta.1 | AI駆動型セキュア設計・開発の教科書";
       font-size: 7.2pt;
       color: #595959;
     }
@@ -128,6 +128,8 @@ h2 {
   margin-bottom: 6pt;
   font-size: 11.6pt;
   line-height: 1.38;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 h3 {
@@ -138,6 +140,8 @@ h3 {
   margin-bottom: 4pt;
   font-size: 10pt;
   line-height: 1.4;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 p, ul, ol {
