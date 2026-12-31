@@ -65,18 +65,18 @@ t29 -> kill: "3 Consecutive Failures"
    - Supply the remediation agent with strictly sanitized, non-PII vulnerability context (SARIF finding, minimal reproducer, and affected file tree) via read-only MCP tools.
    - Require the agent to push (a) a regression test reproducing the exact failure prior to the patch and passing after it, and (b) the smallest possible code diff preserving `#![forbid(unsafe_code)]` and Sans-IO boundaries.
 4. **`T+18m` to `T+29m` — Four-Stage Deterministic Verification Gates**:
-   - **Gate 1 (Functional & Adversarial Verification)**: Confirm the new PoC test fails on the base commit and passes on the patch, then execute full regression suites and bounded adversarial fuzzing.
+   - **Gate 1 (Functional, Automated E2E & Adversarial Verification)**: Confirm the new PoC test fails on the base commit and passes on the patch, then execute full regression suites, bounded adversarial fuzzing, and **unattended end-to-end (E2E) suites** using test-first HITL/IdP substitutes (`SEC-CODE-08` / `CODE-TEST-05`, zero manual QA clicks or human IdP login steps).
    - **Gate 2 (Static Analysis & Target Builds)**: Enforce zero warnings across `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `wasm32-unknown-unknown` library checks, and language-specific linters.
    - **Gate 3 (Supply Chain & BOM Drift)**: Run checksum-pinned Gitleaks, zizmor, OSV-Scanner, `cargo deny check`, and CycloneDX 1.6 [[term:sbom]] / [[term:cbom]] drift checks.
    - **Gate 4 (Structured Document & CDR Audit)**: Execute XML/PDF/Markdown static security audits (`xml_audit`, `pdf_audit`, `sorane-render --lint-profile gov-accessible --deny-warnings`) where applicable.
    - Any single gate failure rejects the patch automatically. **Three consecutive gate failures** halt autonomous retries and escalate immediately to the on-call Maintainer.
 5. **`T+29m` to `T+34m` — Passkey AAL3 Human Review and Mainline Merge**:
-   - An independent Release Approver inspects the minimal diff, PoC evidence, 4-stage gate summary, compatibility impact, and draft [[term:vex]] advisory.
+   - Concentrate Human-in-the-Loop (HITL) effort strictly on the authorization gate: an independent Release Approver inspects the minimal diff, PoC evidence, 4-stage gate and automated E2E summary, compatibility impact, and draft [[term:vex]] advisory.
    - Authorize mainline merge with a device-bound FIDO2 Passkey (**AAL3**). Immediately invoke `revokeToken()` on the ephemeral fork token and schedule fork disposal (within {{retention_fork_hours}} hours maximum).
-6. **`T+34m` to `T+42m` — SLSA L3 Release, VEX Publication, and Post-Release Watch**:
+6. **`T+34m` to `T+42m` — SLSA L3 Release, Post-Deploy Smoke Check, VEX Publication, and Post-Release Watch**:
    - Trigger the independent Observer SLSA v1.1 Build L3 pipeline and post-quantum release signing (Chapter 3).
    - Publish the CSAF 2.0 / OpenVEX advisory and—if actively exploited—initiate the EU CRA notification workflow.
-   - Monitor error rates, latency, and security telemetry for **{{post_release_monitor_minutes}} minutes** post-release; immediately roll back to the previous digest-pinned release tag if SLOs regress.
+   - Execute **automated post-deploy synthetic E2E smoke checks** immediately after rollout, monitor error rates, latency, and security telemetry for **{{post_release_monitor_minutes}} minutes** post-release, and immediately roll back to the previous digest-pinned release tag if smoke checks or SLOs regress.
 
 ## 1.3 Autonomous Agent Guardrails and Kill-on-Anomaly Procedure
 
@@ -120,7 +120,7 @@ Security operations MUST ingest behavioral Sigma alerts (covering 401/403/404 pr
 :::
 
 :::requirement{id=OPS-IR-02 title="Isolated-Fork AI Patching and Four-Stage Deterministic Gate" level=MUST status=active basis=SEC-REM-02 since=2026.12 component=operations profile=all}
-AI-assisted vulnerability remediation MUST execute exclusively inside an isolated fork scoped to a write token capped at {{fork_token_ttl_seconds}} seconds and MUST pass all four deterministic gates (reproduction PoC + fuzzing, zero-warning static/target builds, scanner + SBOM/CBOM drift checks, and structured-document CDR audit) before Passkey AAL3 human review; three consecutive gate failures MUST halt autonomous retries and escalate to human maintainers.
+AI-assisted vulnerability remediation MUST execute exclusively inside an isolated fork scoped to a write token capped at {{fork_token_ttl_seconds}} seconds and MUST pass all four deterministic gates (reproduction PoC + fuzzing + unattended automated E2E, zero-warning static/target builds, scanner + SBOM/CBOM drift checks, and structured-document CDR audit) before Passkey AAL3 human review; three consecutive gate failures MUST halt autonomous retries and escalate to human maintainers.
 :::
 
 :::requirement{id=OPS-IR-03 title="Kill-on-Anomaly Circuit Breaker and Immediate Token Revocation" level=MUST status=active basis=SEC-AI-04 since=2026.12 component=ai-ops profile=all}
@@ -133,4 +133,8 @@ Operations MUST target end-to-end remediation within {{drill_target_minutes}} mi
 
 :::requirement{id=OPS-IR-05 title="Semi-Annual 42-Minute Incident Drill and Synthetic Evidence Retention" level=SHOULD status=active basis=SEC-GOV-04 since=2026.12 component=operations profile=all}
 CSIRT SHOULD execute the full 42-minute incident response and Kill-on-Anomaly drill semi-annually using synthetic-only fixtures and archive the measured timeline and corrective actions (`DLV-22`) for {{retention_audit_log_years}} years.
+:::
+
+:::requirement{id=OPS-IR-06 title="Zero-Manual-QA Automated E2E and Post-Deploy Synthetic Smoke Rollback Gate" level=MUST status=active basis=SEC-REM-07 since=2026.12 component=operations profile=cloud}
+To preserve the {{drill_target_minutes}}-minute remediation and routine deployment velocity targets, promotion pipelines MUST execute fully automated, unattended E2E verification (using test-first HITL/IdP substitutes without production bypasses) prior to Passkey approval and MUST run automated post-deploy synthetic E2E smoke checks after rollout, automatically rolling back to the previous digest-pinned release on smoke failure or SLO regression.
 :::

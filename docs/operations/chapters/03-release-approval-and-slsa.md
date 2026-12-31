@@ -29,9 +29,9 @@ Before triggering Passkey approval on a protected release environment, the indep
 
 1. **Workflow & Dependency Hygiene**: All third-party GitHub Actions pinned to 40-character commit SHAs; minimal job `permissions`; `persist-credentials: false`; no `secrets: inherit`; locked builds (`cargo build --locked`, `npm ci`); clean `cargo deny check` confirming the one-way license boundary (`MIT OR Apache-2.0` vs. downstream `AGPL-3.0-only`).
 2. **Scanner Triad & SARIF Zero-Warning**: Passing checksum-pinned **Gitleaks**, **zizmor** (`--min-severity=medium`), **OSV-Scanner** (zero expired/unused advisory exceptions), and `gov-accessible --deny-warnings` SARIF reports (`DLV-10`, `DLV-11`).
-3. **Adversarial & Vulnerability Retest Closure**: Passing fuzzing/regression suite (`DLV-12`) and—for major releases or Tier 1 launches—verified passing retest certificate (`DLV-13`).
+3. **Automated E2E, Adversarial & Retest Closure**: Passing unattended end-to-end suites (exercising test-first HITL/IdP substitutes without production bypasses per `SEC-CODE-08`), fuzzing/regression suites (`DLV-12`), and—for initial Tier 1 launches or major authentication/architecture releases—separate real-hardware/live-IdP qualification and verified passing vulnerability retest evidence (`DLV-13`).
 4. **Viewer Authenticity & SRI Gate**: For web/Wasm viewers, automated verification confirming `SHA-384` (or stronger) Subresource Integrity attributes and signed bundle manifests (`SEC-SC-06`).
-5. **Passkey AAL3 Sign-Off**: Approve the protected GitHub Environment / `mikaki` release gate using a **device-bound FIDO2 hardware key (AAL3)**. The approval event (pseudonymous approver ID, AAL3 assertion, target commit SHA, UTC timestamp) is streamed to the WORM audit store.
+5. **Passkey AAL3 Sign-Off**: Approve the protected GitHub Environment / `mikaki` release gate using a **device-bound FIDO2 hardware key (AAL3)**—the sole intentional HITL step in the routine release path. The approval event (pseudonymous approver ID, AAL3 assertion, target commit SHA, UTC timestamp) is streamed to the WORM audit store.
 
 ## 3.2 Independent SLSA v1.1 Build L3 Provenance and BOM Pipeline
 

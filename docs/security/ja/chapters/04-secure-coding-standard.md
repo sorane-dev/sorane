@@ -161,6 +161,14 @@ block -> dev: "即時修正"
 2. **プロパティベーステスト**: 境界値（`limit - 1`, `limit`, `limit + 1`）・不正 UTF-8 バイト列・制御文字・サロゲートペア・ネスト上限付近の入力に対する不変条件を検証する。
 3. **形式検証（Formal Verification）**: 重要な暗号プロトコル・状態遷移モデルについては、機械検証可能な証明モデル（Lean 4 / TLA+ 等）で秘密非漏えい・ダウングレード不在を確認することを推奨する。
 
+### 4.3.1 HITL・外部 IdP 境界のテストファースト代替設計（本番バイパス禁止）
+
+第 3 章および第 6 章が義務付ける高保証統制（WebAuthn/Passkey 認証、外部 OIDC/HAIP IdP 連携、端末健全性検証、人間承認・同意 UI、ボット対策チャレンジ、外部ウォレット連携など）は Human-in-the-Loop（HITL）境界を伴うため、テスト容易性を後回しにすると自動テストが手動 QA へ退行しデプロイ速度を阻害する。高いセキュリティ保証とマシン速度のデプロイ速度を両立するため、実装は次の 3 原則を必須とする。
+
+1. **機能実装に先立つテストファースト代替機構**: HITL または外部 IdP 境界を新設・変更する際は、実装に先立って CI 上で無人で決定的に実行できる代替テスト機構（WebDriver/CDP 仮想認証器、テスト鍵を用いた一時合成 OIDC IdP、決定的なローカルポリシー／ウォレットエミュレータ等）を用意し、人間のクリック操作や個人・本番 IdP アカウントなしで E2E 検証が完結する設計とする。
+2. **本番バイパス禁止の不変条件（Zero Production Bypass）**: 代替機構はプロトコル層・仮想デバイス層・隔離テスト環境層で注入し、**本番と同一の暗号署名検証・トークン検証・認可ポリシー評価コードパス** をそのまま実行する。本番到達可能な認証スキップフラグ（`SKIP_AUTH=true` 等）、テスト用バイパス HTTP ヘッダ、署名・MFA 検証の無効化、ハードコードされたテスト認証情報の混入は厳禁とする。
+3. **認定ゲート境界の明示的分離**: 仮想認証器や合成 IdP による自動 E2E は、全 PR・全デプロイにおけるプロトコル整合性・UI 遷移・認可不変条件・回帰の検証を担うが、実機ハードウェア鍵（物理 FIDO2 AAL3 鍵、対象 OS 固有の WebAuthn PRF 等）や本番外部 IdP 連携・失効挙動の実機認定ゲートの代替として混同してはならない。実機・実 IdP 認定は初回リリースおよび認証基盤の大型変更時の独立ゲートとして分離運用する。
+
 ```sh title="標準ローカル検証コマンド群（Rust プロファイル例）"
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
@@ -243,10 +251,15 @@ cargo check --locked --target wasm32-unknown-unknown --lib
 メモリ安全・サニタイズ・署名検証・[CDR]{.index} 無害化の各セキュリティ境界には、敵対的入力を含む回帰テストまたはファジングコーパスを必ず追加し、CI で毎回実行しなければならない。
 :::
 
+:::requirement{id=SEC-CODE-08 title="HITL・IdP 境界のテストファースト代替機構と本番バイパス禁止" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=services profile=all}
+Human-in-the-Loop（HITL）または外部 IdP 境界（WebAuthn/Passkey 認証、OIDC 連携、端末健全性検査、人間承認・同意 UI、ボット対策チャレンジ等）を導入する機能は、自動 E2E テストを無人で実行できるよう、プロトコル層または仮想デバイス層で動作する決定的な CI 実行可能代替機構をテストファーストで設計・整備しなければならない。代替機構は本番と同一の検証・認可コードパスを実行するものとし、本番到達可能なバイパスフラグ、署名検証無効化、ハードコードされたテスト認証情報を導入してはならない。合成・仮想自動 E2E の結果は、実機ハードウェアおよび実 IdP 認定ゲートと明確に区別して記録しなければならない。
+:::
+
 ## 4.6 実装例（Sorane Stack）
 
 :::informative[実装例（非規範）: Sorane Stack のセキュアコーディング実践]
 - `sorane-xml` / `sorane-pdf` / `sorane-trust` / `sorane-mark`: 全クレートで `#![forbid(unsafe_code)]`・Sans-IO・Wasm ビルド互換を維持している。
 - `sorane-mark`: `tests/v1_adversarial_fuzz.rs` や `tests/security_and_robustness.rs` で敵対的入力を CI 検証している。
+- `mikaki`: Playwright と Chromium CDP `WebAuthn.addVirtualAuthenticator` および一時合成 OIDC IdP ハーネスを使い、使い捨てのローカル `workerd` D1/R2 上で Passkey・OIDC の E2E テストを完全自動化する一方、実機 PRF および物理認証器の認定ゲートは別枠で管理している。
 - `soraneSend`: 主要暗号プロトコルの状態遷移・安全性に Lean 4 形式検証モデルを併用している。
 :::

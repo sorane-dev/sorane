@@ -67,6 +67,8 @@ human -> fork: "revoke token"
 | `CODE-TEST-02` | Automated SemVer and Draft 2020-12 JSON Schema contract tests | `SEC-CODE-02` |
 | `CODE-TEST-03` | Negative authorization attack matrix for Tier 1 services | `SEC-REM-06` |
 | `CODE-TEST-04` | Synthetic fixtures and `set -euo pipefail` enforcement | `SEC-SC-07` |
+| `CODE-TEST-05` | Test-first HITL/IdP substitutes with zero production bypass | `SEC-CODE-08` |
+| `CODE-TEST-06` | Unattended E2E and post-deploy synthetic smoke gates | `SEC-REM-07` |
 | `CODE-CI-01` | SHA-pinned actions, minimal permissions, locked builds | `SEC-SC-03` |
 | `CODE-CI-02` | Gitleaks, zizmor, OSV-Scanner with expiring exact exceptions | `SEC-SC-05` |
 | `CODE-CI-03` | OIDC Trusted Publishing, CycloneDX BOMs, SLSA L3 provenance | `SEC-SC-01` |

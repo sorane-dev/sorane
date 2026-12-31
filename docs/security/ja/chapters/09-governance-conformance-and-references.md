@@ -133,7 +133,7 @@ s3 -> s1: "脅威・設計見直し還流"
 | `DLV-09` | 設計 | 監査ログ設計書（必須種別・UTC 同期・WORM 転送先） | Markdown / IaC | 設計時・構成変更時 | SecOps / 3 年 |
 | `DLV-10` | 開発・検証 | 静的解析・セキュリティ Lint レポート | SARIF 2.1.0 | 全 PR / リリース時 | CI/CD / 1 年 |
 | `DLV-11` | 開発・検証 | IaC 静的セキュリティ検査結果 | SARIF / JSON | 全 IaC 変更時 | SRE / 1 年 |
-| `DLV-12` | 開発・検証 | 敵対的ファズ・回帰テスト・FEEL 決定表検証結果 | JSON / ログ | 全 PR / リリース時 | Developer / 1 年 |
+| `DLV-12` | 開発・検証 | 敵対的ファズ・自動 E2E・回帰テスト・FEEL 決定表検証結果 | JSON / ログ | 全 PR / リリース時 | Developer / 1 年 |
 | `DLV-13` | 開発・検証 | 第三者脆弱性診断報告書・**再診断（リテスト）合格書** | PDF / SARIF | 初回公開前・年次 | Security Lead / 3 年 |
 | `DLV-14` | リリース | **SBOM**（ソフトウェア部品表） | CycloneDX 1.6 JSON | 全リリース | Release Eng / 3 年 |
 | `DLV-15` | リリース | **CBOM**（暗号資産表・PQC 移行期限付き） | CycloneDX 1.6 JSON | 全リリース・暗号変更 | Crypto Owner / 3 年 |
@@ -155,8 +155,8 @@ s3 -> s1: "脅威・設計見直し還流"
 | 第1章 基本原則 | `SEC-ARCH-01..04` | ゼロアップロード、コンテンツ非実行、E2EE 平文非保持、Dead API 7日撤去 | CSP 監査・DPIA・API 台帳 |
 | 第2章 データ管理 | `SEC-DATA-01..06` | データ最小化、情報資産台帳棚卸し、4区分＋TLPラベル、TTL 自動失効、Crypto-Shredding、シャドーデータ突合 | `DLV-07`・`DLV-23` |
 | 第3章 システム構築・IAM | `SEC-SYS-01..14` | Strict-CSP/SRI、MFA/鍵レス、隔離フォーク、CDR、硬化コンテナ、Confidential Computing、IAL/AAL/FAL、RFC 9700/DPoP/TTL、ZSP/JIT/SoD/Break-Glass、端末健全性、DS-310、WORM 監査ログ、CRSA・リストア訓練 | `DLV-02,04,08,09,20,21` |
-| 第4章 セキュア実装 | `SEC-CODE-01..07` | メモリ安全・静的解析ゼロ警告、パニック回避、Sans-IO、パーサ上限・XXE拒否、ログ自動マスク、パス封じ込め/SSRF防御、敵対的ファジング | `DLV-10,12` |
-| 第5章 診断・AI 修正 | `SEC-REM-01..06` | Sigma 振る舞い検知、AI パッチ 4 重検証ゲート、本番隔離＆即時失効、MTTR/CRA 期限、FEEL 決定表検証、定期脆弱性診断＆再診断 | `DLV-12,13,22` |
+| 第4章 セキュア実装 | `SEC-CODE-01..08` | メモリ安全・静的解析ゼロ警告、パニック回避、Sans-IO、パーサ上限・XXE拒否、ログ自動マスク、パス封じ込め/SSRF防御、敵対的ファジング、HITL/IdP テストファースト代替（本番バイパス禁止） | `DLV-10,12` |
+| 第5章 診断・AI 修正 | `SEC-REM-01..07` | Sigma 振る舞い検知、AI パッチ 4 重検証ゲート、本番隔離＆即時失効、MTTR/CRA 期限、FEEL 決定表検証、定期脆弱性診断＆再診断、完全自動 E2E・デプロイ後スモーク検証 | `DLV-12,13,22` |
 | 第6章 AI 統治 | `SEC-AI-01..06` | 非信頼データ分離、MCP 最小権限、エディション適用後 RAG、実行上限＆キルスイッチ、AI BOM、高リスク審査・ZDR・入力禁止 | `DLV-03,16` |
 | 第7章 サプライチェーン | `SEC-SC-01..07` | SLSA L3 独立来歴、耐量子リリース署名、CI SHA 固定、ロックビルド・ライセンス隔離、SBOM/CBOM/VEX、Viewer SRI 検証、IaC 検査・CI Egress・本番 PII 禁止 | `DLV-11,14,15,17,18,19` |
 | 第8章 暗号アジリティー | `SEC-PQC-01..08` | ハイブリッド KEM・併存ラップ禁止、識別子固定、多数学基盤予備、CBOM ドリフト、整合性/PKI 分離、3段階サンセット、暗号抽象化・ハードコード禁止、鍵用途分離・切替訓練 | `DLV-15,19`・付録 B |
@@ -204,12 +204,24 @@ requirements:
     owner: core
     decisions: ["04-secure-coding-standard.md#sec-code-01"]
     tests: [".github/workflows/ci.yml"]
+  - id: SEC-CODE-08
+    title: HITL・IdP 境界のテストファースト代替機構と本番バイパス禁止
+    status: verified
+    owner: services
+    decisions: ["04-secure-coding-standard.md#sec-code-08"]
+    tests: ["virtual authenticator & synthetic IdP E2E suites"]
   - id: SEC-REM-05
     title: FEEL トリアージ決定表の自動検証
     status: verified
     owner: governance
     decisions: ["05-ai-agile-remediation.md#dt-vuln-triage"]
     tests: ["verify-decisions-json gate"]
+  - id: SEC-REM-07
+    title: デプロイ前完全自動 E2E とデプロイ後合成スモーク検証
+    status: verified
+    owner: operations
+    decisions: ["05-ai-agile-remediation.md#sec-rem-07"]
+    tests: ["unattended pre-deploy E2E & post-deploy smoke rollback gate"]
   - id: SEC-SC-01
     title: SLSA v1.1 Build L3 独立 Observer 署名
     status: in-progress

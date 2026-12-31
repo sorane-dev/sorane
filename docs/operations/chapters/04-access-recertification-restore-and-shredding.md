@@ -108,7 +108,7 @@ Because encrypted records may reside across distributed object storage, edge rep
 | `DLV-19` (VEX & Trust Anchors) | Chapters 1, 2 | `OPS-IR-04`, `OPS-CRYPTO-04` | `SEC-REM-04`, `SEC-PQC-05` |
 | `DLV-20` (Restore & RTO Drill) | Chapter 4 | `OPS-RES-01`, `OPS-GOV-01` | `SEC-SYS-14`, `SEC-GOV-06` |
 | `DLV-21` (Recert & Break-Glass) | Chapter 4 | `OPS-ACC-01`, `OPS-GOV-01` | `SEC-SYS-10`, `SEC-GOV-06` |
-| `DLV-22` (Incident & 42m Drill) | Chapter 1 | `OPS-IR-01`..`05` | `SEC-REM-01`, `SEC-REM-02`, `SEC-REM-04`, `SEC-AI-04`, `SEC-GOV-04` |
+| `DLV-22` (Incident & 42m Drill) | Chapter 1 | `OPS-IR-01`..`06` | `SEC-REM-01`, `SEC-REM-02`, `SEC-REM-04`, `SEC-REM-07`, `SEC-AI-04`, `SEC-GOV-04` |
 | `DLV-23` (Crypto-Shred Receipt) | Chapter 4 | `OPS-SHRED-01`, `OPS-GOV-01` | `SEC-DATA-05`, `SEC-GOV-06` |
 
 ## 4.6 Chapter 4 Normative Requirements

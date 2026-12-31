@@ -133,7 +133,7 @@ The following catalog defines the design documents, infrastructure diagrams, reg
 | `DLV-09` | Design | Audit Logging Design Specification (mandatory events, UTC sync, WORM sink) | Markdown / IaC | Design / configuration change | SecOps / 3 years |
 | `DLV-10` | Build & Verification | Static Analysis and Security Lint Report | SARIF 2.1.0 | Every PR / release | CI/CD / 1 year |
 | `DLV-11` | Build & Verification | IaC Static Security Inspection Results | SARIF / JSON | Every IaC change | SRE / 1 year |
-| `DLV-12` | Build & Verification | Adversarial Fuzzing, Regression Test, and FEEL Decision Table Verification Results | JSON / Logs | Every PR / release | Developer / 1 year |
+| `DLV-12` | Build & Verification | Adversarial Fuzzing, Automated E2E, Regression Test, and FEEL Decision Table Verification Results | JSON / Logs | Every PR / release | Developer / 1 year |
 | `DLV-13` | Build & Verification | Third-Party Vulnerability Assessment Report & **Passing Retest Certificate** | PDF / SARIF | Pre-launch / annually | Security Lead / 3 years |
 | `DLV-14` | Release | **SBOM** (Software Bill of Materials) | CycloneDX 1.6 JSON | Every release | Release Eng / 3 years |
 | `DLV-15` | Release | **CBOM** (Cryptography Bill of Materials, with PQC migration deadlines) | CycloneDX 1.6 JSON | Every release / crypto change | Crypto Owner / 3 years |
@@ -155,8 +155,8 @@ The table below summarizes all normative requirements across this guideline by d
 | Chapter 1: Foundations | `SEC-ARCH-01..04` | Zero-Upload, non-execution of content, zero server-side E2EE plaintext, 7-day Dead API removal | CSP audit, DPIA, API inventory |
 | Chapter 2: Data Management | `SEC-DATA-01..06` | Data minimization, asset register inventory, 4-tier classification + TLP labels, automated TTL expiry, Crypto-Shredding, shadow data reconciliation | `DLV-07`, `DLV-23` |
 | Chapter 3: System Building & IAM | `SEC-SYS-01..14` | Strict-CSP/SRI, phishing-resistant MFA/keyless auth, isolated forks, CDR, hardened containers, Confidential Computing, IAL/AAL/FAL, RFC 9700/DPoP/TTL, ZSP/JIT/SoD/Break-Glass, device posture, DS-310, WORM audit logs, CRSA & restore drills | `DLV-02,04,08,09,20,21` |
-| Chapter 4: Secure Coding | `SEC-CODE-01..07` | Memory safety & zero static analysis warnings, panic avoidance, Sans-IO, parser limits & XXE rejection, automatic log redaction, path confinement/SSRF defense, adversarial fuzzing | `DLV-10,12` |
-| Chapter 5: Assessment & AI Remediation | `SEC-REM-01..06` | Sigma behavioral detection, 4-stage AI patch verification gate, production isolation & immediate revocation, MTTR/CRA deadlines, FEEL decision table verification, periodic pentesting & retesting | `DLV-12,13,22` |
+| Chapter 4: Secure Coding | `SEC-CODE-01..08` | Memory safety & zero static analysis warnings, panic avoidance, Sans-IO, parser limits & XXE rejection, automatic log redaction, path confinement/SSRF defense, adversarial fuzzing, test-first HITL/IdP substitutes (zero prod bypass) | `DLV-10,12` |
+| Chapter 5: Assessment & AI Remediation | `SEC-REM-01..07` | Sigma behavioral detection, 4-stage AI patch verification gate, production isolation & immediate revocation, MTTR/CRA deadlines, FEEL decision table verification, periodic pentesting & retesting, fully automated E2E & post-deploy smoke | `DLV-12,13,22` |
 | Chapter 6: Agentic AI Governance | `SEC-AI-01..06` | Untrusted data isolation, MCP least privilege, post-edition RAG, execution budgets & kill switches, AI BOM, high-risk review/ZDR/input restrictions | `DLV-03,16` |
 | Chapter 7: Supply Chain Security | `SEC-SC-01..07` | SLSA L3 independent provenance, post-quantum release signing, CI SHA pinning, locked builds & license isolation, SBOM/CBOM/VEX, Viewer SRI verification, IaC checks / CI egress / no production PII | `DLV-11,14,15,17,18,19` |
 | Chapter 8: Crypto-Agility | `SEC-PQC-01..08` | Hybrid KEM & no co-resident classical wrapping, fixed algorithm identifiers, multi-math backups, CBOM drift gating, integrity/PKI separation, 3-stage sunset, crypto abstraction / no hardcoding, key usage separation & failover drills | `DLV-15,19`, Appendix B |
@@ -204,12 +204,24 @@ requirements:
     owner: core
     decisions: ["04-secure-coding-standard.md#sec-code-01"]
     tests: [".github/workflows/ci.yml"]
+  - id: SEC-CODE-08
+    title: Test-first HITL/IdP substitutes with zero production bypass
+    status: verified
+    owner: services
+    decisions: ["04-secure-coding-standard.md#sec-code-08"]
+    tests: ["virtual authenticator & synthetic IdP E2E suites"]
   - id: SEC-REM-05
     title: Automated verification of FEEL triage decision tables
     status: verified
     owner: governance
     decisions: ["05-ai-agile-remediation.md#dt-vuln-triage"]
     tests: ["verify-decisions-json gate"]
+  - id: SEC-REM-07
+    title: Fully automated pre-deploy E2E and post-deploy synthetic smoke verification
+    status: verified
+    owner: operations
+    decisions: ["05-ai-agile-remediation.md#sec-rem-07"]
+    tests: ["unattended pre-deploy E2E & post-deploy smoke rollback gate"]
   - id: SEC-SC-01
     title: SLSA v1.1 Build L3 independent Observer signing
     status: in-progress
