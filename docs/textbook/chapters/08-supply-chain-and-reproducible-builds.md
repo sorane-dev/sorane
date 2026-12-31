@@ -188,7 +188,7 @@ confidence-threshold = 0.8
 
 ### 再現可能ビルド（Reproducible Builds）と現実的な割り切り
 
-**[[term:reproducible-builds]]** とは、「同じソース・同じロック済み依存・同じビルド環境から、独立した誰がビルドしても**ビット単位でまったく同じバイナリ（同一ハッシュ）**が生成される」性質です。これを実現するには、タイムスタンプの埋め込みを `SOURCE_DATE_EPOCH` で固定し、ビルドディレクトリ絶対パスの埋め込みを除去（Rust なら `--remap-path-prefix` 等）し、ファイル並び順とツールチェーン版数を固定します。
+**[[term:reproducible-builds]]** とは、「同じソース・同じロック済み依存・同じビルド環境から、独立した誰がビルドしても**ビット単位でまったく同じバイナリ**（同一ハッシュ）が生成される」性質です。これを実現するには、タイムスタンプの埋め込みを `SOURCE_DATE_EPOCH` で固定し、ビルドディレクトリ絶対パスの埋め込みを除去（Rust なら `--remap-path-prefix` 等）し、ファイル並び順とツールチェーン版数を固定します。
 
 もちろん、すべての巨大アプリケーションや GPU バイナリで初日から 100% の再現可能性を達成するのは容易ではありません。実務では **Tier 1 / Tier 2 の検証器・署名 CLI・Wasm モジュール**など「信頼の根幹にある小さなコア成果物」から再現可能ビルドを徹底し、独立した 2 環境で同じ SHA-384 ハッシュが出ることをリリース確認に組み込むのが現実的な落とし所です。
 
@@ -259,7 +259,10 @@ node scripts/release-pqc-sign.mjs verify \
 自組織で最も重要なリポジトリのリリースワークフローを開き、次の 4 つを点検してください。(1) 可変タグ（`@v4` や `@main`）で参照されている外部 Action や未ピン留めイメージは何個ありますか？ (2) `pull_request_target` や `${{ github.event... }}` の直接シェル展開というスクリプト注入経路はありませんか？ (3) もし依存パッケージの `build.rs` や `postinstall` に悪意あるコードが紛れ込んだ場合、リリース署名鍵や本番デプロイ権限へ到達できてしまいますか？ (4) 昨日リリースされた成果物が、どのコミット・どのワークフローから作られたかを**暗号学的に検証**するコマンドを手順書に書けますか？
 :::
 
-## 8.7 規範リファレンス
+## 8.7 参考文献・関連標準
 
-- [`SORANE-SEC-GL` 第7章 サプライチェーン保全]({{sec_gl_url}})
-- [`SORANE-CODE` 第5章 CI/CD ハードニング・セキュリティスキャナ・サプライチェーン実践]({{code_url}})
+- SLSA（Supply-chain Levels for Software Artifacts）v1.1 Specification
+- in-toto Attestation Framework
+- Reproducible Builds（`SOURCE_DATE_EPOCH` / 再現可能ビルド指針）
+- CycloneDX 1.6（SBOM / CBOM）・OASIS CSAF 2.0（VEX）
+- GitHub Actions Security Hardening Guide / `zizmor` / OSV-Scanner / `cargo deny`

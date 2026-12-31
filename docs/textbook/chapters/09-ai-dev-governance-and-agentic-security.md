@@ -10,7 +10,7 @@ status: living
 # 第9章 AI 駆動開発の統治と Agentic AI システムのセキュリティ
 
 :::lead
-現場で AI セキュリティの議論が混乱しやすい最大の理由は、**「(A) AI を使って安全にソフトウェアを開発する話」**と、**「(B) プロダクトや業務に AI / 自律エージェントを組み込んだときにそれを守る話」**が一緒くたに語られているからです。本章ではこの 2 つを明確に分離して整理します。前半で開発プロセスの統治（`AGENTS.md`・隔離実行・データ衛生）を、後半で Agentic AI システムの防御（Prompt Injection・[[term:rag]]・OWASP Agentic Top 10・最小権限 [[term:mcp]]・[[term:a2a]]）を徹底的に掘り下げます。
+現場で AI セキュリティの議論が混乱しやすい最大の理由は、「 **(A) AI を使って安全にソフトウェアを開発する話** 」と、「 **(B) プロダクトや業務に AI / 自律エージェントを組み込んだときにそれを守る話** 」が一緒くたに語られているからです。本章ではこの 2 つを明確に分離して整理します。前半で開発プロセスの統治（`AGENTS.md`・隔離実行・データ衛生）を、後半で Agentic AI システムの防御（Prompt Injection・[[term:rag]]・OWASP Agentic Top 10・最小権限 [[term:mcp]]・[[term:a2a]]）を徹底的に掘り下げます。
 :::
 
 ## 9.1 事故シナリオ：「親切な自律エージェント」が PDF の 1 行で暴走するまで
@@ -119,7 +119,7 @@ export async function searchAuthorizedChunks(
 
 ## 9.4 OWASP Agentic Top 10（`ASI01–ASI10`）への 5 層防御アーキテクチャ
 
-テキストを返すだけのチャットボットと違い、自律エージェントは「外部ツールを呼び出し、状態を書き換え、別エージェントへ再委譲し、ループで反復する」能力を持ちます。OWASP が整理する Agentic AI 特有の 10 大リスク（`ASI01–ASI10`）に対して、Sorane では次の **5 層防御** を標準構造として適用します。
+テキストを返すだけのチャットボットと違い、自律エージェントは「外部ツールを呼び出し、状態を書き換え、別エージェントへ再委譲し、ループで反復する」能力を持ちます。OWASP が整理する Agentic AI 特有の 10 大リスク（`ASI01–ASI10`）に対して、本書では次の **5 層防御** を標準構造として適用します。
 
 ```d2 alt="非信頼文書をCDRと非実行IRで分離しTLPとACLフィルタを通す層1、隔離コンテナやWasmと予算上限で囲む層2、最小権限MCPとA2A認証とAuthZEN認可を強制する層3、短命トークン隔離ワークスペースと人間資格分離の層4、Passkey HITL承認とKill-on-AnomalyとWORM監査ログの層5へとつながる5層防御図" caption="図 9.1 自律 AI エージェントの 5 層防御アーキテクチャ"
 direction: down
@@ -247,10 +247,13 @@ export async function handleDocumentLint(
 - [ ] **A2A 連携**: 署名済み Agent Card 検証と **[[term:token-exchange]]** による権限縮小が行われているか。
 
 :::informative[設計演習 9.1：PR 監査エージェントと社内 RAG ヘルプデスクの境界設計]
-次の 2 つを明確に切り分けて設計してください。(1) **開発支援 AI（PR 差分を読み、セキュリティ指摘をコメントし、修正パッチを提案するエージェント）**に渡してよい最小限の [[term:mcp]] ツール 3 つと絶対に渡してはいけない権限 3 つ、およびテスト弱体化・間接注入への防御層。(2) **プロダクト AI（全社員が質問できる社内 RAG ヘルプデスク）**に役員限定 PDF と一般公開 FAQ が混在している場合、間接 [[term:prompt-injection]] や質問の言い換えによって役員情報が漏れないための検索前 ACL 設計と負例テスト 2 件。
+次の 2 つを明確に切り分けて設計してください。(1) **開発支援 AI**（PR 差分を読み、セキュリティ指摘をコメントし、修正パッチを提案するエージェント）に渡してよい最小限の [[term:mcp]] ツール 3 つと絶対に渡してはいけない権限 3 つ、およびテスト弱体化・間接注入への防御層。(2) **プロダクト AI**（全社員が質問できる社内 RAG ヘルプデスク）に役員限定 PDF と一般公開 FAQ が混在している場合、間接 [[term:prompt-injection]] や質問の言い換えによって役員情報が漏れないための検索前 ACL 設計と負例テスト 2 件。
 :::
 
-## 9.7 規範リファレンス
+## 9.7 参考文献・関連標準
 
-- [`SORANE-SEC-GL` 第6章 Agentic AI セキュリティと統治]({{sec_gl_url}})
-- [`SORANE-CODE` 第6章 AI 支援開発・`AGENTS.md` 標準・レビューゲート]({{code_url}})
+- OWASP Top 10 for LLM Applications & OWASP Agentic AI Security（`ASI01–ASI10`）
+- Model Context Protocol（MCP）Specification & Security Best Practices
+- Agent2Agent（A2A）Protocol Specification
+- CycloneDX 1.6 ML-BOM（AI BOM）
+- NIST AI Risk Management Framework（AI RMF 1.0）

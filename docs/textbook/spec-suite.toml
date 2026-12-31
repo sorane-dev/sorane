@@ -75,10 +75,11 @@ chapters = [
 
 [[spec-suite.components]]
 id = "appendix"
-title = "付録 実践チェックリスト・演習解答・テンプレート集"
+title = "付録 実践チェックリスト・演習解答・テンプレート・基準シート"
 root = "."
 chapters = [
   "chapters/90-vendor-review-checklist.md",
   "chapters/91-exercise-solutions.md",
   "chapters/92-ready-to-use-templates.md",
+  "chapters/93-parameter-baseline.md",
 ]
