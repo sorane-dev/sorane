@@ -1,0 +1,52 @@
+mikaki:
+  title: "mikaki"
+  description: "Sorane Layer 1 unified Passkey/WebAuthn, OIDC, AuthZEN consent, and client-encrypted Owner Vault identity plane (auth.mikaki.org)"
+  href: "https://github.com/sorane-dev/mikaki"
+dpop:
+  title: "DPoP"
+  description: "Demonstrating Proof of Possession (RFC 9449): sender-constrained OAuth 2.0 tokens cryptographically bound to a client key pair"
+  href: "https://www.rfc-editor.org/rfc/rfc9449"
+authzen:
+  title: "AuthZEN"
+  description: "OpenID AuthZEN externalized authorization evaluation protocol used with OPA Rego/Cedar policies and interactive human consent"
+  href: "https://openid.net/wg/authzen/"
+owner-vault:
+  title: "Owner Vault"
+  description: "Client-side AEAD encrypted personal credential and claim store keyed from device-bound Passkeys in mikaki"
+  href: "https://github.com/sorane-dev/mikaki"
+okfc:
+  title: "OKFC"
+  description: "Open Knowledge Format Container: portable SQLite + FTS5 knowledge archive (Schema 1) built by sites and read by sorane-okfc"
+  href: "https://github.com/sorane-dev/okfc"
+cose-sign1:
+  title: "COSE_Sign1"
+  description: "CBOR Object Signing and Encryption single-signer structure (RFC 9052) used by send to sign ProcedurePortalV1 and SpotFormV2 bundles"
+  href: "https://www.rfc-editor.org/rfc/rfc9052"
+did-jwk:
+  title: "did:jwk"
+  description: "Self-contained Decentralized Identifier encoding a JSON Web Key for organizer verification without a centralized registry"
+  href: "https://github.com/quartzjer/did-jwk"
+artifacts:
+  title: "Cloudflare Artifacts"
+  description: "Git-compatible versioned Worker binding (env.ARTIFACTS) supplying isolated forks, short-lived tokens, and push event hooks"
+  href: "https://developers.cloudflare.com/"
+sans-io:
+  title: "Sans-IO"
+  description: "Library architecture isolating pure protocol/parsing state machines from network, filesystem, clock, and OS randomness I/O"
+  href: "https://sorane.dev/coding-practice/implementation/chapters/02-rust-core-practice.html"
+cdr:
+  title: "CDR"
+  description: "Content Disarm and Reconstruction: static stripping of active scripts, macros, and dangerous constructs before downstream rendering"
+  href: "https://sorane.dev/security/engineering/chapters/04-secure-coding-standard.html"
+strict-csp:
+  title: "Strict-CSP"
+  description: "Content-Security-Policy disallowing unsafe-inline, unsafe-eval, and object-src across web surfaces"
+  href: "https://web.dev/articles/strict-csp"
+ivs:
+  title: "IVS"
+  description: "Unicode Ideographic Variation Sequence distinguishing administrative standard Japanese kanji glyph variants"
+  href: "https://www.unicode.org/ivd/"
+bunsen-font:
+  title: "Bunsen Typefaces"
+  description: "Sorane open-source Japanese administrative standard typefaces (Bunsen Mincho / Bunsen Gothic) produced by sorane-dev/moji"
+  href: "https://github.com/sorane-dev/moji"

@@ -1,0 +1,52 @@
+[spec-suite]
+id = "SORANE-MARK-GUIDE"
+title = "Sorane Markdown & Spec-Suite Reference"
+version = "0.1.0-draft"
+status = "draft"
+lang = "en"
+author = "Sorane Engineering Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "Table of Contents"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Markdown & Spec-Suite Reference Specification IR"]
+
+[[spec-suite.components]]
+id = "syntax"
+title = "Part 1: Markdown Syntax, Inline Markup & Layout"
+root = "."
+chapters = [
+  "chapters/01-syntax-and-inline.md",
+]
+
+[[spec-suite.components]]
+id = "spec-suite"
+title = "Part 2: Spec Suites, Normative Authoring & Typesetting"
+root = "."
+chapters = [
+  "chapters/02-spec-suite-and-normative-authoring.md",
+]
+
+[[spec-suite.components]]
+id = "fences"
+title = "Part 3: Diagrams, Specification Fences & Catalog"
+root = "."
+chapters = [
+  "chapters/03-diagrams-fences-and-catalog.md",
+]
+
+[[spec-suite.components]]
+id = "tooling"
+title = "Part 4: CLI, LSP, Preview, Wasm & Lint Rules"
+root = "."
+chapters = [
+  "chapters/04-lint-rules-and-tooling.md",
+]

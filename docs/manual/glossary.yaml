@@ -1,27 +1,56 @@
 sans-io:
-  title: "Sans-IO — 外部 I/O をクレート内部に持たず呼び出し側から注入させる設計"
+  title: "Sans-IO"
+  description: "Architecture pattern that keeps network, filesystem, wall-clock, and OS randomness I/O outside core crates so callers inject them explicitly."
   href: "https://sorane.dev/manual/overview/chapters/01-introduction.html"
 cdr:
-  title: "CDR (Content Disarm & Reconstruction) — 危険要素の静的除去・再構築"
+  title: "CDR (Content Disarm and Reconstruction)"
+  description: "Static removal of active scripts, external entity references, and unsafe document constructs followed by clean reconstruction."
   href: "https://sorane.dev/manual/xml/chapters/05-api-xml.html"
 pades:
-  title: "PAdES (ETSI EN 319 142) — PDF 長期署名形式"
+  title: "PAdES (ETSI EN 319 142)"
+  description: "PDF Advanced Electronic Signatures profile supporting B-B, B-T, B-LT, and B-LTA long-term validation."
   href: "https://www.etsi.org/standards"
 xades:
-  title: "XAdES (ETSI EN 319 132) — XML 拡張電子署名形式"
+  title: "XAdES (ETSI EN 319 132)"
+  description: "XML Advanced Electronic Signatures profile layered on W3C XML Signature."
   href: "https://www.etsi.org/standards"
 cades:
-  title: "CAdES (ETSI EN 319 122) — CMS ベース電子署名形式"
+  title: "CAdES (ETSI EN 319 122)"
+  description: "CMS Advanced Electronic Signatures profile for detached and attached binary signatures."
   href: "https://www.etsi.org/standards"
+jades:
+  title: "JAdES (ETSI TS 119 182)"
+  description: "JSON Advanced Electronic Signatures profile built on JWS with X.509 certificate chains."
+  href: "https://www.etsi.org/standards"
+lote:
+  title: "LoTE (ETSI TS 119 602)"
+  description: "List of Trusted Entities JSON trust-list format signed with JAdES."
+  href: "https://www.etsi.org/standards"
+strict-csp:
+  title: "Strict-CSP"
+  description: "Content-Security-Policy disallowing unsafe-inline and unsafe-eval in browser viewers and web applications."
+  href: "https://web.dev/articles/strict-csp"
+sri:
+  title: "Subresource Integrity (SHA-384 SRI)"
+  description: "Cryptographic digest verification (sha384-...) enforcing exact byte authenticity of WebAssembly binaries and static assets."
+  href: "https://www.w3.org/TR/SRI/"
 okfc:
-  title: "OKFC (SQLite + FTS5) — Open Knowledge Format Container"
+  title: "OKFC (Open Knowledge Format Container)"
+  description: "Portable SQLite + FTS5 knowledge archive packaging concepts, sources, verifications, and full-text search indexes."
   href: "https://github.com/sorane-dev/okfc"
 ivs:
-  title: "IVS (Ideographic Variation Sequence / UTS #37)"
+  title: "IVS (Ideographic Variation Sequence)"
+  description: "Unicode UTS #37 base character plus variation selector pair identifying an exact kanji glyph variant."
   href: "https://www.unicode.org/reports/tr37/"
 cloudflare-artifacts:
-  title: "Cloudflare Artifacts — Git 互換バージョン管理ストレージ"
+  title: "Cloudflare Artifacts"
+  description: "Git-compatible versioned Worker storage binding (env.ARTIFACTS) providing isolated forks, scoped tokens, and push event hooks."
   href: "https://developers.cloudflare.com/"
 webpub:
-  title: "WebPub — publication.json ベースの多章出版バンドル"
+  title: "WebPub"
+  description: "Multi-chapter publication bundle anchored by a W3C / Vivliostyle publication.json manifest."
   href: "https://www.w3.org/TR/pub-manifest/"
+mcp:
+  title: "Model Context Protocol (MCP)"
+  description: "JSON-RPC 2.0 protocol for exposing structured workspace, auditing, linting, and verification tools to AI agents."
+  href: "https://modelcontextprotocol.io/"

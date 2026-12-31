@@ -216,8 +216,16 @@ def main() -> int:
 
     # Subordinate specifications traceability
     valid_parents = set(en_sec["reqs"]) | en_sec["pols"]
-    for name, sdir in (("SORANE-ARCH", ARCH_DIR), ("SORANE-CODE", CODE_DIR)):
+    subordinate_suites = [
+        ("SORANE-ARCH", ARCH_DIR),
+        ("SORANE-CODE", CODE_DIR),
+        ("SORANE-OPS", REPO_ROOT / "docs" / "operations"),
+        ("SORANE-INTEGRATION", REPO_ROOT / "docs" / "integration"),
+    ]
+    sub_counts: dict[str, int] = {}
+    for name, sdir in subordinate_suites:
         sub = scan_chapters(sdir / "chapters")
+        sub_counts[name] = len(sub["reqs"])
         if sub["dup_reqs"]:
             errors.append(f"{name}: duplicate requirement IDs: {sub['dup_reqs']}")
         if not sub["reqs"]:
@@ -239,14 +247,13 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    arch_reqs = len(scan_chapters(ARCH_DIR / "chapters")["reqs"])
-    code_reqs = len(scan_chapters(CODE_DIR / "chapters")["reqs"])
+    counts_summary = ", ".join(f"{k}={v}" for k, v in sub_counts.items())
     print(
         f"OK: SORANE-SEC-GL EN/JA parity verified "
         f"({len(en_sec['reqs'])} requirements, {len(en_sec['pols'])} policies, "
         f"{len(en_sec['dlvs'])} deliverables, {len(en_sec['fig_nums'])} figures, "
         f"{len(en_slides)} slides); "
-        f"subordinate traceability verified (SORANE-ARCH={arch_reqs}, SORANE-CODE={code_reqs})."
+        f"subordinate traceability verified ({counts_summary})."
     )
     return 0
 

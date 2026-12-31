@@ -1,0 +1,27 @@
+sans-io:
+  title: "Sans-IO — 外部 I/O をクレート内部に持たず呼び出し側から注入させる設計"
+  href: "https://sorane.dev/manual/overview/chapters/01-introduction.html"
+cdr:
+  title: "CDR (Content Disarm & Reconstruction) — 危険要素の静的除去・再構築"
+  href: "https://sorane.dev/manual/xml/chapters/05-api-xml.html"
+pades:
+  title: "PAdES (ETSI EN 319 142) — PDF 長期署名形式"
+  href: "https://www.etsi.org/standards"
+xades:
+  title: "XAdES (ETSI EN 319 132) — XML 拡張電子署名形式"
+  href: "https://www.etsi.org/standards"
+cades:
+  title: "CAdES (ETSI EN 319 122) — CMS ベース電子署名形式"
+  href: "https://www.etsi.org/standards"
+okfc:
+  title: "OKFC (SQLite + FTS5) — Open Knowledge Format Container"
+  href: "https://github.com/sorane-dev/okfc"
+ivs:
+  title: "IVS (Ideographic Variation Sequence / UTS #37)"
+  href: "https://www.unicode.org/reports/tr37/"
+cloudflare-artifacts:
+  title: "Cloudflare Artifacts — Git 互換バージョン管理ストレージ"
+  href: "https://developers.cloudflare.com/"
+webpub:
+  title: "WebPub — publication.json ベースの多章出版バンドル"
+  href: "https://www.w3.org/TR/pub-manifest/"

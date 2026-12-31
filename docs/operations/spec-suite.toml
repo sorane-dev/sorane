@@ -1,0 +1,52 @@
+[spec-suite]
+id = "SORANE-OPS"
+title = "Sorane Security Operations & Assurance Runbooks"
+version = "0.1.0-draft"
+status = "draft"
+lang = "en"
+author = "Sorane Security Operations Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "Table of Contents"
+pdf_standard = "pdf-a3b-ua1"
+watermark = "DRAFT"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Sorane Security Operations Specification IR"]
+
+[[spec-suite.components]]
+id = "incident-response"
+title = "Part 1: Machine-Speed Incident Response & AI Remediation"
+root = "."
+chapters = [
+  "chapters/01-incident-response-42min.md",
+]
+
+[[spec-suite.components]]
+id = "crypto-ops"
+title = "Part 2: Cryptographic Rotation, CBOM & Trust Anchors"
+root = "."
+chapters = [
+  "chapters/02-crypto-rotation-and-trust-anchors.md",
+]
+
+[[spec-suite.components]]
+id = "release-assurance"
+title = "Part 3: Release Approval, SLSA L3 & Supply-Chain Evidence"
+root = "."
+chapters = [
+  "chapters/03-release-approval-and-slsa.md",
+]
+
+[[spec-suite.components]]
+id = "access-and-disposal"
+title = "Part 4: Access Recertification, Restore Drills & Crypto-Shredding"
+root = "."
+chapters = [
+  "chapters/04-access-recertification-restore-and-shredding.md",
+]
