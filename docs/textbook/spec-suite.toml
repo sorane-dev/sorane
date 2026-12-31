@@ -1,14 +1,14 @@
 [spec-suite]
 id = "SORANE-SEC-BOOK"
 title = "AI駆動型セキュア設計・開発の教科書"
-version = "2.0.0"
-status = "living"
+version = "1.0"
+status = "published"
 lang = "ja"
 author = "Sorane Security Architecture Working Group"
 size = "A5"
-margin = "15mm 12mm 16mm 12mm"
+margin = "16mm 13mm 17mm 13mm"
 writing_mode = "horizontal"
-spread = false
+spread = true
 toc = true
 toc_title = "目次"
 pdf_standard = "pdf-a3b-ua1"
@@ -19,16 +19,16 @@ attachments = ["spec-ir.json:application/json:Security Textbook Specification IR
 
 [[spec-suite.components]]
 id = "front-matter"
-title = "表紙・奥付"
+title = "表紙・扉"
 root = "."
 chapters = [
   "chapters/00-cover.md",
-  "chapters/00-colophon.md",
+  "chapters/00-title-page.md",
 ]
 
 [[spec-suite.components]]
 id = "preface"
-title = "第0章 はじめに"
+title = "序章"
 root = "."
 chapters = [
   "chapters/00-preface.md",
@@ -75,7 +75,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "appendix"
-title = "付録 実践チェックリスト・演習解答・テンプレート・基準シート・用語集"
+title = "付録"
 root = "."
 chapters = [
   "chapters/90-vendor-review-checklist.md",
@@ -83,4 +83,13 @@ chapters = [
   "chapters/92-ready-to-use-templates.md",
   "chapters/93-parameter-baseline.md",
   "chapters/94-glossary.md",
+]
+
+[[spec-suite.components]]
+id = "back-matter"
+title = "索引・奥付"
+root = "."
+chapters = [
+  "chapters/95-index.md",
+  "chapters/99-colophon.md",
 ]

@@ -15,9 +15,9 @@ DADS_THEME="${REPO_ROOT}/../mark/assets/themes/dads.yaml"
 DADS_TOKENS="${REPO_ROOT}/docs/security/dads-tokens.css"
 PRINT_CSS="${BOOK_DIR}/textbook-print.css"
 
-DOC_STATUS="${DOC_STATUS:-LIVING}"
-DOC_REVISION="${DOC_REVISION:-2.0.0}"
-DOC_VERSION="${DOC_VERSION:-${DOC_REVISION}}"
+DOC_STATUS="${DOC_STATUS:-PUBLISHED}"
+DOC_REVISION="${DOC_REVISION:-1.0}"
+DOC_VERSION="${DOC_VERSION:-第1版}"
 DOC_CLASSIFICATION="${DOC_CLASSIFICATION:-TLP:CLEAR / PUBLIC}"
 TLP_BANNER="${TLP_BANNER:-TLP:CLEAR}"
 if [[ -z "${DOC_WATERMARK+x}" ]]; then
@@ -39,7 +39,7 @@ if git -C "${REPO_ROOT}" rev-parse --short HEAD >/dev/null 2>&1; then
 else
   BUILD_COMMIT="nogit"
 fi
-FOOTER_TEXT="v${DOC_REVISION} | ${BUILD_DATE_JST} (${BUILD_COMMIT})"
+FOOTER_TEXT="SORANE-SEC-BOOK | ${DOC_VERSION} (${BUILD_DATE_JST})"
 
 if [[ -n "${SORANE_RENDER_BIN:-}" ]]; then
   RENDER_CMD=("${SORANE_RENDER_BIN}")
@@ -118,6 +118,12 @@ echo "[1/7] Building multi-chapter WebPub HTML + spec-ir.json (${DOC_STATUS}, bu
   --no-print-link-urls \
   --out-dir "${OUT_DIR}"
 
+if [[ -d "${BOOK_DIR}/assets" ]]; then
+  mkdir -p "${OUT_DIR}/assets" "${OUT_DIR}/front-matter/chapters/assets"
+  cp -f "${BOOK_DIR}/assets/"* "${OUT_DIR}/assets/"
+  cp -f "${BOOK_DIR}/assets/"* "${OUT_DIR}/front-matter/chapters/assets/"
+fi
+
 echo "[2/7] Generating glossary lint options..."
 python3 - "${GLOSSARY_FILE}" "${LINT_OPTIONS_FILE}" <<'PY'
 import json, re, sys
@@ -160,19 +166,38 @@ echo "[6/7] Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans CJK JP + DADS 
   --webpub \
   "${FONT_ARGS[@]}" \
   --page-size A5 \
-  --page-margin "15mm 12mm 16mm 12mm" \
+  --page-margin "16mm 13mm 17mm 13mm" \
+  --spread \
   --extra-css "${PRINT_CSS}" \
   --highlight \
+  --audit-glyphs \
+  --title "AI駆動型セキュア設計・開発の教科書" \
+  --author "Sorane Security Architecture Working Group" \
+  --lang ja \
   --pdf-standard pdf-a3b-ua1 \
   --attach "${OUT_DIR}/spec-ir.json:application/json:Security Textbook Specification IR" \
   -o "${OUT_DIR}/sorane-security-textbook.pdf" \
   "${OUT_DIR}"
+
+EPUB_COVER_ARGS=()
+if command -v pdftoppm >/dev/null 2>&1; then
+  if pdftoppm -png -r 200 -f 1 -l 1 -singlefile "${OUT_DIR}/sorane-security-textbook.pdf" "${OUT_DIR}/cover-epub" >/dev/null 2>&1 && [[ -f "${OUT_DIR}/cover-epub.png" ]]; then
+    EPUB_COVER_ARGS=(--cover "${OUT_DIR}/cover-epub.png")
+  fi
+elif [[ -f "${BOOK_DIR}/assets/cover-owl.png" ]]; then
+  EPUB_COVER_ARGS=(--cover "${BOOK_DIR}/assets/cover-owl.png")
+fi
 
 echo "[7/7] Building deterministic EPUB 3.3 via sorane-typeset..."
 "${TYPESET_CMD[@]}" \
   --webpub \
   --extra-css "${PRINT_CSS}" \
   --highlight \
+  --title "AI駆動型セキュア設計・開発の教科書" \
+  --author "Sorane Security Architecture Working Group" \
+  --publisher "SORANE BOOKS" \
+  --lang ja \
+  "${EPUB_COVER_ARGS[@]}" \
   -o "${OUT_DIR}/sorane-security-textbook.epub" \
   "${OUT_DIR}"
 

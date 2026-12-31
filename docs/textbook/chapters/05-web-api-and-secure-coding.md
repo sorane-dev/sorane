@@ -4,20 +4,20 @@ description: データと命令の分離によるインジェクション根絶�
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 第5章 Web・API・モダンセキュアコーディング実践
 
 :::lead
-第 I 部で信頼境界・データ・トークン・クラウド基盤の構造を固めたら、次はいよいよ「実際のコード」で脆弱性クラスを封じ込める段階です。「気をつけて書けば安全になる」は人間にとっても AI にとっても最悪の戦略です。本章では、Web・HTTP・API の基礎原理から Rust による型とメモリ安全までを貫き、**危険なコードを書いた瞬間にコンパイラや自動テストが赤く落ちる「構造的防御」** を学びます。
+第 I 部で[信頼境界]{.index term="信頼境界" sort="しんらいきょうかい"}・データ・トークン・クラウド基盤の構造を固めたら、次はいよいよ「実際のコード」で脆弱性クラスを封じ込める段階です。「気をつけて書けば安全になる」は人間にとっても AI にとっても最悪の戦略です。本章では、Web・HTTP・API の基礎原理から Rust による型とメモリ安全までを貫き、**危険なコードを書いた瞬間にコンパイラや自動テストが赤く落ちる「構造的防御」** を学びます。
 :::
 
 ## 5.1 事故シナリオ：「とりあえず通った」Web API とパーサが 1 日で崩れるまで
 
 ある開発チームが、顧客企業が提出した XML / JSON 形式の申請データを一覧表示し、指定した Webhook URL へ処理結果を通知する管理ポータルを開発していました。どの実装も機能テストでは気持ちよく通っており、コードレビューでも「まあ読みやすいし、納期も近いから出そう」と判断されたものばかりでした。
 
-ところが公開に向けて動き出すと、現場でよくある小さな妥協が連鎖し始めます。まず一覧画面に「並び替えカラムをユーザーが選べるようにしてほしい」という要望が入り、SQL のプレースホルダはカラム名に使えないため、`${sortBy}` をそのままテンプレート文字列で埋め込みました。次にローカル開発のフロントエンドから API が弾かれたため、CORS の設定でリクエストの `Origin` ヘッダをそのまま反射させ、`Access-Control-Allow-Credentials: true` を有効化してその場をしのぎます。
+ところが公開に向けて動き出すと、現場でよくある小さな妥協が連鎖し始めます。まず一覧画面に「並び替えカラムをユーザーが選べるようにしてほしい」という要望が入り、SQL のプレースホルダはカラム名に使えないため、`${sortBy}` をそのままテンプレート文字列で埋め込みました。次にローカル開発のフロントエンドから API が弾かれたため、[CORS]{.index term="CORS" sort="cors"} の設定でリクエストの `Origin` ヘッダをそのまま反射させ、`Access-Control-Allow-Credentials: true` を有効化してその場をしのぎます。
 
 画面表示では「申請書タイトルの太字や改行をきれいに見せたい」というデザイン要望に応えて React の `dangerouslySetInnerHTML` を 1 箇所だけ使い、Webhook 通知機能では「`https://` で始まっていれば大丈夫だろう」と `startsWith("https://")` だけで URL を検査しました。メールアドレス検証には AI が提案してくれた正規表現をそのまま貼り付け、XML の件数パース処理では「形式が決まっている内部連携データだから」と Rust 側で `.unwrap()` を書いてしまいます。
 
@@ -38,7 +38,7 @@ Web セキュリティを学び始めると、[[term:sqli]]、OS コマンドイ
 まず、よくある危険なコードを見てみましょう。
 
 ```ts title="bad/list-docs.ts"
-// ❌ 危険: 値だけでなく識別子（sortBy / dir）をテンプレート文字列で直接埋め込んでいる
+// NG: 危険: 値だけでなく識別子（sortBy / dir）をテンプレート文字列で直接埋め込んでいる
 export async function listDocs(db: D1Database, tenantId: string, sortBy: string, dir: string) {
   const sql = `
     SELECT id, title, updated_at
@@ -56,7 +56,7 @@ export async function listDocs(db: D1Database, tenantId: string, sortBy: string,
 これを構造的に防ぐ方法は、「危険な文字を削る（ブラックリスト）」ことではありません。「**許可された識別子の集合（ホワイトリスト / `Map`）を定義し、外部文字列そのものを SQL に一切入れず、プログラム側が持つ定数文字列へ変換する**」ことです。
 
 ```ts title="good/list-docs.ts"
-// ✅ 安全: 入力文字列はマップのキー参照にのみ使い、SQL には定数文字列だけを渡す
+// OK: 安全: 入力文字列はマップのキー参照にのみ使い、SQL には定数文字列だけを渡す
 const SORT_COLUMNS = new Map<string, string>([
   ["title", "title"],
   ["updated_at", "updated_at"],
@@ -101,7 +101,7 @@ export async function listDocs(
 バックエンドのインジェクションを抑えても、ブラウザをまたぐ HTTP 通信の仕組みを誤解したまま設計すると、利用者のブラウザそのものが攻撃の踏み台になります。ここでは実務で混同されがちな 4 つの概念を一本の線でつないで整理します。
 
 :::{note} 攻撃の仕組み: XSS・CSRF・CORS・SOP を 1 枚の地図で整理する
-ブラウザの基本防御が **SOP（同一生成元ポリシー）** です。別サイト（異なるオリジン）の画面や応答を勝手に読ませない壁として働きます。**CORS** はサーバが「このオリジンになら応答を読ませてよい」と例外を開く許可証です。**CSRF** は「Cookie が自動送信される性質」を悪用し、別サイトから意図しない更新リクエストを送りつける攻撃で、応答を読めなくても実行できてしまいます。**XSS** は正規サイトの中に攻撃者の JavaScript をねじ込む攻撃で、SOP の内側から実行されるため画面操作やデータ奪取を自在に行えます。
+ブラウザの基本防御が **SOP（同一生成元ポリシー）** です。別サイト（異なるオリジン）の画面や応答を勝手に読ませない壁として働きます。**CORS** はサーバが「このオリジンになら応答を読ませてよい」と例外を開く許可証です。**CSRF** は「Cookie が自動送信される性質」を悪用し、別サイトから意図しない更新リクエストを送りつける攻撃で、応答を読めなくても実行できてしまいます。**XSS** は正規サイトの中に攻撃者の JavaScript をねじ込む攻撃で、[SOP]{.index term="SOP (同一生成元ポリシー)" sort="sop"} の内側から実行されるため画面操作やデータ奪取を自在に行えます。
 :::
 
 ### 同一生成元ポリシー（SOP）と CORS の致命的な誤解
@@ -112,22 +112,22 @@ Web ブラウザのセキュリティを支える最大の土台が **[[term:sop
 
 ここで驚くほど多くのエンジニアが踏む罠が 2 つあります。1 つ目は **「CORS が設定されているから認証・認可はいらない」という誤解**です。CORS はあくまで「ブラウザに読み取りを許すかどうか」の指示にすぎず、`curl` や攻撃者のサーバから直接叩く API リクエストを一切止められません。2 つ目は、開発中のエラーを消すために **`Access-Control-Allow-Origin` にリクエストの `Origin` ヘッダをそのままオウム返しし、さらに `Access-Control-Allow-Credentials: true` を付けてしまう**設定ミスです。これをやると、「Cookie 付きの認証リクエストを世界中どの悪意あるサイトからでも送れて、結果の JSON まで丸ごと盗み読める」状態になり、SOP の防御が完全に破壊されます。
 
-CORS を安全に運用する鉄則は、(1) そもそも第 3 章の BFF のように同一オリジン構成にして CORS を不要にすること、(2) どうしても必要な場合は `Origin` を完全一致の許可リスト（`ALLOWED_ORIGINS.has(origin)`）と照合し、一致しない場合はヘッダ自体を返さないこと、(3) `null` オリジンや緩い部分一致（`origin.includes("example.com")` — `evil-example.com` が素通りします）を絶対に許可しないことです。
+CORS を安全に運用する鉄則は、(1) そもそも第 3 章の [BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} のように同一オリジン構成にして CORS を不要にすること、(2) どうしても必要な場合は `Origin` を完全一致の許可リスト（`ALLOWED_ORIGINS.has(origin)`）と照合し、一致しない場合はヘッダ自体を返さないこと、(3) `null` オリジンや緩い部分一致（`origin.includes("example.com")` — `evil-example.com` が素通りします）を絶対に許可しないことです。
 
 ### CSRF：Cookie の自動送信を突く攻撃と 3 層防御
 
 第 3 章で、ブラウザにはトークンを持たせず `HttpOnly` / `Secure` / `SameSite=Lax` の Cookie でセッションを維持するのが王道だと述べました。その Cookie 方式で必ずセットで理解すべき攻撃が **[[term:csrf]]** です。ブラウザは「宛先サイトの Cookie を自動的に添付する」性質があるため、利用者が業務 SaaS にログインしたまま悪意あるサイトを訪れ、そこから `https://app.example.com/api/transfer` 宛ての隠しフォームを自動送信させられると、サーバ側からは正規の Cookie 付きリクエストに見えてしまいます。
 
-現代の CSRF 防御は、単一の仕組みに頼らず次の 3 層を重ねます。第 1 に Cookie へ `SameSite=Lax`（管理画面など厳格な領域は `Strict`）を付与してクロスサイト POST の自動送信を止めること。第 2 に状態変更リクエスト（`POST`/`PUT`/`PATCH`/`DELETE`）で、ブラウザが改ざん不能なヘッダとして付与する **`Sec-Fetch-Site`（`same-origin` を要求）および `Origin` ヘッダの一致検証**を行うこと。第 3 に、必要に応じてセッションに紐づく予測不能な CSRF トークン（シンクロナイザー・トークン）をカスタムヘッダで送らせることです。また、`GET` リクエストでデータの作成・更新・削除を行う設計はキャッシュやプリフェッチ、CSRF の温床になるため厳禁です。
+現代の [CSRF]{.index term="CSRF" sort="csrf"} 防御は、単一の仕組みに頼らず次の 3 層を重ねます。第 1 に Cookie へ `SameSite=Lax`（管理画面など厳格な領域は `Strict`）を付与してクロスサイト POST の自動送信を止めること。第 2 に状態変更リクエスト（`POST`/`PUT`/`PATCH`/`DELETE`）で、ブラウザが改ざん不能なヘッダとして付与する **`Sec-Fetch-Site`（`same-origin` を要求）および `Origin` ヘッダの一致検証**を行うこと。第 3 に、必要に応じてセッションに紐づく予測不能な CSRF トークン（シンクロナイザー・トークン）をカスタムヘッダで送らせることです。また、`GET` リクエストでデータの作成・更新・削除を行う設計はキャッシュやプリフェッチ、CSRF の温床になるため厳禁です。
 
 ### XSS の構造的根絶：DOM シンク排除・Trusted Types・Strict-CSP・SRI
 
-**[[term:xss]]** は「データであるはずの文字列が、ブラウザで HTML や JavaScript として解釈・実行される」脆弱性です。一度 XSS が成立すると、Cookie の窃取こそ `HttpOnly` で防げても、攻撃者のスクリプトは被害者のブラウザ内で被害者本人の権限としてあらゆる API を呼び出せるため、第 3 章の BFF や DPoP すら乗り越えられてしまいます。
+**[[term:xss]]** は「データであるはずの文字列が、ブラウザで HTML や JavaScript として解釈・実行される」脆弱性です。一度 [XSS]{.index term="XSS (Cross-Site Scripting)" sort="xss"} が成立すると、Cookie の窃取こそ `HttpOnly` で防げても、攻撃者のスクリプトは被害者のブラウザ内で被害者本人の権限としてあらゆる API を呼び出せるため、第 3 章の BFF や [DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"} すら乗り越えられてしまいます。
 
 よくある危険なパターンは次のような記述です。
 
 ```ts title="bad/ui.ts"
-// ❌ 危険: タイトルに <img src=x onerror=...> が混入した瞬間に任意 JS が実行される
+// NG: 危険: タイトルに <img src=x onerror=...> が混入した瞬間に任意 JS が実行される
 export function renderTitle(container: HTMLElement, title: string): void {
   container.innerHTML = `<p>${title}</p>`;
 }
@@ -136,7 +136,7 @@ export function renderTitle(container: HTMLElement, title: string): void {
 これを「危険なタグを正規表現で置換する」といった小手先で直そうとしてはいけません。属性値の引用符抜けやイベントハンドラ、Unicode 表現など、HTML パーサの抜け穴は常に人間の想像を上回ります。王道の対策は、**文字列を HTML として解釈する危険な DOM シンク（`innerHTML` / `outerHTML` / `document.write` / `dangerouslySetInnerHTML` / `eval` / `new Function`）をリンタで全面禁止し、`textContent` や `replaceChildren()` に固定する**ことです。
 
 ```ts title="good/ui.ts"
-// ✅ 安全: textContent 経由なら入力文字列は常に純粋テキストとして描画される
+// OK: 安全: textContent 経由なら入力文字列は常に純粋テキストとして描画される
 export function renderTitle(container: HTMLElement, title: string): void {
   const paragraph = document.createElement("p");
   paragraph.textContent = title;
@@ -185,7 +185,7 @@ export function confinePath(baseDir: string, userRelativePath: string): string {
 
 ### SSRF と DNS リバインディング：Webhook・プレビュー機能の落とし穴
 
-第 4 章でもインフラ側の多層防御（[[term:egress-control]]）を解説しましたが、アプリ側でも外部 URL を取得する処理では徹底した検証が必要です。`rawUrl.startsWith("https://")` だけでは、`https://user:pass@169.254.169.254/`、`http://[::ffff:127.0.0.1]/`（IPv6 射影 IPv4 アドレス）、あるいは `https://allowed.example.com/redirect?to=http://169.254.169.254/` のリダイレクト悪用をまったく防げません。
+第 4 章でもインフラ側の[多層防御]{.index term="多層防御" sort="たそうぼうぎょ"}（[[term:egress-control]]）を解説しましたが、アプリ側でも外部 URL を取得する処理では徹底した検証が必要です。`rawUrl.startsWith("https://")` だけでは、`https://user:pass@169.254.169.254/`、`http://[::ffff:127.0.0.1]/`（IPv6 射影 IPv4 アドレス）、あるいは `https://allowed.example.com/redirect?to=http://169.254.169.254/` のリダイレクト悪用をまったく防げません。
 
 ```ts title="good/url-guard.ts"
 /** 許可ホストかつ https のみ通す（固定宛先連携向け SSRF ガード） */
@@ -229,7 +229,7 @@ API の公開面では、認証前のエンドポイント（ログイン・パ�
 ### Before：AI がプロトタイプで書きがちな Rust
 
 ```rust title="bad/parse.rs"
-// ❌ 危険: 非信頼入力に対して unwrap() と通常の比較 `==` を使用
+// NG: 危険: 非信頼入力に対して unwrap() と通常の比較 `==` を使用
 pub fn verify_and_parse(expected_token: &[u8], provided: &[u8], input: &str) -> usize {
     assert!(expected_token == provided); // タイミング差 + 不正時にパニック停止
     let count: usize = input.trim().parse().unwrap(); // 想定外文字列でクラッシュ
@@ -337,6 +337,6 @@ in -> sep -> core -> out
 ## 5.8 参考文献・関連標準
 
 - OWASP ASVS（Application Security Verification Standard）/ OWASP API Security Top 10（2023）
-- W3C Content Security Policy Level 3 / Trusted Types / Subresource Integrity（SRI）
+- W3C Content Security Policy Level 3 / [Trusted Types]{.index term="Trusted Types" sort="trusted types"} / Subresource Integrity（[SRI]{.index term="SRI (Subresource Integrity)" sort="sri"}）
 - MDN Web Docs: Same-Origin Policy / CORS / HTTP Cookies / CSRF
 - The Rust Reference & Clippy Lints（`forbid(unsafe_code)`, `unwrap_used`, `expect_used`）

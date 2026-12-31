@@ -4,7 +4,7 @@ description: 1 件の SSRF と静的キーが全クラウド侵害へ広がる�
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 第4章 クラウド・ネットワーク境界・実行隔離とシークレット管理
@@ -17,7 +17,7 @@ status: living
 
 ある開発チームが、チャットや業務画面に貼られた外部 URL のスクリーンショットを自動取得してサムネイル表示する、小さなマイクロサービスを Kubernetes 上に追加しました。アプリ本体のコードは丁寧なレビューを通過しており、チームも「たかがプレビュー用の脇役サービスだし、すぐ出そう」と軽い気持ちで構築を進めました。
 
-しかしインフラ側の設定には、スピードを優先したときに誰もがやりがちな 4 つの「あとで締める」判断がそのまま残っていました。まずベースイメージは使い慣れた公式 `node:22` をそのまま使い（既定の `root` ユーザー・書き込み可能なルート FS）、Distroless 化は後回しにします。次に、外部サイトの URL を取りに行くのが本業のサービスなので、「いちいち宛先を絞るのは無理がある」と判断してアウトバウンド（Egress）通信を `0.0.0.0/0` の全許可のままにし、クラウドのメタデータサービス（IMDSv1）への到達遮断も漏れていました。さらにローカル開発・ステージング・本番の設定ファイルを揃える手軽さから、`.env` と環境変数経由で長期の静的アクセスキー（`CLOUD_ACCESS_KEY_ID` 等）を注入し、権限は「検証中に権限不足で詰まるのが面倒」と既存プロジェクトから流用した広範なロールを付けたままにしていました。起動エラーの調査中に入れた「失敗時に環境変数キーをログへダンプする」処理も、いつの間にか本番ログ基盤へ流れ続けています。
+しかしインフラ側の設定には、スピードを優先したときに誰もがやりがちな 4 つの「あとで締める」判断がそのまま残っていました。まずベースイメージは使い慣れた公式 `node:22` をそのまま使い（既定の `root` ユーザー・書き込み可能なルート FS）、Distroless 化は後回しにします。次に、外部サイトの URL を取りに行くのが本業のサービスなので、「いちいち宛先を絞るのは無理がある」と判断してアウトバウンド（Egress）通信を `0.0.0.0/0` の全許可のままにし、クラウドのメタデータサービス（[IMDSv1]{.index term="IMDSv1 / IMDSv2" sort="imds"}）への到達遮断も漏れていました。さらにローカル開発・ステージング・本番の設定ファイルを揃える手軽さから、`.env` と環境変数経由で長期の静的アクセスキー（`CLOUD_ACCESS_KEY_ID` 等）を注入し、権限は「検証中に権限不足で詰まるのが面倒」と既存プロジェクトから流用した広範なロールを付けたままにしていました。起動エラーの調査中に入れた「失敗時に環境変数キーをログへダンプする」処理も、いつの間にか本番ログ基盤へ流れ続けています。
 
 そして数週間後、外部 URL のリダイレクト処理に潜んでいたごく小さな [[term:ssrf]] の隙が突かれました。攻撃者はリダイレクト先としてクラウドのメタデータエンドポイントや内部管理パスを指定し、返ってきたスクリーンショット画像やエラー応答から認証情報と環境変数を読み取ります。あとは全許可だった Egress 経由でその長期キーを外部の C2 サーバへ持ち出し、広大な IAM 権限を使って本番ストレージや DB スナップショットへ横展開するだけでした。**「たかが脇役のプレビュー機能」の小さなバグ 1 件から、わずか 10 分で本番クラウドアカウント全体が侵害されたのです。**
 
@@ -50,12 +50,12 @@ egress -> ext_ok: "許可リスト一致のみ通過"
 
 しかし攻撃者の視点に立ってみると、初期侵入に成功した後に必ず行う行動のほとんどが **外向き通信** に依存しています。マルウェアや攻撃ツールをダウンロードする、外部のコマンド＆コントロール（C2）サーバへリバースシェルを張り直す、盗んだデータベースの中身を外部バケットや Webhook へアップロードする、侵害された依存パッケージが秘密情報をこっそり外部ドメインへビーコン送信する——これらはすべて、「**既定拒否（Default Deny）＋許可リスト方式の Egress 制御**」があれば、侵入が起きた瞬間に行き止まりになります。
 
-実務での導入は、いきなり全サービスで厳密にやろうとすると運用が止まるため、**まず「ログ記録（観察）モード」で 2 週間ほど通信先 FQDN を洗い出し、決済・IdP・外部監視など正当な宛先だけを許可リストに登録して強制遮断へ切り替える**手順が現実的です。加えて、DB・オブジェクトストレージ・[[term:cloud-kms]]・[[term:secret-manager]] はインターネット経路を通さない **Private Endpoint（閉域接続）** に寄せ、AWS であれば IMDSv1 を無効化して hop limit を `1` に絞った IMDSv2 強制とするだけで、SSRF やコンテナ侵害の破壊力は劇的に低下します。
+実務での導入は、いきなり全サービスで厳密にやろうとすると運用が止まるため、**まず「ログ記録（観察）モード」で 2 週間ほど通信先 FQDN を洗い出し、決済・IdP・外部監視など正当な宛先だけを許可リストに登録して強制遮断へ切り替える**手順が現実的です。加えて、DB・オブジェクトストレージ・[[term:cloud-kms]]・[[term:secret-manager]] はインターネット経路を通さない **Private Endpoint（閉域接続）** に寄せ、AWS であれば IMDSv1 を無効化して hop limit を `1` に絞った IMDSv2 強制とするだけで、[SSRF]{.index term="SSRF" sort="ssrf"} やコンテナ侵害の破壊力は劇的に低下します。
 
 さらに、アプリ層とコンテナ間の横通信では **[[term:mtls]]** を有効化し、「同じ VPC の中にいるから信用する」のではなく「正規の暗号学的身元を持つサービスからしか接続を受けない」状態を作ります。
 
 ```yaml title="good/k8s-egress-policy.yaml"
-# ✅ 既定拒否 + 許可された内部 DB と Egress プロキシのみへ到達を限定
+# OK: 既定拒否 + 許可された内部 DB と Egress プロキシのみへ到達を限定
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -192,13 +192,13 @@ API キーや秘密鍵を誤って Git にコミットしてしまい、慌て�
 
 どれほど美しいクラウド境界を設計書に描いても、管理コンソールから誰かが手作業でセキュリティグループを `0.0.0.0/0` に開けたり、AI が生成した Terraform 定義に `public-read` のストレージバケットが混入したりすれば、設計は一瞬で崩壊します。ここでも本書の中核思想である **[[term:verifier-loop]]** をインフラ層へ適用します。
 
-まず、ネットワーク・IAM・ストレージ・KMS・ログ保持のすべてを **[[term:iac]]**（Terraform / OpenTofu / CDK / Kubernetes Manifest 等）としてコード管理し、コンソールからの直接変更を原則禁止（緊急 Break-Glass 変更のみ例外＋即時アラート）とします。その上で、PR 時に次の **Policy-as-Code 検証器**（OPA / Conftest / Checkov / Trivy 等）を必須ゲートとして走らせます。
+まず、ネットワーク・IAM・ストレージ・KMS・ログ保持のすべてを **[[term:iac]]**（Terraform / OpenTofu / CDK / Kubernetes Manifest 等）としてコード管理し、コンソールからの直接変更を原則禁止（緊急 [Break-Glass]{.index term="Break-Glass 口座" sort="break-glass"} 変更のみ例外＋即時アラート）とします。その上で、PR 時に次の **Policy-as-Code 検証器**（OPA / Conftest / Checkov / Trivy 等）を必須ゲートとして走らせます。
 
 - `0.0.0.0/0` の不要な Ingress、および未許可の `0.0.0.0/0` Egress ルールを自動拒否
 - ストレージバケットの公開設定、保存時暗号化の無効化、KMS 顧客管理鍵の未指定を自動拒否
 - IAM のワイルドカード権限（`*`）および静的アクセスキーリソースの新規作成を自動拒否
 - コンテナの `privileged: true`、`root` 実行、書き込み可能ルート FS、`:latest` タグを自動拒否
-- 監査ログの暗号化・改ざん防止（WORM）設定の無効化を自動拒否
+- 監査ログの暗号化・改ざん防止（[WORM]{.index term="WORM (改ざん防止保存)" sort="worm"}）設定の無効化を自動拒否
 
 さらに、CI 通過後の実環境では設定変更や手作業による「ドリフト（設計とのズレ）」が必ず発生し得ます。そのため、**[[term:asm-cspm]]** による **[[term:crsa]]（常時リスク診断・対処）** を組み合わせ、外部に意図せず公開されたポートやストレージ、期限切れ証明書、未使用のまま残っている IAM ロールを自動検知して是正チケットや封じ込めフローへつなげます。
 
@@ -217,7 +217,7 @@ API キーや秘密鍵を誤って Git にコミットしてしまい、慌て�
 ## 4.8 参考文献・関連標準
 
 - NIST SP 800-207（Zero Trust Architecture）
-- SPIFFE / SPIRE Specification（Workload Identity）
-- Confidential Computing Consortium Technical Overview（TEE / Remote Attestation）
+- [SPIFFE]{.index term="SPIFFE / SPIRE" sort="spiffe"} / SPIRE Specification（[Workload Identity]{.index term="Workload Identity" sort="workload identity"}）
+- [Confidential Computing]{.index term="Confidential Computing (TEE)" sort="confidential computing"} Consortium Technical Overview（TEE / Remote Attestation）
 - Kubernetes Documentation: Network Policies / Pod Security Standards
 - Open Policy Agent（OPA）/ Conftest / Checkov（Policy-as-Code）

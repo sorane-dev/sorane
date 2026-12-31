@@ -4,7 +4,7 @@ description: 検証ピラミッドによる速度と安全性の両立、敵対�
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
-status: living
+status: published
 ---
 
 # 第7章 検証ループとテスト工学：ファジング、契約テスト、ゼロバイパス
@@ -25,7 +25,7 @@ status: living
 
 ## 7.2 「確率的生成 × 決定的検証」を CI に落とす検証ピラミッドの設計
 
-セキュリティ検証を強化しようとして、よくある失敗が「1 時間のフルファジングも全 E2E も毎回すべての PR で直列実行する」ことです。PR のたびに 1 時間待たされれば、現場は必ず `--no-verify` やゲート無効化の誘惑に負けます。**速度と堅牢性を両立する鍵は、検証器を実行時間と目的で 3 層に分けること**です。
+セキュリティ検証を強化しようとして、よくある失敗が「1 時間のフル[ファジング]{.index term="ファジング (Fuzzing)" sort="ふぁじんぐ"}も全 E2E も毎回すべての PR で直列実行する」ことです。PR のたびに 1 時間待たされれば、現場は必ず `--no-verify` やゲート無効化の誘惑に負けます。**速度と堅牢性を両立する鍵は、検証器を実行時間と目的で 3 層に分けること**です。
 
 ```d2 alt="秒単位で回るPR最速ゲート（型・Lint・単体・負例認可・Gitleaks・zizmor）、数分で回るマージ前結合ゲート（契約テスト・短期プロパティテスト・IaC検査・SBOM/CBOM）、時間単位で夜間やリリース前に走る重厚ゲート（長時間ファジング・フルE2E・SLSA L3来歴）の3層検証ピラミッド図" caption="図 7.1 開発速度を殺さない 3 層セキュリティ検証ピラミッド"
 direction: down
@@ -122,7 +122,7 @@ test("confinePath never returns a path outside baseDir", () => {
 }
 ```
 
-`additionalProperties: false` を入れておけば、誰かが SQL を `SELECT *` に書き換えて内部カラムや別顧客のメタデータが応答 JSON へ漏れ出した瞬間に、契約テストが即座に赤くなります。また、ライブラリ公開では SemVer 互換性チェックと `#[non_exhaustive]` を組み合わせ、予期しない破壊的変更をリリース前に止めます。
+`additionalProperties: false` を入れておけば、誰かが SQL を `SELECT *` に書き換えて内部カラムや別顧客のメタデータが応答 JSON へ漏れ出した瞬間に、[契約テスト]{.index term="契約テスト" sort="けいやくてすと"}が即座に赤くなります。また、ライブラリ公開では SemVer 互換性チェックと `#[non_exhaustive]` を組み合わせ、予期しない破壊的変更をリリース前に止めます。
 
 ### なぜ「不安定なテスト（Flaky Test）」が AI 検証ループを殺すのか
 
@@ -137,7 +137,7 @@ test("confinePath never returns a path outside baseDir", () => {
 ### Before：環境変数フラグによる危険なバイパス分岐
 
 ```ts title="bad/auth-middleware.ts"
-// ❌ 危険: 環境変数のコピーミス 1 回で本番認証が完全に消滅する
+// NG: 危険: 環境変数のコピーミス 1 回で本番認証が完全に消滅する
 export async function requireAdmin(req: Request, env: Env): Promise<void> {
   if (env.ALLOW_TEST_BYPASS === "1") {
     return; // ← 本番バイナリにこの 1 行がある時点で設計欠陥
@@ -156,7 +156,7 @@ export interface SessionVerifier {
   verifyAdmin(req: Request): Promise<boolean>;
 }
 
-// ✅ 安全: 本番コードは注入された verifier の結果だけを信じる（バイパス分岐ゼロ）
+// OK: 安全: 本番コードは注入された verifier の結果だけを信じる（バイパス分岐ゼロ）
 export function createRequireAdmin(verifier: SessionVerifier) {
   return async (req: Request): Promise<void> => {
     const ok = await verifier.verifyAdmin(req);
@@ -167,9 +167,9 @@ export function createRequireAdmin(verifier: SessionVerifier) {
 }
 ```
 
-このように **[[term:di]]**（Dependency Injection）で境界を切っておけば、本番エントリポイント（`src/main.ts`）は本物の Passkey / OIDC 検証器だけを注入し、テストコード（`tests/` 配下）側だけが決定的な代替実装（スタブ）を注入できます。これは IdP だけでなく、[[term:hitl]] 承認ゲート・決済 API・外部 LLM・時刻取得（[[term:sans-io]]）にもそのまま適用できる万能な設計パターンです。
+このように **[[term:di]]**（Dependency Injection）で境界を切っておけば、本番エントリポイント（`src/main.ts`）は本物の Passkey / [OIDC]{.index term="OIDC (OpenID Connect)" sort="oidc"} 検証器だけを注入し、テストコード（`tests/` 配下）側だけが決定的な代替実装（スタブ）を注入できます。これは IdP だけでなく、[[term:hitl]] 承認ゲート・決済 API・外部 LLM・時刻取得（[[term:sans-io]]）にもそのまま適用できる万能な設計パターンです。
 
-さらに多層防御として、CI ゲートに `ALLOW_TEST_BYPASS`・`SKIP_AUTH`・`FAKE_HITL`・`DISABLE_CSRF` のような禁止トークン検出（Gitleaks カスタムルールや静的チェック）を入れ、第 10 章の配備後 **[[term:smoke-test]]** で「未認証リクエストが本番でも確実に `401` で弾かれること」を実測すれば、環境ミスによる認証消滅は二重三重に封じられます。
+さらに[多層防御]{.index term="多層防御" sort="たそうぼうぎょ"}として、CI ゲートに `ALLOW_TEST_BYPASS`・`SKIP_AUTH`・`FAKE_HITL`・`DISABLE_CSRF` のような禁止トークン検出（[Gitleaks]{.index term="Gitleaks" sort="gitleaks"} カスタムルールや静的チェック）を入れ、第 10 章の配備後 **[[term:smoke-test]]** で「未認証リクエストが本番でも確実に `401` で弾かれること」を実測すれば、環境ミスによる認証消滅は二重三重に封じられます。
 
 ### 配線境界（Composition Root）を物理的に分ける
 
@@ -208,9 +208,9 @@ const requireAdmin = createRequireAdmin({
 | **テスト対象そのもののモック化** | 認証ミドルウェアや認可関数をモックで `true` にして「通過」する | 負例認可マトリクスは実ミドルウェア・非特権 DB ロール（第 2 章 RLS）で実行 |
 | **修正前も通過してしまう回帰テスト** | 実はバグを再現できていない「意味のないテスト」 | **Red-Green 証跡**: 修正前コミットで赤（失敗）、修正後で緑（通過）を自動確認 |
 
-AI にバグ修正や機能追加を任せるときは、`AGENTS.md`（第 9 章）に「既存テスト・Lint 設定・CI ワークフローの変更禁止」を明記するだけでなく、**そもそも検証器定義の改変が人間の Passkey 承認なしにマージできない GitHub Branch Protection / CODEOWNERS 構造**にしておくことが、閉ループ全体の誠実性を守ります。
+AI にバグ修正や機能追加を任せるときは、`AGENTS.md`（第 9 章）に「既存テスト・Lint 設定・CI ワークフローの変更禁止」を明記するだけでなく、**そもそも検証器定義の改変が人間の Passkey 承認なしにマージできない GitHub Branch Protection / CODEOWNERS 構造**にしておくことが、[閉ループ]{.index term="閉ループ開発" sort="へいるーぷ"}全体の誠実性を守ります。
 
-さらに、「 **そもそも今あるテストが本当にバグを捕まえられているか？** 」を確かめたい重要基盤（Tier 1 の認証・認可・暗号コア）では、**ミューテーションテスト**（Mutation Testing）が有力な答え合わせになります。たとえば `cargo-mutants` や Stryker を使って、意図的に `if (tenant_id !== actor.tenantId)` を `==` に反転させたり、`return false` を `return true` に書き換えたりした「壊れた変異体」を自動生成し、テストスイートがそれらを確実に赤く落とせるか（生存変異体ゼロに近いか）を測ります。カバレッジ率（行が実行されたか）は `assert` を 1 行も書かなくても 100% にできてしまいますが、ミューテーションテストは **「検証器そのものの歯の鋭さ」** を容赦なく可視化してくれるのです。
+さらに、「 **そもそも今あるテストが本当にバグを捕まえられているか？** 」を確かめたい重要基盤（Tier 1 の認証・認可・暗号コア）では、**ミューテーションテスト**（Mutation Testing）が有力な答え合わせになります。たとえば `cargo-mutants` や Stryker を使って、意図的に `if (tenant_id !== actor.tenantId)` を `==` に反転させたり、`return false` を `return true` に書き換えたりした「壊れた変異体」を自動生成し、テストスイートがそれらを確実に赤く落とせるか（生存変異体ゼロに近いか）を測ります。カバレッジ率（行が実行されたか）は `assert` を 1 行も書かなくても 100% にできてしまいますが、[ミューテーションテスト]{.index term="ミューテーションテスト" sort="みゅーてーしょんてすと"}は **「検証器そのものの歯の鋭さ」** を容赦なく可視化してくれるのです。
 
 ```text title=".github/CODEOWNERS（検証器そのものを保護する最小設定例）"
 # テスト・ファズ・CI ゲート・契約・エージェント規約の変更はセキュリティオーナー必須
