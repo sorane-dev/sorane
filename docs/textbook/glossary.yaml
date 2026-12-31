@@ -362,3 +362,27 @@ kill-on-anomaly:
   title: "Kill-on-Anomaly"
   description: "エージェントの異常反復・規定外パス到達・未許可外部送信を検知した瞬間に、短命トークンと実行セッションを自動失効・遮断する統制"
   href: "https://sorane.dev/security.html"
+worm:
+  title: "WORM"
+  description: "Write Once, Read Many: 一度書き込んだ監査ログや証跡を保持期間中は管理者でも上書き・削除できない改ざん防止保存方式（Object Lock 等）"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-92/final"
+sigma:
+  title: "Sigma"
+  description: "SIEM 製品に依存せず YAML で振る舞い検知ルールを記述・Git 管理・テストできる汎用ログ検知フォーマット"
+  href: "https://sigmahq.io/"
+kill-switch:
+  title: "Kill Switch"
+  description: "侵害や暴走を検知した瞬間に、特定テナント・ルート・API 鍵・エージェントを数秒で安全に遮断できるよう設計段階から仕込む緊急停止機構"
+  href: "https://sorane.dev/security.html"
+immutable-backup:
+  title: "不変バックアップ"
+  description: "ランサムウェアや本番管理者侵害から隔離された別アカウント・別鍵・上書き削除禁止（WORM）の復旧用バックアップ"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-34/rev-1/final"
+rpo-rto:
+  title: "RPO / RTO"
+  description: "目標復旧時点（RPO: 許容できる最大データ損失期間）と目標復旧時間（RTO: 停止から復旧までに許容する最大時間）"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-34/rev-1/final"
+psirt:
+  title: "PSIRT"
+  description: "Product Security Incident Response Team: 自社製品の脆弱性受付（security.txt 等）・影響評価・修正・VEX 公表・対外連絡を担う体制"
+  href: "https://www.first.org/standards/frameworks/psirts/psirt_services_framework_v1.1"
