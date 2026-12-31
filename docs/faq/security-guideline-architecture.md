@@ -32,7 +32,7 @@ sources:
 
 ## 3 つの実行モード（PWA・ローカル・マルチ CSP）と Confidential Computing（TEE）の使い分けは？ {#boundaries}
 
-信頼境界は 5 ゾーン構成で整理し、実行環境を 3 モードに分けます。**Mode 1（Zero-Backend PWA）**はブラウザ内 Wasm と OPFS で `connect-src 'none'` の完全オフライン完結、**Mode 2（Local Workstation）**は `127.0.0.1` 限定バインドで OS キーチェーン・IC カード（PC/SC）を利用、**Mode 3（Multi-CSP Cloud）**はサーバレス・エッジ基盤と隔離 Git ワークスペース（TTL 1800 秒の短命書き込みトークン＋人間 Passkey 承認）を組み合わせます。マルチ CSP 設計の不変条件は①恒久的な静的サービスアカウント JSON 鍵の禁止（OIDC / Workload Identity 強制）、②データ分類ラベル・保存期限タグの統一、③暗号学的消去可能な CMEK / E2EE 鍵分離、④ベンダー固有 SDK 依存のアダプタ層封じ込め、の 4 点です。`CONFIDENTIAL` 以上でサーバ側の平文処理が不可欠な場合に限り、AMD SEV-SNP / Intel TDX などの Confidential Computing（TEE）上で実行します。
+信頼境界は 5 ゾーン構成で整理し、実行環境を 3 モードに分けます。**Mode 1（Zero-Backend PWA）** はブラウザ内 Wasm と OPFS で `connect-src 'none'` の完全オフライン完結、**Mode 2（Local Workstation）** は `127.0.0.1` 限定バインドで OS キーチェーン・IC カード（PC/SC）を利用、**Mode 3（Multi-CSP Cloud）** はサーバレス・エッジ基盤と隔離 Git ワークスペース（TTL 1800 秒の短命書き込みトークン＋人間 Passkey 承認）を組み合わせます。マルチ CSP 設計の不変条件は①恒久的な静的サービスアカウント JSON 鍵の禁止（OIDC / Workload Identity 強制）、②データ分類ラベル・保存期限タグの統一、③暗号学的消去可能な CMEK / E2EE 鍵分離、④ベンダー固有 SDK 依存のアダプタ層封じ込め、の 4 点です。`CONFIDENTIAL` 以上でサーバ側の平文処理が不可欠な場合に限り、AMD SEV-SNP / Intel TDX などの Confidential Computing（TEE）上で実行します。
 
 ## 開発者・運用者の本人確認（IAL/AAL/FAL）、DPoP、常時特権ゼロ（ZSP/JIT）・端末健全性の方針は？ {#iam}
 
