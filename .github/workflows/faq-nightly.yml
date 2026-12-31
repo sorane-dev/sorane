@@ -8,12 +8,18 @@ on:
     branches: [main]
     paths:
       - "docs/architecture.md"
+      - "docs/architecture/**"
+      - "docs/coding-practice/**"
+      - "docs/security/**"
       - "docs/adr/**"
       - "docs/faq/**"
       - "docs/manual/**"
   pull_request:
     paths:
       - "docs/architecture.md"
+      - "docs/architecture/**"
+      - "docs/coding-practice/**"
+      - "docs/security/**"
       - "docs/adr/**"
       - "docs/faq/**"
   workflow_dispatch:

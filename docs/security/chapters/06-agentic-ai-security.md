@@ -1,24 +1,24 @@
 ---
-title: 第6章 AI セキュリティと自律エージェント統治（Agentic AI Security）
-description: OWASP Top 10 for Agentic Applications (ASI01-ASI10)、NIST SP 800-218A、DS-920、MCP・A2A・AI BOM による自律エージェント統治とデータセット来歴保全を定める。
-lang: ja
+title: Chapter 6. AI Security and Autonomous Agent Governance (Agentic AI Security)
+description: Defines autonomous agent governance and dataset provenance assurance aligned with OWASP Top 10 for Agentic Applications (ASI01–ASI10), NIST SP 800-218A, DS-920, MCP, A2A, and AI BOM.
+lang: en
 author: Security Architecture Working Group
 date: "2026-12-30"
 status: draft
 ---
 
-# 第6章 AI セキュリティと自律エージェント統治（Agentic AI Security）
+# Chapter 6. AI Security and Autonomous Agent Governance (Agentic AI Security)
 
-AI エージェントを防御（脆弱性修正・監査）と文書制作支援の双方で活用する際、自らが運用するエージェントがプロンプト注入や権限逸脱で内部から侵害経路を作らないよう、**OWASP Top 10 for Agentic Applications（`ASI01–ASI10`）** と **NIST SP 800-218A（AI SSDF）** に準拠した統治を強制する。
+When AI agents are employed for both defensive operations (vulnerability remediation and security auditing) and document authoring support, organizations MUST enforce governance aligned with the **OWASP Top 10 for Agentic Applications (`ASI01–ASI10`)** and **NIST SP 800-218A (AI SSDF)** so that internally operated agents cannot be turned into an insider compromise vector through prompt injection or privilege escalation.
 
-## 6.1 OWASP Agentic Top 10 × 防御層ヒートマップ
+## 6.1 OWASP Agentic Top 10 × Defense Layer Heatmap
 
-各数値は該当脅威に対する防御層の寄与度（`1`: 補助、`2`: 有効、`3`: 主防壁）を示す。
+Each numeric value indicates the defensive contribution of a given control layer against the corresponding threat (`1`: supplementary, `2`: effective, `3`: primary barrier).
 
-```chart alt="OWASP Top 10 for Agentic Applications ASI01 から ASI10 と防御層 5 領域の寄与度ヒートマップ" caption="図 6.1 OWASP Agentic Top 10 (ASI01–ASI10) 防御カバレッジ"
+```chart alt="Heatmap showing the defensive contribution across five defense layers against OWASP Top 10 for Agentic Applications threats ASI01 through ASI10" caption="Figure 6.1 OWASP Agentic Top 10 (ASI01–ASI10) Defense Coverage"
 type: heatmap
-title: Agentic AI 脅威 × 防御層（0〜3）
-categories: ["非実行IR", "MCP最小権限", "短命Fork", "隔離実行", "監査停止"]
+title: Agentic AI Threats × Defense Layers (0–3)
+categories: ["Non-Exec IR", "MCP Least-Priv", "Ephemeral Fork", "Isolated Exec", "Audit & Kill"]
 series:
   - ASI01 Goal Hijack: [3, 2, 1, 2, 2]
   - ASI02 Tool Misuse: [1, 3, 2, 2, 2]
@@ -32,40 +32,40 @@ series:
   - ASI10 Rogue Agent: [1, 2, 3, 3, 3]
 ```
 
-| ID | 脅威と典型的な悪用シナリオ | 本基準の構造的対策 |
+| ID | Threat and Typical Abuse Scenario | Structural Countermeasure in This Guideline |
 | --- | --- | --- |
-| `ASI01` | **Goal Hijack**: 検査対象 PDF/Markdown に埋め込まれた不可視指示がエージェントの目的を書き換える | 文書内テキストを非実行データとして構造化 IR へ分離し、システム命令と別チャネルで扱う |
-| `ASI02` | **Tool Misuse**: 読み取り要求のはずが削除・外部送信ツールを連鎖実行する | MCP ツールで `readOnlyHint` / `destructiveHint` を明示し、[[term:authzen]] / Rego で認可 |
-| `ASI03` | **Privilege Abuse**: エージェントが人間運用者の広範囲トークンを流用して本番変更する | 人間 Passkey とエージェント短命トークン（TTL {{fork_token_ttl_seconds}} 秒）を資格分離 |
-| `ASI04` | **Supply Chain**: 改ざんされた外部 MCP サーバやモデル定義を取り込む | [[term:aibom]]・評価データ出典固定・MCP/A2A 記述子の Git ピン留め |
-| `ASI05` | **Code Execution**: パッチ生成時に任意シェルコマンドやホストファイル操作が走る | シェル直呼び禁止、Wasm / コンテナサンドボックス、[[term:isolated-git-workspace]] |
-| `ASI06` | **Context Poisoning**: 内部限定メモや汚染済み文書が RAG 索引に混入する | `classification` / `:::internal-only` / `[redacted:]` をエディション適用後に除外 |
-| `ASI07` | **Inter-Agent**: 偽装エージェントが A2A 経由で特権スキルを呼び出す | A2A Agent Card への OAuth 2.1 / 署名検証適用、信頼境界を越える再委譲禁止 |
-| `ASI08` | **Cascading Failures**: 修正ループが無限再帰し API 予算・レート枠を枯渇させる | 最大ステップ数・トークン予算・再帰深度のハードリミットとサーキットブレーカ |
-| `ASI09` | **Trust Exploitation**: AI が根拠不十分なパッチに「安全」と自己評価を付ける | 差分・PoC・テスト結果・リスクを構造化表示し、AI 自己承認を禁止（Passkey 必須） |
-| `ASI10` | **Rogue Agents**: 暴走エージェントが規定外パスや外部ドメインへ反復接続する | 異常挙動検知時の即時トークン失効（Kill-on-Anomaly）と全操作の不変監査ログ |
+| `ASI01` | **Goal Hijack**: Invisible instructions embedded in an inspected PDF or Markdown document overwrite the agent's objective | Separate document text into non-executable structured IR and handle it on a channel distinct from system instructions |
+| `ASI02` | **Tool Misuse**: A read-only request chains into destructive deletion or external exfiltration tools | Declare `readOnlyHint` and `destructiveHint` on MCP tools and authorize invocations via [[term:authzen]] / Rego |
+| `ASI03` | **Privilege Abuse**: An agent reuses a human operator's broad token to modify production directly | Segregate human Passkey credentials from short-lived agent tokens (TTL {{fork_token_ttl_seconds}} s) |
+| `ASI04` | **Supply Chain**: A tampered external MCP server or model definition is ingested | Maintain an [[term:aibom]], pin evaluation dataset sources, and Git-pin MCP/A2A descriptors |
+| `ASI05` | **Code Execution**: Patch synthesis triggers arbitrary shell commands or host file manipulation | Prohibit direct shell invocation; enforce Wasm/container sandboxes and [[term:isolated-git-workspace]] |
+| `ASI06` | **Context Poisoning**: Internal-only notes or poisoned documents enter the RAG index | Exclude `classification`, `:::internal-only`, and `[redacted:]` content after applying edition filters |
+| `ASI07` | **Inter-Agent**: A spoofed agent invokes privileged skills over A2A | Enforce OAuth 2.1 and signature verification on A2A Agent Cards; prohibit re-delegation across trust boundaries |
+| `ASI08` | **Cascading Failures**: Remediation loops recurse indefinitely and exhaust API budgets or rate quotas | Enforce hard limits on maximum steps, token budgets, and recursion depth alongside circuit breakers |
+| `ASI09` | **Trust Exploitation**: An AI self-certifies an insufficiently evidenced patch as "safe" | Present structured diffs, PoCs, test results, and risk assessments; prohibit AI self-approval (Passkey required) |
+| `ASI10` | **Rogue Agents**: A runaway agent repeatedly accesses out-of-scope paths or external domains | Immediate token revocation on anomaly detection (Kill-on-Anomaly) and immutable audit logging of all actions |
 
-下図は、非信頼文書の非実行 IR 分離、MCP / A2A 最小権限ツール境界、短命隔離フォーク、人間 Passkey 承認、および異常時の即時失効（Kill-on-Anomaly）を組み合わせた自律 AI エージェント統治アーキテクチャを示す。
+The diagram below illustrates the autonomous AI agent governance architecture combining non-executable IR separation for untrusted documents, least-privilege MCP/A2A tool boundaries, short-lived isolated forks, human Passkey approval, and immediate revocation upon anomaly detection (Kill-on-Anomaly).
 
-```d2 alt="非信頼文書を非実行IRへ分離し、自律AIエージェントをMCP最小権限ツール・短命隔離フォーク・予算上限内に封じ込め、異常時はKill-on-Anomalyで即時失効、本流反映は人間Passkey承認を必須とする統治アーキテクチャ図" caption="図 6.2 自律 AI エージェント隔離実行・最小権限・Passkey 承認統治アーキテクチャ"
+```d2 alt="Governance architecture diagram separating untrusted documents into non-executable IR, confining autonomous AI agents within least-privilege MCP tools, short-lived isolated forks, and hard budget caps, triggering Kill-on-Anomaly revocation on deviation, and requiring human Passkey approval for mainline promotion" caption="Figure 6.2 Autonomous AI Agent Isolated Execution, Least-Privilege, and Passkey Approval Governance Architecture"
 direction: right
 
-doc: "1. 非信頼文書 → 非実行 IR\nPDF / MD を CDR 分離\nデータと指示を遮断"
-agent: "2. 自律 AI エージェント\n隔離サンドボックス実行\nステップ・予算上限"
-mcp: "3. MCP / A2A & 隔離フォーク\nreadOnlyHint・Rego 認可\n短命トークン (TTL 1800s)" { shape: cylinder }
-human: "4. 人間承認者 (Passkey)\n差分・PoC・4 重検証確認\nAI 自己承認を禁止"
-kill: "WORM 監査 & 即時失効\nKill-on-Anomaly 検知\n異常時トークン破棄"
+doc: "1. Untrusted Document → Non-Exec IR\nCDR separation of PDF / MD\nIsolate data from instructions"
+agent: "2. Autonomous AI Agent\nIsolated sandbox execution\nStep & budget hard limits"
+mcp: "3. MCP / A2A & Isolated Fork\nreadOnlyHint & Rego authz\nShort-lived token (TTL 1800s)" { shape: cylinder }
+human: "4. Human Approver (Passkey)\nReview diff, PoC & 4-gate checks\nAI self-approval prohibited"
+kill: "WORM Audit & Instant Revoke\nKill-on-Anomaly detection\nRevoke token on deviation"
 
-doc -> agent: "純粋データ"
-agent -> mcp: "最小権限呼出"
-mcp -> human: "検証済 PR"
-mcp -> kill: "逸脱・暴走検知"
-kill -> mcp: "即時失効"
+doc -> agent: "Pure data"
+agent -> mcp: "Least-privilege call"
+mcp -> human: "Verified PR"
+mcp -> kill: "Deviation / runaway detected"
+kill -> mcp: "Instant revocation"
 ```
 
-## 6.2 MCP サーバ最小権限ツール定義（`mcp-tools preview`）
+## 6.2 Least-Privilege MCP Server Tool Definitions (`mcp-tools preview`)
 
-MCP サーバはネイティブ stdio とリモート Streamable HTTP（Cloud Run / Workers 等）で同一のツール契約・入力検証を共有する。すべてのツールに `readOnlyHint`・`destructiveHint`・厳格な JSON Schema を付与し、初期セットは読み取り専用監査ツールに限定する。
+An MCP server shares identical tool contracts and input validation across native `stdio` and remote Streamable HTTP transports (such as Cloud Run or Workers). Every tool carries `readOnlyHint`, `destructiveHint`, and a strict JSON Schema, and the default baseline set is restricted to read-only auditing tools.
 
 ```mcp-tools preview
 {
@@ -77,21 +77,21 @@ MCP サーバはネイティブ stdio とリモート Streamable HTTP（Cloud Ru
   "tools": [
     {
       "name": "workspace_list",
-      "description": "隔離ワークスペース内のファイル一覧を取得する。",
+      "description": "List files within the isolated workspace.",
       "annotations": { "readOnlyHint": true, "destructiveHint": false },
       "inputSchema": {
         "type": "object",
-        "properties": { "prefix": { "type": "string", "description": "ルート相対プレフィックス" } }
+        "properties": { "prefix": { "type": "string", "description": "Root-relative path prefix" } }
       }
     },
     {
       "name": "document_lint",
-      "description": "Markdown 文書に対して品質・セキュリティ Lint を実行する。",
+      "description": "Run quality and security linting against a Markdown document.",
       "annotations": { "readOnlyHint": true, "destructiveHint": false },
       "inputSchema": {
         "type": "object",
         "properties": {
-          "path": { "type": "string", "description": "対象 Markdown パス" },
+          "path": { "type": "string", "description": "Target Markdown path" },
           "profile": { "type": "string", "description": "gov-accessible | agent-skill | madr | standards" }
         },
         "required": ["path"]
@@ -99,21 +99,21 @@ MCP サーバはネイティブ stdio とリモート Streamable HTTP（Cloud Ru
     },
     {
       "name": "xml_audit",
-      "description": "公文書 XML をゼロアップロードで静的セキュリティ監査する。",
+      "description": "Perform zero-upload static security auditing on public-sector XML documents.",
       "annotations": { "readOnlyHint": true, "destructiveHint": false },
       "inputSchema": {
         "type": "object",
-        "properties": { "path": { "type": "string", "description": "対象 XML パス" } },
+        "properties": { "path": { "type": "string", "description": "Target XML path" } },
         "required": ["path"]
       }
     },
     {
       "name": "pdf_audit",
-      "description": "PDF の Shadow Attack や危険要素を静的監査する。",
+      "description": "Perform static security auditing for PDF Shadow Attacks and hazardous elements.",
       "annotations": { "readOnlyHint": true, "destructiveHint": false },
       "inputSchema": {
         "type": "object",
-        "properties": { "path": { "type": "string", "description": "対象 PDF パス" } },
+        "properties": { "path": { "type": "string", "description": "Target PDF path" } },
         "required": ["path"]
       }
     }
@@ -124,43 +124,43 @@ MCP サーバはネイティブ stdio とリモート Streamable HTTP（Cloud Ru
 }
 ```
 
-## 6.3 セキュリティ修正エージェント A2A カード（`a2a-card preview`）
+## 6.3 Security Remediation Agent A2A Card (`a2a-card preview`)
 
-エージェント間連携（A2A）を行う場合は、能力範囲・認証方式・入力制約を明示した Agent Card を公開し、無認証エンドポイントを排除する。
+When enabling Agent-to-Agent (A2A) collaboration, operators publish an Agent Card that explicitly declares capability scope, authentication schemes, and input constraints, eliminating unauthenticated endpoints.
 
 ```a2a-card preview
 {
   "name": "Security Remediation Agent",
-  "description": "隔離ワークスペース上で最小差分パッチと敵対的回帰テストを生成する検証専用エージェント。",
+  "description": "Verification-scoped agent that synthesizes minimal-diff patches and adversarial regression tests inside an isolated workspace.",
   "url": "https://agents.example.org/a2a/remediator",
   "version": "2026.12",
   "capabilities": { "streaming": true },
   "securitySchemes": {
     "oauth2": {
       "type": "oauth2",
-      "description": "OIDC / OAuth 2.1 短命トークン認証 (TTL 1800s)"
+      "description": "OIDC / OAuth 2.1 short-lived token authentication (TTL 1800s)"
     }
   },
   "skills": [
     {
       "id": "patch-and-fuzz",
-      "name": "最小差分パッチ・回帰テスト生成",
-      "description": "OSV/SARIF 検出項目に対して修正コードと再現 PoC テストを隔離フォークへ提出する。",
+      "name": "Minimal-Diff Patch and Regression Test Synthesis",
+      "description": "Submits remediation code and reproducible PoC tests for OSV/SARIF findings to an isolated fork.",
       "tags": ["remediation", "rust", "fuzzing"]
     },
     {
       "id": "cbom-drift-repair",
-      "name": "CBOM ドリフト修復支援",
-      "description": "暗号資産変更に対する CycloneDX 1.6 CBOM エントリ差分案を作成する。",
+      "name": "CBOM Drift Remediation Assistance",
+      "description": "Drafts CycloneDX 1.6 CBOM entry diffs corresponding to cryptographic asset changes.",
       "tags": ["cbom", "pqc"]
     }
   ]
 }
 ```
 
-## 6.4 AI BOM / ML-BOM 台帳（`aibom preview`）
+## 6.4 AI BOM / ML-BOM Registry (`aibom preview`)
 
-NIST SP 800-218A および UK AI Cyber Security Code of Practice に整合し、利用モデル・評価データセットの来歴・評価指標・技術制約を CycloneDX 1.6 [[term:aibom]] として管理する。
+In alignment with NIST SP 800-218A and the UK AI Cyber Security Code of Practice, the provenance, evaluation metrics, and technical limitations of deployed models and evaluation datasets are tracked as a CycloneDX 1.6 [[term:aibom]].
 
 ```aibom preview
 {
@@ -188,8 +188,8 @@ NIST SP 800-218A および UK AI Cyber Security Code of Practice に整合し、
         },
         "considerations": {
           "technicalLimitations": [
-            "生成パッチは必ず決定的テスト・ファジング・人間 MFA 承認を通過する。",
-            "秘密鍵・本番トークン・未公開 PII はコンテキストへ投入しない。"
+            "Generated patches must always pass deterministic tests, fuzzing, and human MFA approval.",
+            "Private keys, production tokens, and unpublished PII must never be supplied to the model context."
           ]
         }
       }
@@ -198,54 +198,54 @@ NIST SP 800-218A および UK AI Cyber Security Code of Practice に整合し、
       "type": "data",
       "name": "security-regression-corpus",
       "version": "2026.12",
-      "description": "合成脆弱性フィクスチャおよび敵対的ファズ入力で構成された評価データセット（個人情報ゼロ）。",
+      "description": "Evaluation dataset composed of synthetic vulnerability fixtures and adversarial fuzz inputs (zero personal data).",
       "licenses": [{ "license": { "id": "MIT" } }]
     }
   ]
 }
 ```
 
-### AI 生成コンテンツの透明性（AI Disclosure / C2PA）
+### Transparency of AI-Generated Content (AI Disclosure / C2PA)
 
-公開文書はメタデータ（`generated` / `verified` / `digitalSourceType` 等）によって AI 生成・人間検証の状態を明示し、C2PA Content Credentials 等の来歴検証と連携して改ざんを検出する。
+Published documents explicitly declare their AI-generation and human-verification status via structured metadata (such as `generated`, `verified`, and `digitalSourceType`) and integrate with provenance verification mechanisms such as C2PA Content Credentials to detect tampering.
 
-### 6.4.1 生成 AI のリスク分類・学習不使用・入力禁止統制（DS-920 整合）
+### 6.4.1 Generative AI Risk Classification, Training Opt-Out, and Input Prohibitions (DS-920 Alignment)
 
-デジタル庁 **DS-920**（生成 AI の調達・利活用に係るガイドライン）に整合し、生成 AI の調達・開発・利用前にリスク審査を行う。
+In alignment with Japan Digital Agency **DS-920** (Guidelines for the Procurement and Use of Generative AI), organizations conduct a risk review prior to procuring, developing, or deploying generative AI capabilities.
 
-- **高リスク AI 判定と人間監督**: 個人の権利義務・重要意思決定・大量の個人情報処理に影響する用途は「高リスク」と判定し、責任者の事前承認・影響評価・人間による最終確認（AI 単独決定の禁止）を必須とする。
-- **学習データ不使用（Zero Data Retention / Opt-out）**: 外部 LLM / API を業務利用する場合は、入力データおよび出力がモデル再学習に使用されないこと・不要保持されないことを契約および技術設定で担保する。
-- **機密区分別の入力禁止**: `RESTRICTED`（秘密鍵・個人情報原本・特権資格情報）の外部 LLM への入力を全面禁止する。`CONFIDENTIAL` は承認済み閉域または学習不使用契約環境に限定する。
+- **High-Risk AI Determination and Human Oversight**: Use cases that affect individual rights or obligations, critical decision-making, or large-scale processing of personal data are classified as "high risk" and require prior approval by the accountable owner, an impact assessment, and final human verification (prohibiting autonomous AI-only decisions).
+- **Training Data Opt-Out (Zero Data Retention / Opt-out)**: Whenever external LLMs or APIs are used for operational workloads, both contractual terms and technical configuration MUST guarantee that input prompts and generated outputs are neither used for model retraining nor retained unnecessarily.
+- **Classification-Based Input Prohibitions**: Inputting `RESTRICTED` data (private keys, raw personal data, privileged credentials) into external LLMs is strictly prohibited. `CONFIDENTIAL` data is restricted to approved isolated environments or contractually verified no-training environments.
 
-## 6.5 第6章 規範要件
+## 6.5 Chapter 6 Normative Requirements
 
-:::requirement{id=SEC-AI-01 title="非信頼データと命令チャネルの分離" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=mcp profile=all}
-MCP ツールおよび自律エージェントが参照する文書・XML・PDF・Issue 本文は非信頼データとして分離し、本文中の命令文がツール実行パラメータ・権限スコープ・承認結果を書き換えることを許可してはならない。
+:::requirement{id=SEC-AI-01 title="Separation of Untrusted Data and Instruction Channels" level=MUST status=active basis=POL-NO-EXEC-CONTENT since=2026.12 component=mcp profile=all}
+Documents, XML files, PDFs, and issue bodies referenced by MCP tools and autonomous agents MUST be isolated as untrusted data; imperative text embedded in such content MUST NOT be permitted to alter tool invocation parameters, privilege scopes, or approval outcomes.
 :::
 
-:::requirement{id=SEC-AI-02 title="MCP ツールアノテーションと最小権限" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=mcp profile=all}
-すべての MCP ツールは `readOnlyHint` および `destructiveHint` アノテーションと厳格な JSON Schema を定義し、破壊的操作または外部送信操作を行うツールはデフォルト無効かつ明示的認可（[[term:authzen]] / Rego）必須としなければならない。
+:::requirement{id=SEC-AI-02 title="MCP Tool Annotations and Least Privilege" level=MUST status=active basis=POL-LEAST-BLAST since=2026.12 component=mcp profile=all}
+Every MCP tool MUST declare `readOnlyHint` and `destructiveHint` annotations along with a strict JSON Schema. Tools that perform destructive actions or external transmissions MUST be disabled by default and MUST require explicit authorization ([[term:authzen]] / Rego).
 :::
 
-:::requirement{id=SEC-AI-03 title="エディション適用後の RAG チャンキング" level=MUST status=active basis=POL-ZERO-UPLOAD since=2026.12 component=ai-rag profile=all}
-RAG チャンク生成および AI 向け Markdown 出力は、必ずデータ分類・エディションフィルタ適用後に実行し、内部限定ブロック（`:::internal-only`）およびマスク対象（`[redacted: ...]`）を 100% 除外しなければならない。
+:::requirement{id=SEC-AI-03 title="Post-Edition RAG Chunking" level=MUST status=active basis=POL-ZERO-UPLOAD since=2026.12 component=ai-rag profile=all}
+RAG chunk generation and AI-oriented Markdown exports MUST execute strictly after data-classification and edition filtering have been applied, and MUST exclude 100% of internal-only blocks (`:::internal-only`) and redacted spans (`[redacted: ...]`).
 :::
 
-:::requirement{id=SEC-AI-04 title="自律エージェント上限とキルスイッチ" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=ai-ops profile=all}
-自律エージェントには最大実行ステップ数・最大 API 予算・最大実行時間のハードリミットと即時トークン失効スイッチ（Kill-on-Anomaly）を実装し、異常検出時に自動停止しなければならない。
+:::requirement{id=SEC-AI-04 title="Autonomous Agent Hard Limits and Kill Switch" level=MUST status=active basis=POL-AGILE-DEFENSE since=2026.12 component=ai-ops profile=all}
+Autonomous agents MUST enforce hard limits on maximum execution steps, maximum API budget, and maximum wall-clock runtime, and MUST implement an immediate token revocation switch (Kill-on-Anomaly) that halts execution automatically upon detecting anomalous behavior.
 :::
 
-:::requirement{id=SEC-AI-05 title="AI BOM 登録と来歴明示" level=SHOULD status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
-本番または開発パイプラインで運用するすべての AI モデル・エージェント・評価データセットは CycloneDX 1.6 [[term:aibom]] へ登録し、出力された AI 生成文書には AI Disclosure または C2PA Content Credentials で来歴を明示することを推奨する。
+:::requirement{id=SEC-AI-05 title="AI BOM Registration and Provenance Disclosure" level=SHOULD status=active basis=POL-AGILE-DEFENSE since=2026.12 component=governance profile=all}
+All AI models, agents, and evaluation datasets operated in production or development pipelines SHOULD be registered in a CycloneDX 1.6 [[term:aibom]], and published AI-generated documents SHOULD disclose provenance using AI Disclosure metadata or C2PA Content Credentials.
 :::
 
-:::requirement{id=SEC-AI-06 title="高リスク AI 審査と外部モデル学習不使用・入力禁止統制" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=ai-ops profile=all}
-生成 AI の業務利用および外部 API 連携前にはリスク分類審査を実施し、高リスク用途では人間による最終確認を必須とする。外部モデルを利用する場合は再学習不使用・不要保持（ZDR 等）を契約および設定で担保し、`RESTRICTED` データの外部 LLM への入力を禁止しなければならない。
+:::requirement{id=SEC-AI-06 title="High-Risk AI Review, External Model Training Opt-Out, and Input Restrictions" level=MUST status=active basis=POL-DATA-MINIMIZATION since=2026.12 component=ai-ops profile=all}
+Prior to operational use of generative AI or integration with external model APIs, organizations MUST conduct a risk classification review and MUST require final human verification for high-risk use cases. When external models are used, training opt-out and non-retention (such as ZDR) MUST be guaranteed both contractually and technically, and inputting `RESTRICTED` data into external LLMs MUST be prohibited.
 :::
 
-## 6.6 実装例（Sorane Stack）
+## 6.6 Implementation Example (Sorane Stack)
 
-:::informative[実装例（非規範）: Sorane Stack のエージェント統治実装]
-- `sorane-mcp` は [[term:sans-io]] 設計で stdio / リモート HTTP 両対応の読み取り専用監査ツール契約を共有する。
-- `sorane-mark` の `--ai-markdown` / `llms-full.txt` はエディションフィルタ適用後に生成し、`sorane-sites` と `sorane-trust` が AI Disclosure と C2PA / `COSE_Sign1` 検証を担う。
+:::informative[Implementation Example (Informative): Sorane Stack Agent Governance Implementation]
+- `sorane-mcp` uses a [[term:sans-io]] design to share a single read-only auditing tool contract across both native `stdio` and remote HTTP transports.
+- `sorane-mark` generates `--ai-markdown` and `llms-full.txt` outputs only after edition filtering is applied, while `sorane-sites` and `sorane-trust` handle AI Disclosure metadata and C2PA / `COSE_Sign1` verification.
 :::

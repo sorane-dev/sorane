@@ -1,0 +1,40 @@
+sans-io:
+  title: "Sans-IO"
+  description: "Architectural style keeping network, filesystem, clock, and randomness outside core libraries and injecting them from callers"
+  href: "https://sorane.dev/coding-practice/implementation/chapters/02-rust-core-practice.html"
+cdr:
+  title: "CDR"
+  description: "Content Disarm and Reconstruction: static removal of active or dangerous constructs followed by safe reconstruction"
+  href: "https://sorane.dev/security/engineering/chapters/04-secure-coding-standard.html"
+strict-csp:
+  title: "Strict-CSP"
+  description: "Content-Security-Policy disallowing unsafe-inline and unsafe-eval across all delivered web surfaces"
+  href: "https://web.dev/articles/strict-csp"
+sri:
+  title: "SRI"
+  description: "Subresource Integrity using SHA-384 or stronger cryptographic digests to verify loaded JS and WebAssembly assets"
+  href: "https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity"
+semver-contract:
+  title: "SemVer Contract Test"
+  description: "Automated test suite locking public Rust re-exports, #[non_exhaustive] extensibility, and JSON Schema compatibility"
+  href: "https://sorane.dev/coding-practice/verification/chapters/04-testing-fuzzing-and-contracts.html"
+slsa:
+  title: "SLSA"
+  description: "Supply-chain Levels for Software Artifacts (v1.1): verifiable build provenance and artifact integrity framework"
+  href: "https://slsa.dev/"
+cbom:
+  title: "CBOM"
+  description: "Cryptography Bill of Materials: CycloneDX 1.6 inventory of cryptographic algorithms, keys, and migration deadlines"
+  href: "https://cyclonedx.org/capabilities/cbom/"
+sbom:
+  title: "SBOM"
+  description: "Software Bill of Materials: CycloneDX 1.6 inventory of software components and dependencies"
+  href: "https://cyclonedx.org/"
+clean-room:
+  title: "Clean-Room Implementation"
+  description: "Independent implementation authored from public specifications without copying code from copyleft or CLA-restricted upstream repositories"
+  href: "https://sorane.dev/architecture/boundaries/chapters/02-licensing-and-boundaries.html"
+isolated-git-workspace:
+  title: "Isolated Git Workspace"
+  description: "Ephemeral forked repository or isolated worktree with short-lived scoped credentials for AI agent execution"
+  href: "https://sorane.dev/coding-practice/ai-engineering/chapters/06-ai-assisted-engineering.html"

@@ -1,0 +1,32 @@
+sans-io:
+  title: "Sans-IO"
+  description: "Design separating pure protocol and parsing logic from network, filesystem, wall-clock, and OS RNG I/O"
+  href: "https://sorane.dev/coding-practice/implementation/chapters/02-rust-core-practice.html"
+cdr:
+  title: "CDR"
+  description: "Content Disarm and Reconstruction: static removal of active or dangerous document constructs before downstream rendering"
+  href: "https://sorane.dev/security/engineering/chapters/04-secure-coding-standard.html"
+strict-csp:
+  title: "Strict-CSP"
+  description: "Content-Security-Policy prohibiting unsafe-inline and unsafe-eval across web applications and viewers"
+  href: "https://web.dev/articles/strict-csp"
+owner-vault:
+  title: "Owner Vault"
+  description: "Client-side encrypted personal vault keyed from device-bound WebAuthn/Passkey credentials (mikaki)"
+  href: "https://github.com/sorane-dev/mikaki"
+cbom:
+  title: "CBOM"
+  description: "Cryptography Bill of Materials in CycloneDX 1.6 tracking algorithms, keys, and PQC transition schedules"
+  href: "https://cyclonedx.org/capabilities/cbom/"
+okfc:
+  title: "OKFC"
+  description: "Open Knowledge Format Container: portable SQLite + FTS5 knowledge archive produced by sorane-sites and read by sorane-okfc"
+  href: "https://github.com/sorane-dev/okfc"
+artifacts:
+  title: "Cloudflare Artifacts"
+  description: "Git-compatible versioned Worker binding (env.ARTIFACTS) providing isolated forks, short-lived tokens, and push event hooks"
+  href: "https://developers.cloudflare.com/"
+clean-room:
+  title: "Clean-Room Implementation"
+  description: "Independent implementation derived from open standards without copying AGPL or CLA-restricted upstream code"
+  href: "https://sorane.dev/architecture/boundaries/chapters/02-licensing-and-boundaries.html"

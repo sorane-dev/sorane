@@ -1,5 +1,7 @@
 # 第2章 アーキテクチャと境界設計
 
+> **正本参照**: エコシステム全体の詳細設計・適合ティア割当・信頼境界図（`DLV-04`）・DFD / STRIDE 脅威モデル（`DLV-05`）・IAM / 暗号配置（`DLV-08`）の正本は英語規範仕様 **[`SORANE-ARCH`](https://sorane.dev/architecture/toc.html)**（`docs/architecture/`）に集約されています。本章はマニュアル利用者向けの要約です。
+
 Sorane エコシステムは 4 層構造（Layer 0 基盤クレート、Layer 1 ドメイン基盤・公開サービス、Layer 2 統合 CLI・MCP・Studio、および下流 `docs`）で責務とライセンス境界を厳格に分離しています。
 
 ## 全体構成図
