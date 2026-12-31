@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+title: Anomalous Isolated Fork Creation, TTL Violation, or MCP Kill-Switch Activation
+id: d5e6f7a8-3b4c-4d5e-8f7a-9b0c1d2e3f4a
+status: stable
+level: high
+author: Security Architecture Working Group
+date: 2026-12-31
+tags:
+  - attack.initial_access
+  - attack.impact
+  - attack.t1078
+  - attack.t1499
+logsource:
+  category: application
+  product: sorane_audit_event
+detection:
+  selection_fork_burst:
+    category: "config_change"
+    action: "fork:create"
+    actor_event_count_10m: ">= 10"
+  selection_ttl_violation:
+    category: "authz"
+    outcome: "deny"
+    rule_id: "fork_token_ttl_exceeded"
+  selection_mcp_kill:
+    category: "authz"
+    action|startswith: "mcp:"
+    rule_id|contains:
+      - "kill_switch_activated"
+      - "consecutive_error_limit"
+  condition: selection_fork_burst or selection_ttl_violation or selection_mcp_kill
+falsepositives:
+  - Authorized semi-annual 42-minute incident remediation drill or automated fuzzing harness

@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.api-inventory.v1"
+dead_api_inactivity_days: 90
+dead_api_removal_sla_days: 7
+reviewed_at: "2026-12-31"
+
+dead_api_removal_policy:
+  triggers:
+    - "90 consecutive days with zero verified traffic"
+    - "Missing registered service owner"
+    - "Deprecated API version retained past sunset_date"
+  action: "Return 410 Gone or delete route within 7 calendar days of detection"
+
+apis:
+  - id: send-delivery-v1
+    repo: send
+    service: send-relay
+    base_path: "/api/delivery/v1/*"
+    exposure: public
+    auth_mechanism: "E2EE envelope + DPoP/OIDC (where scoped)"
+    classification: CONFIDENTIAL
+    owner: send-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: send-admin-internal
+    repo: send
+    service: send-relay
+    base_path: "/internal/admin/*"
+    exposure: internal
+    auth_mechanism: "mikaki Passkey (AAL3) OIDC + DPoP (TTL <= 15m)"
+    classification: RESTRICTED
+    owner: send-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: send-mcp-stdio-http
+    repo: send
+    service: send-mcp
+    base_path: "/mcp"
+    exposure: internal
+    auth_mechanism: "OAuth + Profile E double-attenuation"
+    classification: CONFIDENTIAL
+    owner: send-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: mikaki-oidc-discovery
+    repo: mikaki
+    service: mikaki-op
+    base_path: "/.well-known/openid-configuration"
+    exposure: public
+    auth_mechanism: none
+    classification: PUBLIC
+    owner: mikaki-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: mikaki-oidc-authorize
+    repo: mikaki
+    service: mikaki-op
+    base_path: "/authorize"
+    exposure: public
+    auth_mechanism: "WebAuthn Passkey (AAL3) + PKCE"
+    classification: CONFIDENTIAL
+    owner: mikaki-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: mikaki-oidc-token
+    repo: mikaki
+    service: mikaki-op
+    base_path: "/token"
+    exposure: public
+    auth_mechanism: "DPoP + client attestation"
+    classification: CONFIDENTIAL
+    owner: mikaki-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: mikaki-oidc-userinfo
+    repo: mikaki
+    service: userinfo-claim-worker
+    base_path: "/userinfo"
+    exposure: public
+    auth_mechanism: "DPoP access token (shared policy disabled in prod)"
+    classification: CONFIDENTIAL
+    owner: mikaki-maintainers
+    status: disabled-in-prod
+    last_traffic_verified: "2026-12-31"
+
+  - id: mikaki-work-api
+    repo: mikaki
+    service: mikaki-work
+    base_path: "/work/*"
+    exposure: public
+    auth_mechanism: "mikaki OIDC + DPoP"
+    classification: CONFIDENTIAL
+    owner: mikaki-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: sites-admin-worker
+    repo: sites
+    service: admin-worker
+    base_path: "/admin/*"
+    exposure: internal
+    auth_mechanism: "mikaki OIDC + Passkey approval gate"
+    classification: INTERNAL
+    owner: sites-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: sites-public-worker
+    repo: sites
+    service: public-worker
+    base_path: "/api/*"
+    exposure: public
+    auth_mechanism: "Strict-CSP + rate-limit + classification gate"
+    classification: PUBLIC
+    owner: sites-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: sites-mcp-endpoint
+    repo: sites
+    service: mcp-protocol
+    base_path: "/mcp"
+    exposure: internal
+    auth_mechanism: "Scoped token + McpSessionGuard + strict schemas"
+    classification: INTERNAL
+    owner: sites-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: moji-preview-review
+    repo: moji
+    service: moji-preview
+    base_path: "/api/reviews/*"
+    exposure: internal
+    auth_mechanism: "mikaki OIDC/Passkey (session <= 24h, MCP token <= 15m)"
+    classification: INTERNAL
+    owner: moji-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: moji-mcp
+    repo: moji
+    service: moji-preview-mcp
+    base_path: "/mcp"
+    exposure: internal
+    auth_mechanism: "Scoped token (TTL <= 15m) + strict schemas"
+    classification: INTERNAL
+    owner: moji-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: faq-search-zdr
+    repo: faq
+    service: faq-backend
+    base_path: "/api/search"
+    exposure: public
+    auth_mechanism: "Anonymous rate-limit + fail-closed ZDR Bedrock"
+    classification: PUBLIC
+    owner: faq-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: docs-google-vault
+    repo: docs
+    service: docs-worker
+    base_path: "/api/google/*"
+    exposure: public
+    auth_mechanism: "24h session + CSRF validation + HKDF-SHA-384 v3"
+    classification: INTERNAL
+    owner: docs-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: docs-gemini-live
+    repo: docs
+    service: docs-worker
+    base_path: "/api/gemini/live"
+    exposure: public
+    auth_mechanism: "Explicit opt-in + DLP/ZDR gate + HITL approval"
+    classification: INTERNAL
+    owner: docs-maintainers
+    status: active
+    last_traffic_verified: "2026-12-31"
+
+  - id: sorane-mcp-stdio
+    repo: sorane
+    service: sorane-mcp
+    base_path: "stdio://sorane-mcp"
+    exposure: local-stdio
+    auth_mechanism: "Local OS boundary + byte/call limits + strict classification"
+    classification: INTERNAL
+    owner: security-arch-wg
+    status: active
+    last_traffic_verified: "2026-12-31"

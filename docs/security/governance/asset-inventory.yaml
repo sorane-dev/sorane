@@ -1,0 +1,471 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.asset-inventory.v1"
+reviewed_at: "2026-12-31"
+review_cycle_days: 90
+
+repositories:
+  - name: trust
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-trust-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    cbom_path: docs/security/cbom.cdx.json
+
+  - name: pdf
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-pdf-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    cbom_path: docs/security/cbom.cdx.json
+
+  - name: xml
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-xml-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    cbom_path: docs/security/cbom.cdx.json
+
+  - name: mark
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-mark-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    cbom_path: docs/security/cbom.cdx.json
+
+  - name: typeset
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-typeset-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+
+  - name: font
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-font-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+
+  - name: okfc
+    layer: L0
+    tier: "Tier 2"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: core-okfc-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+
+  - name: send
+    layer: L1
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: send-maintainers
+    classification: CONFIDENTIAL
+    security_md: SECURITY.md
+    cbom_path: docs/security/cbom.cdx.json
+    aibom_path: docs/security/aibom.cdx.json
+
+  - name: mikaki
+    layer: L1
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: mikaki-maintainers
+    classification: CONFIDENTIAL
+    security_md: SECURITY.md
+
+  - name: sites
+    layer: L1
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: sites-maintainers
+    classification: INTERNAL
+    security_md: SECURITY.md
+    cbom_path: cbom.json
+
+  - name: moji
+    layer: L1
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: moji-maintainers
+    classification: INTERNAL
+    security_md: SECURITY.md
+    aibom_path: docs/security/aibom.cdx.json
+
+  - name: faq
+    layer: L1
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: faq-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    aibom_path: docs/security/aibom.cdx.json
+
+  - name: sorane.dev
+    layer: L1
+    tier: "Tier 3"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: web-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+
+  - name: pp2026
+    layer: L1
+    tier: "Tier 3"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: web-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+    aibom_path: docs/security/aibom.cdx.json
+
+  - name: pqc
+    layer: L1
+    tier: "Tier 3"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: web-maintainers
+    classification: PUBLIC
+    security_md: SECURITY.md
+
+  - name: sorane
+    layer: L2
+    tier: "Tier 1"
+    license: "MIT OR Apache-2.0"
+    default_branch: main
+    owner: security-arch-wg
+    classification: INTERNAL
+    security_md: SECURITY.md
+    aibom_path: docs/security/aibom.cdx.json
+
+  - name: docs
+    layer: downstream
+    tier: "Tier 3"
+    license: "AGPL-3.0-only"
+    default_branch: sorane
+    owner: docs-maintainers
+    classification: INTERNAL
+    security_md: SECURITY.md
+    aibom_path: docs/security/aibom.cdx.json
+
+cloud_resources:
+  - id: cf-docs-main
+    provider: cloudflare
+    repo: docs
+    config_path: wrangler.jsonc
+    region: global-edge
+    classification: INTERNAL
+    retention: "24h session / 90d edge logs"
+    owner: docs-maintainers
+    status: active
+
+  - id: cf-docs-law-viewer
+    provider: cloudflare
+    repo: docs
+    config_path: law-viewer/wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: docs-maintainers
+    status: active
+
+  - id: cf-faq-edge
+    provider: cloudflare
+    repo: faq
+    config_path: wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: faq-maintainers
+    status: active
+
+  - id: aws-faq-bedrock
+    provider: aws
+    repo: faq
+    config_path: aws/template.yaml
+    region: ap-northeast-1
+    classification: PUBLIC
+    retention: "ZDR (zero invocation logging)"
+    owner: faq-maintainers
+    status: active
+
+  - id: cf-mikaki-worker
+    provider: cloudflare
+    repo: mikaki
+    config_path: crates/worker/wrangler.production.jsonc
+    region: global-edge
+    classification: CONFIDENTIAL
+    retention: "90d edge logs / 3y audit WORM"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-mikaki-userinfo
+    provider: cloudflare
+    repo: mikaki
+    config_path: crates/userinfo-claim-worker/wrangler.production.jsonc
+    region: global-edge
+    classification: CONFIDENTIAL
+    retention: "N/A (disabled in prod)"
+    owner: mikaki-maintainers
+    status: disabled-in-prod
+
+  - id: cf-mikaki-work-checkpoint
+    provider: cloudflare
+    repo: mikaki
+    config_path: crates/work-checkpoint-worker/wrangler.production.jsonc
+    region: global-edge
+    classification: INTERNAL
+    retention: "90d edge logs"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-mikaki-docs
+    provider: cloudflare
+    repo: mikaki
+    config_path: apps/mikaki-docs/wrangler.production.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-mikaki-website
+    provider: cloudflare
+    repo: mikaki
+    config_path: website/wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-mikaki-website-app
+    provider: cloudflare
+    repo: mikaki
+    config_path: website/wrangler.app.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-mikaki-android-attestation-bridge
+    provider: cloudflare
+    repo: mikaki
+    config_path: services/android-attestation-verifier/bridge/wrangler.production.jsonc
+    region: global-edge
+    classification: CONFIDENTIAL
+    retention: "90d edge logs / 3y audit WORM"
+    owner: mikaki-maintainers
+    status: active
+
+  - id: cf-moji-preview
+    provider: cloudflare
+    repo: moji
+    config_path: preview/wrangler.production.jsonc
+    region: global-edge
+    classification: INTERNAL
+    retention: "24h session / 90d edge logs"
+    owner: moji-maintainers
+    status: active
+
+  - id: cf-moji-site
+    provider: cloudflare
+    repo: moji
+    config_path: site/wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: moji-maintainers
+    status: active
+
+  - id: cf-pp2026-site
+    provider: cloudflare
+    repo: pp2026
+    config_path: wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: web-maintainers
+    status: active
+
+  - id: cf-pqc-site
+    provider: cloudflare
+    repo: pqc
+    config_path: wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: web-maintainers
+    status: active
+
+  - id: cf-send-relay
+    provider: cloudflare
+    repo: send
+    config_path: wrangler.jsonc
+    region: global-edge
+    classification: CONFIDENTIAL
+    retention: "7d relay ciphertext / 90d access log / 3y audit WORM"
+    owner: send-maintainers
+    status: active
+
+  - id: gcp-send-cloud-run
+    provider: gcp
+    repo: send
+    config_path: deploy/gcp/deploy-cloud-run.sh
+    region: asia-northeast1
+    classification: CONFIDENTIAL
+    retention: "30d blob lifecycle"
+    owner: send-maintainers
+    status: active
+
+  - id: gcp-send-confidential-space
+    provider: gcp
+    repo: send
+    config_path: deploy/gcp/deploy-confidential-space.sh
+    region: asia-northeast1
+    classification: RESTRICTED
+    retention: "3y WORM audit"
+    owner: send-maintainers
+    status: active
+
+  - id: cf-sites-admin-worker
+    provider: cloudflare
+    repo: sites
+    config_path: packages/admin-worker/wrangler.jsonc
+    region: global-edge
+    classification: INTERNAL
+    retention: "24h session / 90d edge logs / 3y audit WORM"
+    owner: sites-maintainers
+    status: active
+
+  - id: cf-sites-public-worker
+    provider: cloudflare
+    repo: sites
+    config_path: packages/public-worker/wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: sites-maintainers
+    status: active
+
+  - id: cf-sites-ssg-worker
+    provider: cloudflare
+    repo: sites
+    config_path: packages/ssg-worker/wrangler.jsonc
+    region: global-edge
+    classification: INTERNAL
+    retention: "90d edge logs"
+    owner: sites-maintainers
+    status: active
+
+  - id: cf-xml-viewer
+    provider: cloudflare
+    repo: xml
+    config_path: deployment/viewer/wrangler.jsonc
+    region: global-edge
+    classification: PUBLIC
+    retention: "90d edge logs"
+    owner: core-xml-maintainers
+    status: active
+
+  - id: gcp-worm-audit-iac
+    provider: gcp
+    repo: sorane
+    config_path: docs/security/infra/gcp-worm-audit/main.tf
+    region: asia-northeast1
+    classification: CONFIDENTIAL
+    retention: "1095d WORM / 90d edge app logs"
+    owner: security-arch-wg
+    status: active
+
+ignored_non_prod_configs:
+  - docs/wrangler.spot.jsonc
+  - faq/examples/line-worker/wrangler.jsonc
+  - mikaki/apps/mikaki-docs/wrangler.example.jsonc
+  - mikaki/apps/mikaki-docs/wrangler.local.jsonc
+  - mikaki/crates/helpdesk-rp/wrangler.demo.jsonc
+  - mikaki/crates/helpdesk-rp/wrangler.demo-local.jsonc
+  - mikaki/crates/helpdesk-rp/wrangler.example.jsonc
+  - mikaki/crates/helpdesk-rp/wrangler.local.jsonc
+  - mikaki/crates/userinfo-claim-worker/wrangler.example.jsonc
+  - mikaki/crates/userinfo-claim-worker/wrangler.local.jsonc
+  - mikaki/crates/work-copy-worker/wrangler.example.jsonc
+  - mikaki/crates/worker/wrangler.access-qualification.example.jsonc
+  - mikaki/crates/worker/wrangler.conformance.jsonc
+  - mikaki/crates/worker/wrangler.jsonc
+  - mikaki/crates/worker/wrangler.messaging-migrations.jsonc
+  - mikaki/crates/worker/wrangler.recipient-admin.jsonc
+  - mikaki/crates/worker/wrangler.recipient-local.jsonc
+  - mikaki/crates/work-git-host-worker/wrangler.example.jsonc
+  - mikaki/crates/work-git-host-worker/wrangler.qualification.example.jsonc
+  - mikaki/crates/work-source-worker/wrangler.example.jsonc
+  - mikaki/design/probes/wrangler.jsonc
+  - mikaki/design/probes/workers-rs/wrangler.jsonc
+  - mikaki/local/conformance/wrangler.recipient-verifier-mock.jsonc
+  - mikaki/local/wrangler.op.jsonc
+  - mikaki/local/wrangler.rp.jsonc
+  - mikaki/services/android-attestation-verifier/bridge/wrangler.jsonc
+  - moji/preview/wrangler.editorial.jsonc
+  - moji/preview/wrangler.jsonc
+  - send/wrangler.poc.jsonc
+  - sites/packages/public-worker/wrangler.pages-contact.jsonc
+  - sites/templates/cloudflare/wrangler.jsonc
+
+ai_assets:
+  - repo: sorane
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: strict_public_fail_closed
+    owner: security-arch-wg
+
+  - repo: send
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: untrusted_external_content_framed
+    owner: send-maintainers
+
+  - repo: faq
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: public_corpus_only
+    owner: faq-maintainers
+
+  - repo: moji
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: strict_mcp_schema
+    owner: moji-maintainers
+
+  - repo: pp2026
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: public_corpus_only
+    owner: web-maintainers
+
+  - repo: docs
+    aibom_path: docs/security/aibom.cdx.json
+    zdr_required: true
+    classification_gate: opt_in_dlp_zdr_hitl
+    owner: docs-maintainers

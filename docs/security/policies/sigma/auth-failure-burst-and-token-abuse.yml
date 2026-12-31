@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+title: Auth Failure Burst, DPoP Replay, or Legacy Static Token Attempt
+id: b3c4d5e6-2f3a-4b5c-9d6e-7f8a9b0c1d2e
+status: stable
+level: high
+author: Security Architecture Working Group
+date: 2026-12-31
+tags:
+  - attack.credential_access
+  - attack.defense_evasion
+  - attack.t1110
+  - attack.t1528
+logsource:
+  category: application
+  product: sorane_audit_event
+detection:
+  selection_auth_burst:
+    category: "auth"
+    outcome: "failure"
+    client_failure_count_5m: ">= 20"
+  selection_dpop_replay:
+    category: "authz"
+    outcome: "deny"
+    rule_id|contains:
+      - "dpop_replay"
+      - "dpop_proof_mismatch"
+  selection_legacy_token:
+    category: "auth"
+    outcome: "deny"
+    rule_id|contains:
+      - "legacy_static_admin_token"
+      - "static_mcp_token"
+  condition: selection_auth_burst or selection_dpop_replay or selection_legacy_token
+falsepositives:
+  - Expired browser session retry immediately after key rotation or clock skew on client device

@@ -13,3 +13,6 @@ rust-version = "1.96"
 license = "MIT OR Apache-2.0"
 homepage = "https://sorane.dev"
 repository = "https://github.com/sorane-dev/sorane"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

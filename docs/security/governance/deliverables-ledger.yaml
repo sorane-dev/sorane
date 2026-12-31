@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.deliverables-ledger.v1"
+standard: "SORANE-SEC-GL"
+reviewed_at: "2027-01-01"
+
+deliverables:
+  - id: DLV-01
+    phase: planning-procurement
+    title: "ハイブリッドリスク分析書（DS-201）"
+    format: "Markdown / PDF"
+    owner_role: "Security Lead"
+    retention_years: 3
+    update_cadence: "企画時・大規模変更時・年次"
+    status: active
+    requirements: ["SEC-GOV-05"]
+    canonical_paths:
+      - docs/security/governance/risk-analysis-ds201.md
+
+  - id: DLV-02
+    phase: planning-procurement
+    title: "責任共有マトリクス・クラウド評価確認書（DS-310 / ISMAP 等・出口戦略）"
+    format: "Markdown / PDF"
+    owner_role: "Service Owner"
+    retention_years: 3
+    update_cadence: "選定時・年次見直し"
+    status: active
+    requirements: ["SEC-SYS-12"]
+    canonical_paths:
+      - docs/security/governance/cloud-assessment-ds310.md
+
+  - id: DLV-03
+    phase: planning-procurement
+    title: "高リスク AI 審査・学習不使用（ZDR）契約確認書（DS-920）"
+    format: "Markdown / PDF"
+    owner_role: "AI 統括責任者"
+    retention_years: 3
+    update_cadence: "AI 導入時・更新時・年次"
+    status: active
+    requirements: ["SEC-AI-06"]
+    canonical_paths:
+      - docs/security/governance/ai-zdr-review-ds920.md
+
+  - id: DLV-04
+    phase: design
+    title: "システム基盤構成図・信頼境界図"
+    format: "YAML / Mermaid / Markdown"
+    owner_role: "Architect"
+    retention_years: 3
+    update_cadence: "設計時・構成変更時"
+    status: active
+    requirements: ["SEC-SYS-01", "SEC-SYS-07", "SEC-SYS-12"]
+    canonical_paths:
+      - docs/architecture.md
+      - docs/security/governance/dfd-and-stride-model.yaml
+
+  - id: DLV-05
+    phase: design
+    title: "データフロー図（DFD）・STRIDE 脅威モデル"
+    format: "YAML"
+    owner_role: "Architect"
+    retention_years: 3
+    update_cadence: "設計時・機能改修時"
+    status: active
+    requirements: ["SEC-GOV-05"]
+    canonical_paths:
+      - docs/security/governance/dfd-and-stride-model.yaml
+
+  - id: DLV-06
+    phase: design
+    title: "データ保護影響評価（DPIA）"
+    format: "YAML"
+    owner_role: "Security Lead"
+    retention_years: 3
+    update_cadence: "設計時・年次見直し"
+    status: active
+    requirements: ["SEC-DATA-01", "SEC-DATA-04", "SEC-DATA-05"]
+    canonical_paths:
+      - docs/security/governance/dpia-assessment.yaml
+
+  - id: DLV-07
+    phase: design
+    title: "情報資産・API・例外承認台帳"
+    format: "YAML"
+    owner_role: "Service Owner"
+    retention_years: 3
+    update_cadence: "四半期ごと"
+    status: active
+    requirements: ["SEC-DATA-02", "SEC-DATA-06", "SEC-ARCH-04", "SEC-GOV-03"]
+    canonical_paths:
+      - docs/security/governance/asset-inventory.yaml
+      - docs/security/governance/api-inventory.yaml
+      - docs/security/governance/waivers.yaml
+
+  - id: DLV-08
+    phase: design
+    title: "IAM・IAL/AAL/FAL・トークン TTL 設計書＋認可ポリシー"
+    format: "Rego / Cedar / Markdown"
+    owner_role: "IAM Owner"
+    retention_years: 3
+    update_cadence: "設計時・権限変更時"
+    status: active
+    requirements: ["SEC-SYS-02", "SEC-SYS-08", "SEC-SYS-09", "SEC-SYS-10"]
+    canonical_paths:
+      - docs/security/policies/opa/workspace_authz.rego
+      - docs/security/policies/cedar/release_gate.cedar
+      - docs/security/operations/iam-governance-checklist.md
+
+  - id: DLV-09
+    phase: design
+    title: "監査ログ設計書（必須種別・UTC 同期・WORM 転送先）"
+    format: "Markdown / Terraform / JSON Schema"
+    owner_role: "SecOps"
+    retention_years: 3
+    update_cadence: "設計時・構成変更時"
+    status: active
+    requirements: ["SEC-SYS-13"]
+    canonical_paths:
+      - docs/security/governance/worm-audit-log-design.md
+      - docs/security/infra/gcp-worm-audit/main.tf
+      - docs/security/infra/gcp-worm-audit/audit-event.schema.json
+
+  - id: DLV-10
+    phase: build-verify
+    title: "静的解析・セキュリティ Lint レポート（SARIF 2.1.0）"
+    format: "Workflow / Script / SARIF 2.1.0"
+    owner_role: "CI/CD"
+    retention_years: 1
+    update_cadence: "全 PR・リリース時"
+    status: active
+    requirements: ["SEC-CODE-01", "SEC-STD-03"]
+    canonical_paths:
+      - .github/workflows/reusable-security-checks.yml
+      - .github/workflows/security-standard.yml
+
+  - id: DLV-11
+    phase: build-verify
+    title: "IaC 静的セキュリティ検査"
+    format: "Python / SARIF 2.1.0"
+    owner_role: "SRE"
+    retention_years: 1
+    update_cadence: "全 IaC 変更時"
+    status: active
+    requirements: ["SEC-SC-07", "SEC-SYS-05"]
+    canonical_paths:
+      - scripts/check-iac-policy.py
+      - scripts/verify-worm-audit-config.py
+
+  - id: DLV-12
+    phase: build-verify
+    title: "敵対的ファズ・回帰テスト・FEEL 決定表検証"
+    format: "Rust Test / Python / JSON"
+    owner_role: "Developer"
+    retention_years: 1
+    update_cadence: "全 PR・リリース時"
+    status: active
+    requirements: ["SEC-CODE-07", "SEC-REM-05"]
+    canonical_paths:
+      - crates/sorane-mcp/tests/adversarial_fuzz.rs
+      - scripts/verify-security-standard.py
+
+  - id: DLV-13
+    phase: build-verify
+    title: "第三者脆弱性診断計画・再診断（リテスト）合格書"
+    format: "Markdown / PDF (非公開保管)"
+    owner_role: "Security Lead"
+    retention_years: 3
+    update_cadence: "初回公開前・年次"
+    status: active
+    requirements: ["SEC-REM-06"]
+    canonical_paths:
+      - docs/security/assessments/vulnerability-assessment-plan.md
+
+  - id: DLV-14
+    phase: release
+    title: "SBOM（ソフトウェア部品表 / CycloneDX 1.6）"
+    format: "Workflow / CycloneDX 1.6 JSON"
+    owner_role: "Release Eng"
+    retention_years: 3
+    update_cadence: "全リリース"
+    status: active
+    requirements: ["SEC-SC-04", "SEC-SC-05"]
+    canonical_paths:
+      - .github/workflows/reusable-slsa-pqc-release.yml
+      - deny.toml
+
+  - id: DLV-15
+    phase: release
+    title: "CBOM（暗号資産表・PQC 移行期限検査）"
+    format: "Script / CycloneDX 1.6 JSON"
+    owner_role: "Crypto Owner"
+    retention_years: 3
+    update_cadence: "全リリース・暗号変更"
+    status: active
+    requirements: ["SEC-PQC-04", "SEC-PQC-06"]
+    canonical_paths:
+      - scripts/check-cbom-policy.mjs
+
+  - id: DLV-16
+    phase: release
+    title: "AI BOM / ML-BOM（CycloneDX 1.6）"
+    format: "CycloneDX 1.6 JSON / Script"
+    owner_role: "AI 統括責任者"
+    retention_years: 3
+    update_cadence: "AI 変更時・リリース"
+    status: active
+    requirements: ["SEC-AI-05"]
+    canonical_paths:
+      - docs/security/aibom.cdx.json
+      - scripts/check-aibom-policy.mjs
+
+  - id: DLV-17
+    phase: release
+    title: "SLSA v1.1 Build L3 Provenance"
+    format: "Workflow / in-toto JSON"
+    owner_role: "CI/CD"
+    retention_years: 3
+    update_cadence: "全安定リリース"
+    status: active
+    requirements: ["SEC-SC-01"]
+    canonical_paths:
+      - .github/workflows/reusable-slsa-pqc-release.yml
+      - .github/workflows/release.yml
+
+  - id: DLV-18
+    phase: release
+    title: "チェックサム・耐量子二重リリース署名（ML-DSA-87 / SLH-DSA）"
+    format: "Script / Checksum + PQC JSON"
+    owner_role: "Release Approver"
+    retention_years: 3
+    update_cadence: "全安定リリース"
+    status: active
+    requirements: ["SEC-SC-02", "SEC-PQC-03"]
+    canonical_paths:
+      - scripts/release-pqc-sign.mjs
+      - scripts/test-release-pqc-sign.mjs
+
+  - id: DLV-19
+    phase: release
+    title: "CSAF 2.0 / OpenVEX・EU CRA 報告手順・テンプレート"
+    format: "Markdown / JSON"
+    owner_role: "Security Lead"
+    retention_years: 3
+    update_cadence: "脆弱性公表時・四半期"
+    status: active
+    requirements: ["SEC-REM-04", "SEC-SC-05", "SEC-STD-02"]
+    canonical_paths:
+      - docs/security/governance/vex-and-cra-runbook.md
+      - docs/security/governance/templates/csaf-vex-template.json
+      - docs/security/governance/templates/openvex-template.json
+
+  - id: DLV-20
+    phase: operations-disposal
+    title: "RPO/RTO・復旧手順書・年次リストア訓練計画"
+    format: "Markdown / JSON template"
+    owner_role: "SRE"
+    retention_years: 3
+    update_cadence: "年 1 回以上"
+    status: active
+    requirements: ["SEC-SYS-14"]
+    canonical_paths:
+      - docs/security/operations/dr-backup-restore-runbook.md
+      - docs/security/operations/templates/drill-record.json
+
+  - id: DLV-21
+    phase: operations-disposal
+    title: "四半期権限再認証・Break-Glass 点検チェックリスト・記録テンプレート"
+    format: "Markdown / JSON template"
+    owner_role: "IAM Owner"
+    retention_years: 3
+    update_cadence: "四半期ごと"
+    status: active
+    requirements: ["SEC-SYS-08", "SEC-SYS-10", "SEC-SYS-11"]
+    canonical_paths:
+      - docs/security/operations/iam-governance-checklist.md
+      - docs/security/operations/templates/quarterly-iam-recert.json
+
+  - id: DLV-22
+    phase: operations-disposal
+    title: "インシデント対応記録・42 分訓練ランブック・記録テンプレート"
+    format: "Markdown / JSON template"
+    owner_role: "CSIRT"
+    retention_years: 3
+    update_cadence: "発生時・半期訓練"
+    status: active
+    requirements: ["SEC-GOV-04", "SEC-REM-01", "SEC-PQC-08"]
+    canonical_paths:
+      - docs/security/operations/semiannual-drills-runbook.md
+      - docs/security/operations/templates/drill-record.json
+
+  - id: DLV-23
+    phase: operations-disposal
+    title: "暗号学的消去（Crypto-Shredding）証跡テンプレート"
+    format: "JSON template"
+    owner_role: "Service Owner"
+    retention_years: 3
+    update_cadence: "期限到来・廃棄時・半期訓練"
+    status: active
+    requirements: ["SEC-DATA-05"]
+    canonical_paths:
+      - docs/security/operations/templates/crypto-shred-evidence.json

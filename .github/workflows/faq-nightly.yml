@@ -87,7 +87,11 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
           echo "### Source Diff" >> "$GITHUB_STEP_SUMMARY"
-          if git rev-parse --verify "$INPUT_SINCE_REF" >/dev/null 2>&1; then
+          if [[ ! "$INPUT_SINCE_REF" =~ ^[A-Za-z0-9._/~^-]+$ || "$INPUT_SINCE_REF" == -* || "$INPUT_SINCE_REF" == *..* ]]; then
+            echo "Invalid since_ref: $INPUT_SINCE_REF" >&2
+            exit 1
+          fi
+          if git rev-parse --verify --end-of-options "$INPUT_SINCE_REF" >/dev/null 2>&1; then
             DIFF_OUT="$(./target/debug/sorane faq diff \
               --faq-dir docs/faq \
               --since "$INPUT_SINCE_REF" \

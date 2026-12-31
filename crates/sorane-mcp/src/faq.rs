@@ -150,6 +150,7 @@ pub struct FaqSearchHit {
 
 /// Input parameters for [`faq_diff_sources`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaqDiffRequest {
     /// Directory containing FAQ master Markdown files (defaults to `docs/faq`).
     pub faq_dir: Option<String>,
@@ -250,6 +251,7 @@ pub struct FaqLintIssue {
 
 /// Input parameters for [`faq_lint`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaqLintRequest {
     /// Directory containing FAQ master Markdown files (defaults to `docs/faq`).
     pub faq_dir: Option<String>,
@@ -286,6 +288,7 @@ pub struct FaqLintReport {
 
 /// Single golden test case for [`faq_eval`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaqEvalCase {
     /// User query string to run against the deterministic FAQ scorer.
     pub query: String,
@@ -309,6 +312,7 @@ pub struct FaqEvalDataset {
 
 /// Input parameters for [`faq_eval`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaqEvalRequest {
     /// Directory containing FAQ master Markdown files (defaults to `docs/faq`).
     pub faq_dir: Option<String>,
@@ -372,6 +376,7 @@ pub struct FaqEvalReport {
 
 /// Input parameters for [`faq_propose`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FaqProposeRequest {
     /// Target workspace-relative FAQ file path under `faq_dir`.
     pub target_path: String,

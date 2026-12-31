@@ -20,3 +20,6 @@ sorane-pdf = { version = "0.2.0", default-features = false }
 sorane-trust = { version = "0.2.1", default-features = false }
 sorane-workspace = { path = "../sorane-workspace" }
 sorane-xml = { version = "1.3.0", default-features = false }
+
+[lints]
+workspace = true

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+schema_version: "sorane.waivers.v1"
+max_duration_days: 90
+
+waivers:
+  - id: WAIVER-2026-001
+    repo: docs
+    scope: "crates/ibis-*"
+    requirement_ids:
+      - SEC-CODE-01
+      - SEC-CODE-02
+    reason: "Upstream AGPL-3.0-only ibis-* crates are kept unmodified to minimize merge drift per ADR-0001."
+    approved_on: "2026-12-31"
+    expires_on: "2027-03-31"
+    approver_role: security-arch-wg-lead
+    approver_aal: AAL3
+    passkey_verified: true
+    status: active
+    compensating_controls:
+      - "All sorane-maintained crates/sorane-* enforce #![forbid(unsafe_code)]"
+      - "Browser boundary enforces Strict-CSP, HSTS preload, sandboxed iframe, and nosniff"
+      - "Worker APIs enforce 24h session limit, CSRF verification, and opt-in DLP/ZDR AI gate"
+    remediation_plan: "Report upstream defects via upstream/main issues and re-evaluate on next quarterly ADR-0001 review."
+
+  - id: WAIVER-2026-002
+    repo: docs
+    scope: "crates/sorane-xml, crates/sorane-typeset"
+    requirement_ids:
+      - SEC-SC-04
+    reason: "Pinned at 1.2.0 due to js-sys/wasm-bindgen version conflict with upstream ibis-asr-web."
+    approved_on: "2026-12-31"
+    expires_on: "2027-03-31"
+    approver_role: security-arch-wg-lead
+    approver_aal: AAL3
+    passkey_verified: true
+    status: active
+    compensating_controls:
+      - "osv-scanner and cargo-deny CI checks run on every PR"
+      - "Wasm loader enforces SHA-384 SRI and detached manifest signature checks"
+    remediation_plan: "Upgrade to sorane-xml 1.3.0 / sorane-typeset 1.3.0 once upstream ibis-asr-web aligns wasm-bindgen."
+
+  - id: WAIVER-2026-003
+    repo: okfc
+    scope: "rusqlite bundled C SQLite native adapter"
+    requirement_ids:
+      - SEC-CODE-01
+    reason: "Retained as a bounded native-only adapter per hardened plan Decision #3 rather than rewriting SQLite in Rust."
+    approved_on: "2026-12-31"
+    expires_on: "2027-03-31"
+    approver_role: security-arch-wg-lead
+    approver_aal: AAL3
+    passkey_verified: true
+    status: active
+    compensating_controls:
+      - "First-party Rust code enforces #![forbid(unsafe_code)] and deny(unwrap_used, expect_used)"
+      - "9 SQLITE_LIMIT_* caps and progress_handler (MAX_PROGRESS_TICKS=250) enforced"
+      - "Read-only confined open and ClassificationPolicy fail-closed filtering enabled"
+      - "Browser distribution uses static data/faq.json without SQLite Wasm (ADR-0003)"
+    remediation_plan: "Review native SQLite CVEs quarterly and keep rusqlite updated with bundled patches."

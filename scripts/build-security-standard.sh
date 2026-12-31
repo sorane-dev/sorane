@@ -3,10 +3,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-${REPO_ROOT}/dist/security-standard}"
+mkdir -p "${OUT_DIR}"
+OUT_DIR="$(cd "${OUT_DIR}" && pwd)"
 DOC_LANG="${DOC_LANG:-all}"
 SEC_ROOT="${REPO_ROOT}/docs/security"
 VARS_FILE="${SEC_ROOT}/vars.yaml"
-DADS_THEME="${REPO_ROOT}/../mark/assets/themes/dads.yaml"
+DADS_THEME="${DADS_THEME:-${REPO_ROOT}/../mark/assets/themes/dads.yaml}"
 DADS_TOKENS="${SEC_ROOT}/dads-tokens.css"
 DADS_PRINT_CSS="${SEC_ROOT}/dads-print.css"
 
@@ -34,10 +36,19 @@ if git -C "${REPO_ROOT}" rev-parse --short HEAD >/dev/null 2>&1; then
 else
   BUILD_COMMIT="nogit"
 fi
+if [[ -z "${SOURCE_DATE_EPOCH:-}" ]] && git -C "${REPO_ROOT}" show -s --format=%ct HEAD >/dev/null 2>&1; then
+  SOURCE_DATE_EPOCH="$(git -C "${REPO_ROOT}" show -s --format=%ct HEAD)"
+  export SOURCE_DATE_EPOCH
+fi
 FOOTER_TEXT="v${DOC_REVISION} | ${BUILD_DATE_JST} (${BUILD_COMMIT})"
 
 if [[ -n "${SORANE_RENDER_BIN:-}" ]]; then
-  RENDER_CMD=("${SORANE_RENDER_BIN}")
+  if [[ "${SORANE_RENDER_BIN}" == */* ]]; then
+    RENDER_BIN_ABS="$(readlink -f "${SORANE_RENDER_BIN}")"
+    RENDER_CMD=("${RENDER_BIN_ABS}")
+  else
+    RENDER_CMD=("${SORANE_RENDER_BIN}")
+  fi
 elif command -v sorane-render >/dev/null 2>&1; then
   RENDER_CMD=("$(command -v sorane-render)")
 elif [[ -x "${REPO_ROOT}/../mark/target/debug/sorane-render" ]]; then
@@ -182,7 +193,8 @@ PY
   "${RENDER_CMD[@]}" --no-config --verify-decisions-json "${chapters_dir}/05-ai-agile-remediation.md" > "${target_out}/decisions-verification.json"
 
   echo "[5/7] (${lang}) Running gov-accessible lint and generating SARIF 2.1.0 report..."
-  "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/lint.sarif"
+  rel_chapters="${chapters_dir#${REPO_ROOT}/}"
+  (cd "${REPO_ROOT}" && "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${lint_options_file}" --vars "${VARS_FILE}" --vars "${build_vars_file}" "${rel_chapters}") > "${target_out}/lint.sarif"
 
   echo "[6/7] (${lang}) Building deterministic PDF/A-3b + PDF/UA-1 via sorane-typeset..."
   "${TYPESET_CMD[@]}" \

@@ -1,0 +1,34 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "sorane",
+      "version": "0.1.0",
+      "description": "Sorane unified CLI & MCP server (read-only audit/render/FAQ curation tools; no embedded model weights)."
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "sorane-ai-mcp-server",
+      "type": "application",
+      "name": "sorane-mcp unified MCP tool surface",
+      "evidence": {
+        "occurrences": [
+          { "location": "crates/sorane-mcp/src/lib.rs" },
+          { "location": "crates/sorane-mcp/src/faq.rs" }
+        ]
+      },
+      "properties": [
+        { "name": "sorane:ai:surface", "value": "mcp-server" },
+        { "name": "sorane:ai:execution-mode", "value": "local-only" },
+        { "name": "sorane:ai:zdr-enforced", "value": "true" },
+        { "name": "sorane:ai:data-classification-ceiling", "value": "PUBLIC" },
+        { "name": "sorane:ai:human-approval-required", "value": "true" },
+        { "name": "sorane:ai:disclosure-required", "value": "true" }
+      ]
+    }
+  ]
+}

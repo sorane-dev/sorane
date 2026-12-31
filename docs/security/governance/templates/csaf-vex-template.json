@@ -1,0 +1,70 @@
+{
+  "document": {
+    "category": "csaf_vex",
+    "csaf_version": "2.0",
+    "title": "Sorane Security Advisory / VEX Template",
+    "lang": "en",
+    "publisher": {
+      "category": "vendor",
+      "name": "Sorane Project (sorane-dev)",
+      "namespace": "https://sorane.dev"
+    },
+    "tracking": {
+      "id": "SORANE-SA-YYYY-NNNN",
+      "status": "draft",
+      "version": "1",
+      "initial_release_date": "2026-12-31T00:00:00Z",
+      "current_release_date": "2026-12-31T00:00:00Z",
+      "revision_history": [
+        {
+          "number": "1",
+          "date": "2026-12-31T00:00:00Z",
+          "summary": "Initial template advisory."
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "sorane-dev",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "sorane",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "0.1.0",
+                "product": {
+                  "name": "sorane 0.1.0",
+                  "product_id": "sorane-0.1.0",
+                  "product_identification_helper": {
+                    "purl": "pkg:cargo/sorane-cli@0.1.0"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-YYYY-NNNNN",
+      "title": "Replace with concise vulnerability title",
+      "product_status": {
+        "fixed": ["sorane-0.1.0"]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Upgrade to the fixed SLSA L3 / PQC-signed release.",
+          "product_ids": ["sorane-0.1.0"]
+        }
+      ]
+    }
+  ]
+}

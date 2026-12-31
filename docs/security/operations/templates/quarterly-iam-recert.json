@@ -1,0 +1,19 @@
+{
+  "schema": "sorane.iam-recert.v1",
+  "dlv_id": "DLV-21",
+  "quarter": "2027-Q1",
+  "reviewed_at_utc": "2027-01-01T00:00:00Z",
+  "reviewer_pseudonym": "iam-reviewer-01",
+  "reviewer_aal": "AAL3",
+  "scope_repositories_count": 17,
+  "subjects_reviewed_count": 0,
+  "privileged_accounts_aal3_verified_count": 0,
+  "standing_admin_accounts_count": 0,
+  "inactive_90d_frozen_count": 0,
+  "break_glass_activations_count": 0,
+  "break_glass_all_audited_24h": true,
+  "static_long_lived_tokens_found": 0,
+  "findings": [],
+  "outcome": "template",
+  "worm_audit_event_id": "evt-placeholder-0000"
+}

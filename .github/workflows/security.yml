@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  security-checks:
+    uses: ./.github/workflows/reusable-security-checks.yml
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      tooling_ref: ${{ github.sha }}
+      iac_strict_dockerfile: false
+      aibom_path: docs/security/aibom.cdx.json

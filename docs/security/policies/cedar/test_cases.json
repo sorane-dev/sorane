@@ -1,0 +1,61 @@
+{
+  "schema_version": "sorane.cedar-tests.v1",
+  "cases": [
+    {
+      "id": "allow_human_publish_release_all_gates",
+      "principal": { "kind": "human" },
+      "action": "PublishRelease",
+      "resource": { "repo": "sorane-dev/send", "classification": "CONFIDENTIAL" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Allow"
+    },
+    {
+      "id": "allow_human_rotate_key_all_gates",
+      "principal": { "kind": "human" },
+      "action": "RotateKey",
+      "resource": { "repo": "sorane-dev/trust", "classification": "CONFIDENTIAL" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Allow"
+    },
+    {
+      "id": "deny_human_merge_without_passkey",
+      "principal": { "kind": "human" },
+      "action": "MergeMain",
+      "resource": { "repo": "sorane-dev/sorane", "classification": "INTERNAL" },
+      "context": { "passkey_verified": false, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Deny"
+    },
+    {
+      "id": "deny_human_release_without_slsa",
+      "principal": { "kind": "human" },
+      "action": "PublishRelease",
+      "resource": { "repo": "sorane-dev/xml", "classification": "PUBLIC" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": false },
+      "expected": "Deny"
+    },
+    {
+      "id": "forbid_ai_agent_merge_main",
+      "principal": { "kind": "ai_agent" },
+      "action": "MergeMain",
+      "resource": { "repo": "sorane-dev/sorane", "classification": "INTERNAL" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Deny"
+    },
+    {
+      "id": "forbid_ai_agent_delete_audit_log",
+      "principal": { "kind": "ai_agent" },
+      "action": "DeleteAuditLog",
+      "resource": { "repo": "sorane-dev/sorane", "classification": "CONFIDENTIAL" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Deny"
+    },
+    {
+      "id": "deny_human_delete_audit_log_default",
+      "principal": { "kind": "human" },
+      "action": "DeleteAuditLog",
+      "resource": { "repo": "sorane-dev/sorane", "classification": "CONFIDENTIAL" },
+      "context": { "passkey_verified": true, "ci_all_gates_passed": true, "slsa_attestation_verified": true },
+      "expected": "Deny"
+    }
+  ]
+}
