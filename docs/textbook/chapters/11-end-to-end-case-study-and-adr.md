@@ -181,4 +181,4 @@ AI の能力はこれからも加速度的に進化します。だからこそ�
 - Architecture Decision Records（ADR: https://adr.github.io/）
 - デジタル庁 DS シリーズ（DS-210 / DS-211 / DS-511 / DS-512 等）
 - NIST SSDF（SP 800-218）・SLSA v1.1・OWASP ASVS / API / Agentic Top 10
-- EU CRA / GDPR・本書の付録 A〜D（チェックリスト・演習解答・テンプレート・推奨パラメータ基準）
+- EU CRA / GDPR・本書の付録 A〜E（チェックリスト・演習解答・テンプレート・推奨パラメータ基準・用語集）
