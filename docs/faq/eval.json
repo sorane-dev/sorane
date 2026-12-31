@@ -76,6 +76,42 @@
     {
       "query": "HNDL と TNFL の違い、暗号アジリティーの原則",
       "expected_id": "faq-sorane-sec-gl-crypto-agility"
+    },
+    {
+      "query": "適合ティア Tier 1〜3 とゼロアップロード憲章",
+      "expected_id": "faq-sorane-sec-gl-arch-tiers"
+    },
+    {
+      "query": "3 つの実行モード（PWA・ローカル・マルチ CSP）と Confidential Computing TEE",
+      "expected_id": "faq-sorane-sec-gl-arch-boundaries"
+    },
+    {
+      "query": "IAL AAL FAL 本人確認と DPoP・ZSP JIT・Break-Glass・端末健全性",
+      "expected_id": "faq-sorane-sec-gl-arch-iam"
+    },
+    {
+      "query": "セキュアコーディング基準と境界付きパーサ CDR 上限（XML・Markdown・SSRF）",
+      "expected_id": "faq-sorane-sec-gl-arch-coding"
+    },
+    {
+      "query": "AI 駆動の脆弱性修正ランブック 6 ステップと 4 重検証ゲート・MTTR",
+      "expected_id": "faq-sorane-sec-gl-ops-remediation"
+    },
+    {
+      "query": "SLSA v1.1 Build L3 独立来歴署名と SBOM CSAF VEX・security.txt",
+      "expected_id": "faq-sorane-sec-gl-ops-supply-chain"
+    },
+    {
+      "query": "セキュリティガバナンス RACI と 4 周期訓練・例外承認 Waiver 90 日",
+      "expected_id": "faq-sorane-sec-gl-ops-governance"
+    },
+    {
+      "query": "EU CRA の報告期限（24時間・72時間・14日）と全面適用日・OSCAL",
+      "expected_id": "faq-sorane-sec-gl-ops-standards"
+    },
+    {
+      "query": "付録 B の TLS 1.3 や X-Wing・ML-DSA の廃止期限とトークン TTL 基準値",
+      "expected_id": "faq-sorane-sec-gl-ops-parameters"
     }
   ]
 }
