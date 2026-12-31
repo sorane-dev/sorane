@@ -338,3 +338,27 @@ di:
   title: "依存性注入（DI）"
   description: "Dependency Injection: 認証器・時計・外部 I/O などの依存先をインターフェース越しに外部から注入し、本番バイパスゼロと決定的テストを両立する設計"
   href: "https://sorane.dev/coding-practice.html"
+typosquatting:
+  title: "タイポスクワッティング"
+  description: "正規パッケージ名に酷似した名前で悪意ある依存関係を公開し、誤入力や AI のハルシネーション（実在しないパッケージ名提案）を突いて混入させる攻撃"
+  href: "https://slsa.dev/"
+reproducible-builds:
+  title: "再現可能ビルド"
+  description: "同じソースコード・ロック済み依存・ビルド環境から誰がビルドしてもビット単位で同一の成果物（同一ハッシュ）が得られる性質"
+  href: "https://reproducible-builds.org/"
+in-toto:
+  title: "in-toto Provenance"
+  description: "誰が・どのコミットから・どのワークフローと依存関係を使って成果物を生成したかを暗号学的に署名・検証するための来歴フォーマット"
+  href: "https://in-toto.io/"
+rag:
+  title: "RAG"
+  description: "Retrieval-Augmented Generation（検索拡張生成）: 外部知識ベースから検索した文書チャンクを LLM のプロンプトに与えて応答させる構成"
+  href: "https://genai.owasp.org/"
+tool-poisoning:
+  title: "ツールポイズニング"
+  description: "外部 MCP ツールの説明文（description）や更新後の定義（Rug Pull）に隠し命令を仕込み、AI エージェントの振る舞いや情報持ち出しを操る攻撃"
+  href: "https://modelcontextprotocol.io/"
+kill-on-anomaly:
+  title: "Kill-on-Anomaly"
+  description: "エージェントの異常反復・規定外パス到達・未許可外部送信を検知した瞬間に、短命トークンと実行セッションを自動失効・遮断する統制"
+  href: "https://sorane.dev/security.html"
