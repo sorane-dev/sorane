@@ -16,7 +16,7 @@ DADS_TOKENS="${REPO_ROOT}/docs/security/dads-tokens.css"
 PRINT_CSS="${BOOK_DIR}/textbook-print.css"
 
 DOC_STATUS="${DOC_STATUS:-LIVING}"
-DOC_REVISION="${DOC_REVISION:-1.0.1}"
+DOC_REVISION="${DOC_REVISION:-1.1.0}"
 DOC_VERSION="${DOC_VERSION:-${DOC_REVISION}}"
 DOC_CLASSIFICATION="${DOC_CLASSIFICATION:-TLP:CLEAR / PUBLIC}"
 TLP_BANNER="${TLP_BANNER:-TLP:CLEAR}"
@@ -103,7 +103,6 @@ YAML
 {
   echo "[standalone]"
   echo "cover_page = false"
-  echo "classification = \"${TLP_BANNER}\""
   echo "header = \"SORANE-SEC-BOOK\""
   echo "footer = \"${FOOTER_TEXT}\""
   if [[ -n "${DOC_WATERMARK}" ]]; then
@@ -160,6 +159,8 @@ echo "[6/7] Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans CJK JP + DADS 
 "${TYPESET_CMD[@]}" \
   --webpub \
   "${FONT_ARGS[@]}" \
+  --page-size A5 \
+  --page-margin "15mm 12mm 16mm 12mm" \
   --extra-css "${PRINT_CSS}" \
   --highlight \
   --pdf-standard pdf-a3b-ua1 \
