@@ -1,0 +1,88 @@
+[spec-suite]
+id = "SORANE-SEC-BOOK"
+title = "AI駆動型セキュア設計・開発の教科書"
+version = "1.0.0"
+status = "living"
+lang = "ja"
+author = "Sorane Security Architecture Working Group"
+size = "A4"
+margin = "20mm 16mm"
+writing_mode = "horizontal"
+spread = false
+toc = true
+toc_title = "目次"
+pdf_standard = "pdf-a3b-ua1"
+classification = "TLP:CLEAR"
+cover_page = false
+shared_vars = ["vars.yaml"]
+shared_glossary = ["glossary.yaml"]
+attachments = ["spec-ir.json:application/json:Security Textbook Specification IR"]
+
+[[spec-suite.components]]
+id = "front-matter"
+title = "表紙・書誌情報"
+root = "."
+chapters = [
+  "chapters/00-cover.md",
+]
+
+[[spec-suite.components]]
+id = "preface"
+title = "第0章 はじめに"
+root = "."
+chapters = [
+  "chapters/00-preface.md",
+]
+
+[[spec-suite.components]]
+id = "foundations"
+title = "第1部 脅威モデルとセキュア・バイ・デザイン"
+root = "."
+chapters = [
+  "chapters/01-threat-model-and-verifier-loop.md",
+  "chapters/02-secure-architecture-and-auth.md",
+]
+
+[[spec-suite.components]]
+id = "implementation"
+title = "第2部 モダン・セキュアコーディング実践"
+root = "."
+chapters = [
+  "chapters/03-modern-secure-coding.md",
+]
+
+[[spec-suite.components]]
+id = "supply-chain-crypto"
+title = "第3部 暗号アジリティーとサプライチェーン防衛"
+root = "."
+chapters = [
+  "chapters/04-crypto-agility-and-pqc.md",
+  "chapters/05-supply-chain-and-ci.md",
+]
+
+[[spec-suite.components]]
+id = "ai-governance"
+title = "第4部 AI 駆動開発のガードレールとエージェント統治"
+root = "."
+chapters = [
+  "chapters/06-ai-guardrails-and-governance.md",
+]
+
+[[spec-suite.components]]
+id = "verification-and-synthesis"
+title = "第5部 継続検証・自動修復と総合設計演習"
+root = "."
+chapters = [
+  "chapters/07-adversarial-testing-and-remediation.md",
+  "chapters/08-end-to-end-case-study.md",
+]
+
+[[spec-suite.components]]
+id = "appendix"
+title = "付録 実践チェックリスト・演習解答・テンプレート集"
+root = "."
+chapters = [
+  "chapters/90-vendor-review-checklist.md",
+  "chapters/91-exercise-solutions.md",
+  "chapters/92-ready-to-use-templates.md",
+]
