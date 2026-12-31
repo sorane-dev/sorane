@@ -386,3 +386,7 @@ psirt:
   title: "PSIRT"
   description: "Product Security Incident Response Team: 自社製品の脆弱性受付（security.txt 等）・影響評価・修正・VEX 公表・対外連絡を担う体制"
   href: "https://www.first.org/standards/frameworks/psirts/psirt_services_framework_v1.1"
+blind-index:
+  title: "ブラインドインデックス"
+  description: "暗号化済みカラムに対する完全一致検索を可能にするため、秘密鍵付き HMAC 等で生成する決定的検索タグ。バージョン・鍵 ID 管理とデュアルルックアップで暗号アジリティーを確保する"
+  href: "https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final"

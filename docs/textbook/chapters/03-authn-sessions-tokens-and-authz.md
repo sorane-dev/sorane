@@ -310,7 +310,7 @@ export async function updateDocument(
 - [ ] **万能 [[term:bearer-token]]**（広スコープ・`aud` 無制限・長寿命・ID トークン流用）が排除され、SPA/Web では **[[term:bff]]＋保護 Cookie（`HttpOnly`, `Secure`, `SameSite`, `__Host-`）＋ CSRF 防御** が、非ブラウザ・高保証 API では **[[term:dpop]] または [[term:mtls]]** が採用されているか。
 - [ ] [[term:jwt]] 検証で **`algorithms` 許可リスト・`iss`・`aud`・`exp`・`nbf`・`typ: "at+jwt"`・必須 `scope`** がすべてフェイルクローズで検証され、秘密情報や PII がペイロードに混入していないか。
 - [ ] サービス間連携でユーザーの生トークンを下流へ丸投げせず、**[[term:token-exchange]]**（RFC 8693）で `aud`・`scope`・TTL を縮小しているか。
-- [ ] 常時特権ゼロ（**[[term:zsp-jit]]**）と監視付き **[[term:break-glass]]** 口座が整備され、OAuth フローは **[[term:pkce]]**＋完全一致 `redirect_uri`（Implicit / ROPC 禁止）になっているか。
+- [ ] 常時特権ゼロ（**[[term:zsp-jit]]**）と監視付き **[[term:break-glass]]** 口座が整備され、OAuth フローは **[[term:pkce]]** と完全一致 `redirect_uri`（Implicit / ROPC 禁止）になっているか。
 - [ ] すべての更新・参照・削除が**原子的認可述語**＋型付き `VerifiedActor` で書かれ、トークン不正（`aud`/`typ`/`alg`/DPoP 欠落）と他テナント/非所有者アクセスを含む**負例認可マトリクス**が CI で毎回実行されているか。
 
 :::informative[設計演習 3.1：「万能 Bearer トークン＋IDOR 設計」を全面改修する]
