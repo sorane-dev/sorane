@@ -150,6 +150,10 @@ export function renderTitle(container: HTMLElement, title: string): void {
 2. **[[term:trusted-types]]**: CSP に `require-trusted-types-for 'script'` を加えることで、万一 `innerHTML` に生文字列が代入された瞬間にブラウザが型エラーを投げて実行を止めます。
 3. **SHA-384 [[term:sri]]**: 配信する JS/CSS アセットにハッシュ属性を付け、配信経路や CDN 側でのファイル改ざんをブラウザが検知・拒否できるようにします。
 
+:::{note} 実務の現実解: レガシー SPA や外部タグがある場合の段階導入
+既存の Web サービスに決済ウィジェット・解析タグ・チャットツール等のサードパーティ JS が組み込まれている場合、初日から全画面へ厳格な Strict-CSP と Trusted Types を適用すると画面が壊れやすくなります。現場では、(1) まず **`Content-Security-Policy-Report-Only`** で違反ログを観測し、(2) 被害の大きい **認証・決済・管理画面から先行して強制（Enforce）** し、(3) 必須の外部ウィジェットは別オリジンの **`sandbox` 属性付き `iframe`** へ隔離する、という段階導入が現実的です（危険な DOM シンクの ESLint 禁止は初日から全画面へ適用できます）。
+:::
+
 ## 5.4 API の堅牢性設計：入力正規化・Mass Assignment・SSRF・ReDoS・レート制限と冪等性
 
 Web 画面だけでなく、バックエンド API やバッチ連携にも典型的な事故パターンがいくつもあります。
@@ -285,7 +289,7 @@ pub fn parse_bounded_count(input: &[u8], current_depth: usize) -> Result<usize, 
 }
 ```
 
-先頭の `#![forbid(unsafe_code)]` と `deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)` を置いておけば、**将来 AI や開発者がどれほど急いで `.unwrap()` を書いても、コンパイル自体が通らなくなります**。外部時計や I/O をコア内部で読まず引数で受け取る **[[term:sans-io]]** 構造にすれば、そのまま Wasm にコンパイルしてブラウザ内完結処理（第 2 章）へ持ち出せるうえ、期限切れ境界テストが 1 ミリ秒で決定的に走ります。また、非信頼文書パーサでは「**入力バイト数・ネスト深度・展開後サイズ（ZIP ボム対策）・要素数・処理ステップ数**」の 5 つに必ずハードコード上限を設け、後段のシステムや画面へ渡す前に危険要素を取り除いて安全な構造へ再構築する **[[term:cdr]]** を通します。
+先頭の `#![forbid(unsafe_code)]` と `deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)` を置いておけば、**将来 AI や開発者がどれほど急いで `.unwrap()` を書いても、コンパイル自体が通らなくなります**。外部時計や I/O をコア内部で読まず引数で受け取る **[[term:sans-io]]** 構造にすれば、そのまま Wasm にコンパイルしてブラウザ内完結処理（第 2 章）へ持ち出せるうえ、期限切れ境界テストが 1 ミリ秒で決定的に走ります。また、非信頼入力パーサ（JSON / XML / 文書等）では「**入力バイト数・ネスト深度・展開後サイズ（ZIP ボム対策）・要素数・処理ステップ数**」の 5 つに必ずハードコード上限を設けます。さらに、**PDF・Office 文書・画像・アーカイブ等の外部ファイルアップロードや文書変換経路**においては、後段のシステムや画面へ渡す前に危険要素（マクロ・埋め込みスクリプト・外部参照等）を取り除いて安全な構造へ再構築する **[[term:cdr]]** を通します（通常の JSON REST API ペイロード全体に CDR を要求する必要はありません）。
 
 ### Rust を使えない既存案件（TypeScript / Go / Java）へどう移植するか
 
@@ -326,9 +330,9 @@ in -> sep -> core -> out
 ## 5.7 事業者向け設計レビュー・受入チェックリスト
 
 - [ ] SQL の値だけでなく動的識別子（`ORDER BY` 等）・OS コマンド・テンプレートで**データと命令が分離**されているか。
-- [ ] [[term:cors]] が `Origin` 反射や緩い部分一致にならず、[[term:csrf]] 対策（`SameSite` + `Sec-Fetch-Site` / `Origin` + トークン）と [[term:strict-csp]]・[[term:trusted-types]]・SHA-384 [[term:sri]] が配信・検証されているか。
+- [ ] [[term:cors]] が `Origin` 反射や緩い部分一致にならず、[[term:csrf]] 対策（`SameSite` + `Sec-Fetch-Site` / `Origin` + トークン）と [[term:strict-csp]]・[[term:trusted-types]]・SHA-384 [[term:sri]] が配信・検証されているか（レガシー画面や外部タグがある場合は `Report-Only` 観測 → 認証・管理画面先行厳格化 → `sandbox` iframe 分離で段階導入しているか）。
 - [ ] 全 API 入力が厳格 DTO スキーマで制限され（[[term:mass-assignment]] 防止）、パス隔離・[[term:ssrf]] / [[term:dns-rebinding]] 検証・線形時間正規表現・レート制限・[[term:idempotency]]・非漏えいエラー設計が適用されているか。
-- [ ] 非信頼入力パーサにメモリ安全・パニック禁止・[[term:sans-io]]・定数時間比較・**5 項目上限と [[term:cdr]]** が適用され、他言語採用時も同等の不変条件がリンタ・型で強制されているか。
+- [ ] 非信頼入力パーサにメモリ安全・パニック禁止・[[term:sans-io]]・定数時間比較・**5 項目上限**（および外部ファイルアップロード・文書変換経路での **[[term:cdr]]**）が適用され、他言語採用時も同等の不変条件がリンタ・型で強制されているか。
 
 :::{tip} 実装・レビュー演習 5.1：Webhook 通知＋一覧 API の負例テスト設計
 「外部からアップロードされた JSON 設定ファイルを読み込み、`webhook_url` へ POST 通知する関数」と「`sortBy` を受け取って申請一覧を返す API」を題材に、それぞれの実装が通過すべき**負例テストを合計 7 つ**（サイズ上限、深ネスト、不正プロトコル、内部 IP / IPv6 射影、リダイレクト悪用、動的 `ORDER BY` 注入、許可外フィールド `role: "admin"` 混入）書き出し、期待する拒否ステータスと理由を整理してください。
