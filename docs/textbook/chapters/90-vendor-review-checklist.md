@@ -42,7 +42,7 @@ status: published
 ### フェーズ 4：クラウド・ネットワーク境界・実行隔離・シークレット（第4章）
 
 - [ ] **4.1** Ingress だけでなく **[[term:egress-control]]（既定拒否＋許可リスト）** が設計され、DB/KMS 接続が **Private Endpoint + [[term:mtls]]**、IMDSv1 が遮断されているか。
-- [ ] **4.2** 長期の静的クラウドアクセスキーが全廃され、**[[term:workload-identity]]（[[term:oidc]] / [[term:spiffe]]）** と組織ガードレール（SCP / Permission Boundary）が適用されているか。
+- [ ] **4.2** **[[term:workload-identity]]（[[term:oidc]] / [[term:spiffe]]）** が使える基盤で長期の静的アクセスキーが廃止され、制約上残る静的キーには最小権限・送信元制限・定期ローテーション・即時失効の補償統制と組織ガードレール（SCP / Permission Boundary）が適用されているか。
 - [ ] **4.3** 本番シークレットがコード・Git・共有 `.env` から排除されて **[[term:secret-manager]]** で管理され、ログ漏えいを防ぐ型ラッパーと無停止ローテーションがあるか。
 - [ ] **4.4** 処理リスクに応じて **Wasm / 硬化コンテナ / MicroVM / [[term:confidential-computing]]** が選ばれ、コンテナは非 root・読取専用 FS・Capabilities 破棄・ダイジェスト固定になっているか。
 - [ ] **4.5** インフラが **[[term:iac]]** 管理され、Policy-as-Code ゲートと **[[term:asm-cspm]]** による継続的なドリフト検知が稼働しているか。
