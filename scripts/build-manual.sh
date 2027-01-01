@@ -165,6 +165,22 @@ PY
     -o "${target_out}/sorane-manual.epub" \
     "${target_out}"
 
+  # The web site can resolve /book/... links. An EPUB has no site root.
+  python3 - "${target_out}/sorane-manual.epub" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as book:
+    for path in book.namelist():
+        if not path.endswith(".xhtml"):
+            continue
+        for link in ET.fromstring(book.read(path)).iterfind(".//{*}a"):
+            href = link.get("href", "").strip()
+            if href.startswith("/"):
+                sys.exit(f"{path} contains a site-relative EPUB link {href!r}. Use an absolute site URL.")
+PY
+
   echo "Manual (${lang}) built successfully in ${target_out}:"
   ls -lh \
     "${target_out}/toc.html" \
