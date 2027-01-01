@@ -10,7 +10,7 @@ status: living
 # Chapter 2. Four-Layer Architecture and Boundary Summary
 
 :::lead
-The normative system architecture, repository conformance tiers, trust boundary diagrams (`DLV-04`), DFD/STRIDE threat model (`DLV-05`), and IAM/cryptography placement (`DLV-08`) live in the canonical English specifications [SORANE-ARCH System Architecture](/architecture/toc.html) and [SORANE-SEC-GL Security Guidelines](/security/toc.html). This chapter provides a concise reference summary for API consumers without duplicating normative requirements.
+The normative system architecture, repository conformance tiers, trust boundary diagrams (`DLV-04`), DFD/STRIDE threat model (`DLV-05`), and IAM/cryptography placement (`DLV-08`) live in the canonical English specifications [SORANE-ARCH System Architecture]({{site_url}}/architecture/toc.html) and [SORANE-SEC-GL Security Guidelines]({{site_url}}/security/toc.html). This chapter provides a concise reference summary for API consumers without duplicating normative requirements.
 :::
 
 ## 2.1 Four-Layer Ecosystem Topology
@@ -66,7 +66,7 @@ flowchart TB
 
 ## 2.2 Dependency and Licensing Invariants
 
-All workspace changes across `sorane-dev` adhere to four strict dependency boundaries (defined normatively in [SORANE-ARCH Licensing and Boundaries](/architecture/toc.html)):
+All workspace changes across `sorane-dev` adhere to four strict dependency boundaries (defined normatively in [SORANE-ARCH Licensing and Boundaries]({{site_url}}/architecture/toc.html)):
 
 1. **`sorane-trust` has zero dependency on XML or PDF parsers.** Cryptographic and PKI primitives remain format-agnostic and reusable across PDF, XML, C2PA, and JSON LoTE callers.
 2. **`sorane-pdf` does not depend on `sorane-xml`.** When a PDF embeds XML or XFA payloads, `sorane-pdf` extracts raw bytes and higher layers (`sorane-xml`) perform recursive XML auditing and [[term:cdr]].
@@ -98,4 +98,4 @@ sequenceDiagram
   Human->>Worker: Passkey approval, mainline merge, and token revocation
 ```
 
-For full STRIDE threat enumerations, security conformance tier obligations, and CBOM governance, refer directly to [SORANE-ARCH](/architecture/toc.html) and [SORANE-SEC-GL](/security/toc.html).
+For full STRIDE threat enumerations, security conformance tier obligations, and CBOM governance, refer directly to [SORANE-ARCH]({{site_url}}/architecture/toc.html) and [SORANE-SEC-GL]({{site_url}}/security/toc.html).

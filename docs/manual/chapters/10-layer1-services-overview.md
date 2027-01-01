@@ -10,7 +10,7 @@ status: living
 # Chapter 10. Layer 1 Domain Services and Integration Surfaces
 
 :::lead
-Layer 1 services compose Layer 0 pure-Rust and WebAssembly crates into complete publishing, identity, encrypted delivery, and CJK typography platforms. For end-to-end deployment topologies and cross-service runbooks, consult the dedicated [SORANE-INTEGRATION Ecosystem Guide](/integration/toc.html).
+Layer 1 services compose Layer 0 pure-Rust and WebAssembly crates into complete publishing, identity, encrypted delivery, and CJK typography platforms. For end-to-end deployment topologies and cross-service runbooks, consult the dedicated [SORANE-INTEGRATION Ecosystem Guide]({{site_url}}/integration/toc.html).
 :::
 
 ## 10.1 Layer 1 Service Matrix
@@ -75,4 +75,4 @@ Machine-readable protocol contracts are hosted alongside `sorane-mark` and `sora
 1. `sorane-render --spec-suite` builds multi-chapter [[term:webpub]] HTML, `toc.html`, `publication.json`, `spec-ir.json`, and `llms.txt` using the DADS design system tokens (`dads.yaml`, `dads-tokens.css`).
 2. `sorane-render --llms-full-txt` and `--lint-sarif --lint-profile gov-accessible --deny-warnings` emit AI-ready full-text markdown and zero-warning SARIF 2.1.0 accessibility/security diagnostics.
 3. `sorane-typeset --webpub --pdf-standard pdf-a3b-ua1` emits deterministic PDF/A-3b + PDF/UA-1 (`sorane-manual.pdf`) with `spec-ir.json` attached as an `/AF` file and Noto CJK font coverage, followed by deterministic EPUB 3.3 (`sorane-manual.epub`).
-4. `sorane-dev/sorane.dev` (`scripts/postbuild.mjs`) publishes both English (`/manual/`) and Japanese (`/manual/ja/`) outputs alongside [SORANE-INTEGRATION](/integration/toc.html), [SORANE-ARCH](/architecture/toc.html), and [SORANE-SEC-GL](/security/toc.html).
+4. `sorane-dev/sorane.dev` (`scripts/postbuild.mjs`) publishes both English (`/manual/`) and Japanese (`/manual/ja/`) outputs alongside [SORANE-INTEGRATION]({{site_url}}/integration/toc.html), [SORANE-ARCH]({{site_url}}/architecture/toc.html), and [SORANE-SEC-GL]({{site_url}}/security/toc.html).
