@@ -159,6 +159,23 @@ CLI / モバイルアプリ向け API のみ別経路で DPoP (RFC 9449) を強�
 | **OWASP ASVS / API / Agentic Top 10** | Web/API/トークン/認可、自律エージェント 5 層防御 | 第 3 章・第 5 章・第 9 章 |
 | **EU CRA / GDPR** | データ最小化・削除権、[[term:sbom]]/[[term:vex]]、24h/72h 報告・PSIRT | 第 2 章・第 8 章・第 10 章 |
 
+### セキュリティの FinOps（Security FinOps）と Denial of Wallet 防御
+
+どれほど技術的に正しいセキュリティ設計であっても、クラウドや AI の従量課金が青天井になれば、実務では次の 3 つの形でシステムが破綻します。第 1 に **経済的持続性の喪失**（ログ・KMS・高額モデル課金が膨らみ、財務や経営判断で統制自体が止められる）。第 2 に **[Denial of Wallet]{.index term="Denial of Wallet (EDoS)" sort="denial of wallet"}（EDoS）攻撃**（高価な LLM 推論・PDF 変換・SMS 認証・Egress 転送を大量誘発され、課金枠を枯渇させられる）。第 3 に **コスト異常という検知シグナルの見落とし** です。
+
+そこで本書で学んだ各層の統制を、**[Security FinOps]{.index term="Security FinOps" sort="security finops"}**（安全性を落とさず継続運用するためのコスト統治）として次の 6 大領域で横断管理します。
+
+| コスト領域（関連章） | 放置時の請求爆発パターン | 堅牢性を落とさない FinOps 現実解 |
+| --- | --- | --- |
+| **LLM・サイバー特化モデル（第 9 章）** | 全 PR の構文・Lint・軽微レビューまで高額モデルで回し、リトライ上限もない | 0 円の決定的検証器ファースト、4 層モデル階層化（Plan / Execute 分離）、3〜5 回リトライ遮断、Tier 1・[[term:bod-26-04]] 最優先時のイベント駆動投入 |
+| **監査ログ・WORM・SIEM（第 10 章）** | アプリのデバッグログや全 HTTP ヘッダまでそのまま長期 SIEM / WORM へ流す | 短期デバッグログと許可リスト監査証跡のストリーム分離、ストレージ階層化（Lifecycle / Cold）＋必要時のオンデマンド検索 |
+| **KMS・HSM・暗号学的消去（第 2・6 章）** | レコード毎・リクエスト毎に KMS API を直接叩き、課金とスロットリング上限に当たる | テナント単位エンベロープ暗号 ＋ 短 TTL の DEK メモリキャッシュ（Data Key Caching）で KMS 呼出を大幅に圧縮 |
+| **Egress・NAT・Private Endpoint（第 4 章）** | イメージ pull や同一リージョン通信が NAT Gateway を経由し処理課金が膨らむ | 同一リージョン内の Gateway Endpoint（無料）優先、依存キャッシュ／レジストリミラー化、Private Endpoint の集約設計 |
+| **CI/CD・ファジング・隔離実行（第 4・7・8 章）** | 全 PR で長時間ファジングや高価な MicroVM / TEE を常時稼働させる | 3 層検証ピラミッド（長時間ファズ・ミューテーションテストは夜間／Tier 1 コア限定）、Ephemeral / Spot 隔離ランナー活用 |
+| **[[term:denial-of-wallet]] 防御（第 5・9・10 章）** | 攻撃者が高額 API（LLM・変換・SMS）を連打して予算を枯渇させる | テナント別・API 別・PR 別のハード予算上限、コスト異常スパイク検知 → **[[term:kill-switch]]** 自動連動 |
+
+重要な副産物として、**クラウドや AI の課金異常スパイクは強力な早期侵害検知シグナル** にもなります。想定外の Egress 転送量急増（大量データ持ち出し）、API / トークン消費急増（鍵漏えい・エージェント暴走）、計算資源の急増（不正マイニング）は、第 10 章のセキュリティ監視（[[term:sigma]]・アラート・Kill Switch）と同じダッシュボード上で日次監視し、「なぜこの統制コストを払うのか／どこを圧縮するか」の判断は [[term:adr]] に残して組織で共有します。
+
 ## 11.6 総合演習（Capstone Exercise）
 
 :::{tip} 総合演習 11.1：自システムの「1 枚セキュア設計書＋ADR 1 本」を仕上げる
@@ -182,3 +199,4 @@ AI の能力はこれからも加速度的に進化します。だからこそ�
 - デジタル庁 DS シリーズ（DS-210 / DS-211 / DS-511 / DS-512 等）
 - NIST SSDF（SP 800-218）・[SLSA]{.index term="SLSA v1.1" sort="slsa"} v1.1・OWASP ASVS / API / Agentic Top 10
 - EU CRA / GDPR・本書の付録 A〜E（チェックリスト・演習解答・テンプレート・推奨パラメータ基準・用語集）
+- FinOps Foundation Framework（クラウド・AI 運用コスト統治）

@@ -77,12 +77,12 @@ status: published
 - [ ] **7.2** 本番バイパス分岐がゼロ（**[[term:di]]** 配線境界分離＋禁止トークン検出）で、セキュリティ回帰テスト（`tests/security/` 等）・CI ワークフロー・既存テスト弱体化／削除・抑制属性追加が **`CODEOWNERS`＋Passkey [[term:hitl]]** 等で自動阻止されているか（通常の新規テスト追加は詰まらせない分離構成）。
 - [ ] **7.3** 全 Action が **40 桁 SHA 固定**・最小権限・`persist-credentials: false`・式展開注入対策・更新クールダウン（緊急 CVE バイパス経路込み）・**Gitleaks / zizmor / OSV / `cargo deny`** で守られているか。
 - [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか。
-- [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・検索前 ACL **[[term:rag]]**・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
+- [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・モデル階層化とリトライ上限／トークン予算上限・検索前 ACL **[[term:rag]]**・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
 
 ### フェーズ 8：観測性・検知・修復・レジリエンス（第10〜11章）
 
 - [ ] **8.1** 監査ログが許可リスト構造化 JSON（`correlation_id` 必須・PII/秘密非格納）で、Tier 1 は別アカウントの **[[term:worm]]** 領域へ（単一アカウント段階では書込専用ロール分離＋Object Lock 保持領域へ）転送されているか。
-- [ ] **8.2** **[[term:sigma]]** 等のコード化検知ルールが CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けがあるか。
+- [ ] **8.2** **[[term:sigma]]** 等のコード化検知ルール（Egress・API・トークン消費等のコスト異常スパイク検知を含む）が CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けがあるか。
 - [ ] **8.3** 配備後 **[[term:smoke-test]]**（負例認証プローブ・ヘッダ検証含む）と、互換 DB マイグレーション（Expand-and-Contract）前提またはロールフォワード判断基準込みの直前固定ダイジェスト自動ロールバックが機能しているか。
 - [ ] **8.4** 6 ステップ修復ランブックとリスクベース優先順位付け（[[term:kev]] / [[term:epss]] / 外部公開 / 技術的影響、[[term:bod-26-04]]・[[term:ssvc]] 準拠）、最優先時の **[[term:forensic-triage]]**、決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）、Red-Green 回帰テスト、Passkey **[[term:hitl]]** 承認が運用されているか。
 - [ ] **8.5** **[[term:kill-switch]]**（テナント隔離・ルート遮断・トークン即時失効）、**[[term:immutable-backup]]**（Tier 1 は別アカウント分離、段階導入時は削除権限剥奪＋Object/Vault Lock）、**[[term:rpo-rto]]** 復旧訓練、**[[term:psirt]]**（`security.txt`・VEX・国内法定／契約上／CRA 報告手順）が稼働しているか。
