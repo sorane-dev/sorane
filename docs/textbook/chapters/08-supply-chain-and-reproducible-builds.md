@@ -226,6 +226,17 @@ confidence-threshold = 0.8
 }
 ```
 
+### 現場で踏みがちな SBOM / CBOM の 4 大アンチパターンと正しい運用
+
+[[term:sbom]] や [[term:cbom]] は「とりあえずツールを回して JSON を吐き出せば完成」ではありません。実務でよく起きる 4 つの失敗パターンと正しい使い方は次のとおりです。
+
+| アンチパターン | 現場で何が漏れる・壊れるか | 正しい運用パターン |
+| --- | --- | --- |
+| **ロックファイル／ソース宣言だけで SBOM を作る** | ベースコンテナ内の OS パッケージ（glibc / OpenSSL / curl）、C/C++ ソース丸コピー（Vendoring）、静的リンクライブラリが丸ごと抜ける | ロックファイル情報に加え、**最終ビルド成果物・コンテナイメージ自体を走査**（Syft / Trivy 等）して CI で合成し、成果物ハッシュと SLSA 来歴へ紐付ける |
+| **ソースコード静的スキャンだけで CBOM を作る** | 動的リンクされた OpenSSL / BoringSSL、推移的ネイティブ依存、ALB/Nginx の TLS 設定、クラウド KMS / HSM 鍵が抜ける | 第 6 章 6.6 節の **3 層合成**（ソース／依存＋IaC・TLS・KMS 設定＋実行時観測）で台帳を構築する |
+| **VEX なしの「生 SBOM 丸投げ」** | 到達不能・無効化済みの依存 CVE まで毎回アラート化し、開発も顧客も誤検知地獄で疲弊する | **[[term:vex]]**（到達性表明）と第 10 章の **[[term:kev]] / [[term:epss]] / [[term:bod-26-04]]** 基準をセットで運用する |
+| **納品時に 1 回作って「棚晒し」にする（手動 Excel 管理）** | 依存更新や暗号設定変更の翌日から台帳が陳腐化し、緊急時にまったく役に立たない | リリース CI で毎回自動生成・差分監視（ドリフト検知）し、新 CVE 時の即時 Scoping（第 10 章）や暗号 3 段階サンセット（第 6 章）へ直結させる |
+
 ### SLSA L3 を初日から全部やろうとして挫折しないために
 
 現場では「うちのチーム人数で独立 Observer や完全な再現可能ビルドまで初日から組めるだろうか」という現実的な悩みもよく聞かれます。答えは **「適合ティア（第 1 章）に沿って段階導入する」** ことです。まずは全リポジトリで 40 桁 SHA 固定・最小権限・ロックビルド・[Gitleaks]{.index term="Gitleaks" sort="gitleaks"} / [zizmor]{.index term="zizmor" sort="zizmor"} / OSV-Scanner を固め、次に **Tier 1 / Tier 2 の重要コンポーネント**（認証基盤・配布 CLI・コア Wasm）から [[term:oidc]] Trusted Publishing・[[term:slsa]] v1.1 Build L3 来歴・再現可能ビルド・耐量子署名へ引き上げます。基盤となる CI テンプレート（付録 C.2）を一度整えれば、2 つ目以降のリポジトリへの横展開コストは劇的に下がります。
@@ -258,7 +269,7 @@ node scripts/release-pqc-sign.mjs verify \
 - [ ] 全サードパーティ Action / 再利用ワークフローが **40 桁コミット SHA で固定**され、トップレベル権限が `contents: read` に絞られ、`persist-credentials: false` と式展開インジェクション対策（`env:` 経由）が徹底されているか。
 - [ ] 対応するレジストリ・クラウドで長期公開シークレットを廃して **[[term:oidc]] Trusted Publishing** を採用し、CI ランナー **[[term:egress-control]]**（監査 → 遮断、または Tier 1 隔離ランナー）と依存更新クールダウン期間（緊急 CVE バイパス経路込み）が導入されているか。
 - [ ] `cargo build --locked` / `npm ci` に加え、**Gitleaks / zizmor / OSV-Scanner（`cargo deny`）/ IaC 検査**が PR 必須ゲートになっており、例外（[[term:waiver]]）に必ず失効期限があるか。
-- [ ] 全リポジトリで SHA 固定・[[term:sbom]]・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 配布物**（CLI / SDK / 共通基盤イメージ・コア Wasm 等）で **[[term:reproducible-builds]]** と **独立 Observer による [[term:slsa]] v1.1 Build L3 来歴（[[term:in-toto]]）**、[[term:cbom]] / [[term:vex]] および耐量子署名の検証手順が提供されているか。
+- [ ] 全リポジトリで SHA 固定・実態ベースの **[[term:sbom]]**（ロックファイルだけでなく最終成果物／コンテナイメージ走査を含む）・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 配布物**（CLI / SDK / 共通基盤イメージ・コア Wasm 等）で **[[term:reproducible-builds]]** と **独立 Observer による [[term:slsa]] v1.1 Build L3 来歴（[[term:in-toto]]）**、[[term:cbom]] / **[[term:vex]]** セット運用および耐量子署名の検証手順が提供されているか（棚晒し運用をせず毎リリース自動生成）。
 - [ ] CI・ステージング環境に本番の個人情報や機密データが持ち込まれていないか。
 
 :::{tip} 設計演習 8.1：CI パイプラインの「単一信頼点」を洗い出す

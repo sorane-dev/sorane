@@ -69,14 +69,14 @@ status: published
 - [ ] **6.2** 業務コードにアルゴリズム名・鍵長・OID がハードコードされず、**プロファイル ID・統一暗号抽象層・可変長自己記述エンベロープ（非固定長スキーマ）** を経由しているか。
 - [ ] **6.3** 長期保管（[[term:hndl]] 対象・Tier 1）や対応済み TLS・鍵交換でハイブリッド **[[term:pqc]]** が優先適用され（HSM / FIPS / SDK 未対応領域は暗号アジリティー確保＋期限付き [[term:waiver]] 管理）、**古典単独 KEM との併存ラップ禁止**と**ダウングレード拒否**が負例テストで証明されているか。
 - [ ] **6.4** 署名検証 API が**暗号学的整合性**（`SignatureIntegrity`）と **PKI 信頼判定**（`TrustVerdict`）を型分離して返しているか。
-- [ ] **6.5** CycloneDX 1.6 **[[term:cbom]]** が CI ドリフトゲートと連動し、3 段階サンセット・緊急切替訓練、および**非可逆ハッシュの二段階再ハッシュ移行・長期データの外層再封印**が運用されているか。
+- [ ] **6.5** 3 層合成（ソース／依存・IaC/KMS/TLS 設定・実行時観測）による CycloneDX 1.6 **[[term:cbom]]** が CI ドリフトゲートと連動し、3 段階サンセット・緊急切替訓練、および**非可逆ハッシュの二段階再ハッシュ移行・長期データの外層再封印**が運用されているか。
 
 ### フェーズ 7：検証工学・サプライチェーン・AI 統治（第7〜9章）
 
 - [ ] **7.1** 3 層 CI ピラミッド・非信頼入力パーサ向け **[[term:fuzzing]]**（クラッシュの [[term:regression-test]] 固定）・**[[term:property-based-testing]]**・`additionalProperties: false` の **[[term:contract-testing]]** が稼働しているか。
 - [ ] **7.2** 本番バイパス分岐がゼロ（**[[term:di]]** 配線境界分離＋禁止トークン検出）で、セキュリティ回帰テスト（`tests/security/` 等）・CI ワークフロー・既存テスト弱体化／削除・抑制属性追加が **`CODEOWNERS`＋Passkey [[term:hitl]]** 等で自動阻止されているか（通常の新規テスト追加は詰まらせない分離構成）。
 - [ ] **7.3** 全 Action が **40 桁 SHA 固定**・最小権限・`persist-credentials: false`・式展開注入対策・更新クールダウン（緊急 CVE バイパス経路込み）・**Gitleaks / zizmor / OSV / `cargo deny`** で守られているか。
-- [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか。
+- [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**（最終成果物・イメージ走査＋[[term:vex]] セット運用）・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか。
 - [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・モデル階層化とリトライ上限／トークン予算上限・検索前 ACL **[[term:rag]]**・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
 
 ### フェーズ 8：観測性・検知・修復・レジリエンス（第10〜11章）
