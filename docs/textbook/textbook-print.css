@@ -29,7 +29,7 @@
   /* Spread running headers & outer-edge page numbers */
   @page :left {
     @top-left {
-      content: "AI駆動型セキュア設計・開発の教科書";
+      content: "AI駆動型セキュア設計・開発";
       font-size: 7.1pt;
       color: #595959;
       letter-spacing: 0.03em;
@@ -170,9 +170,9 @@ body {
   background-color: var(--dads-navy);
   background-image: linear-gradient(135deg, #061229 0%, #00118f 65%, #0017c1 100%);
   color: #ffffff;
-  font-size: 10.2pt;
+  font-size: 10.8pt;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-align: center;
   padding: 6.5mm 0 6mm 0;
   margin: 0;
@@ -182,15 +182,15 @@ body {
 [role="doc-cover"] > p:first-child + p {
   display: block;
   text-align: center;
-  margin: 14mm 0 22mm 0;
+  margin: 0;
   padding: 0;
 }
 
 [role="doc-cover"] img {
   display: block;
-  margin: 0 auto;
-  max-width: 104mm;
-  max-height: 102mm;
+  margin: 16mm auto 14mm auto;
+  max-width: 100mm;
+  max-height: 94mm;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -203,13 +203,13 @@ body {
   background-color: var(--dads-blue-900);
   background-image: linear-gradient(135deg, #00118f 0%, #0017c1 62%, #1746e0 100%);
   color: #ffffff;
-  font-size: 19pt;
-  font-weight: 700;
-  line-height: 1.34;
+  font-size: 24pt;
+  font-weight: 800;
+  line-height: 1.25;
   letter-spacing: 0.01em;
   border: none;
-  padding: 9.5mm 12mm 9mm 12mm;
-  margin: 18mm 0 0 0;
+  padding: 10mm 12mm 9.5mm 12mm;
+  margin: 16mm 0 0 0;
   text-align: left;
 }
 
@@ -219,9 +219,9 @@ body {
   background-color: #f4f7ff;
   border-bottom: 1.2pt solid var(--dads-blue-200);
   color: var(--dads-blue-1000);
-  font-size: 8.8pt;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 10.6pt;
+  font-weight: 700;
+  letter-spacing: 0.015em;
   padding: 4.5mm 0 4.5mm 0;
   text-indent: 12mm;
   margin: 0;
@@ -234,12 +234,12 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 9mm;
+  bottom: 6.5mm;
   font-size: 8.2pt;
   letter-spacing: 0.04em;
   color: var(--dads-gray-700);
   margin: 0;
-  padding: 3.5mm 12mm 0 12mm;
+  padding: 2.5mm 12mm 0 12mm;
   border-top: 0.8pt solid var(--dads-gray-200);
   border-left: none;
   border-right: none;

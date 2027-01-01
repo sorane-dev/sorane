@@ -8,7 +8,7 @@ toc: false
 
 SORANE BOOKS
 
-# AI駆動型セキュア設計・開発の教科書
+# AI駆動型セキュア設計・開発
 
 AI-Driven Secure-by-Design Architecture & Engineering
 
