@@ -25,17 +25,17 @@ status: published
 
 ### フェーズ 1：脅威モデル・適合ティア・責任分界（第1章）
 
-- [ ] **1.1** 重要資産（3〜5 点）が明文化され、構成要素ごとに **Tier 1 / 2 / 3** が割り当てられて過剰設計・過少設計が整理されているか。
+- [ ] **1.1** 重要資産（3〜5 点）が明文化され、構成要素ごとに **Tier 1 / 2 / 3** が割り当てられて過剰設計・過少設計が整理されているか（試作・業務自作ツールの昇格トリガを含む）。
 - [ ] **1.2** DFD がテキスト管理され、すべての信頼境界（端末 / エッジ / 内部 / 外部 AI・SaaS / 独立監査）とデータ分類・検証方式が明示されているか。
 - [ ] **1.3** 各信頼境界の STRIDE 脅威が自然言語のメモで終わらず、**自動テスト・静的検査ルール**（決定的検証器）と対応づけられているか。
 - [ ] **1.4** 想定外エラー・設定漏れ・依存障害時の振る舞いがすべて**フェイルクローズ**（拒否）になっているか。
-- [ ] **1.5** 発注者×事業者の**検証可能な要件**・**[[term:shared-responsibility]] マトリクス**・**開発と運用保守の継続体制**（分離契約時は検証器一式検収・緊急脆弱性修正の事前枠・リポジトリ／クラウドの発注者直接所有）が合意され、例外は期限付き **[[term:waiver]]**、重要判断は **[[term:adr]]** で記録されているか。
+- [ ] **1.5** 発注者×事業者の**検証可能な要件**・**[[term:shared-responsibility]] マトリクス**・**開発と運用保守の継続体制**（分離契約時は検証器一式検収・緊急脆弱性修正の事前枠または契約外費用協議と暫定回避策の判断基準・リポジトリ／クラウドの発注者直接所有・終了時の AI 派生データ含む削除完了報告）が合意され、例外は期限付き **[[term:waiver]]**、重要判断は **[[term:adr]]** で記録されているか。
 
 ### フェーズ 2：データライフサイクル・マルチテナント（第2章）
 
 - [ ] **2.1** 端末内・ブラウザ内（Wasm）で完結できる機密処理を、不必要にサーバへアップロード・平文保存していないか。
 - [ ] **2.2** 保存する全データに **[[term:tlp]] 区分と保持ポリシー（必須 TTL、または法令・契約根拠に基づく明示的な保持区分）** が付与され、未分類データの永続化・外部 AI 送信がコードで遮断されているか。
-- [ ] **2.3** 削除要求・保持期限到達時の **[[term:crypto-shredding]]**（Tier 1 機密・テナント別 DEK 破棄）または定期パージ・再構築（消去 SLA ウィンドウ明示）の経路があり、**検索インデックス・DWH・キャッシュ**に平文が残留しないか。
+- [ ] **2.3** 削除要求・保持期限到達・契約終了時の **[[term:crypto-shredding]]**（Tier 1 機密・テナント別 DEK 破棄）または定期パージ・再構築（消去 SLA ウィンドウ明示）の経路があり、**検索インデックス・DWH・キャッシュ・AI メモリ／RAG 派生データ（埋め込みベクトル・索引）**に平文・派生物が残留せず削除完了報告まで確認できるか。
 - [ ] **2.4** 監査ログに機密本文・PII・秘密値が混入せず、法的保持義務と削除要求が両立しているか。
 - [ ] **2.5** マルチテナント分離（Pool ＋ **[[term:rls]]** / Bridge / Silo）の根拠が ADR 化され、RLS 採用時は非特権ロール・`FORCE RLS`・`SET LOCAL` が、非 PostgreSQL 採用時はテナント強制ラッパー／スキーマ分離が負例テスト込みで検証されているか。
 
@@ -76,8 +76,8 @@ status: published
 - [ ] **7.1** 3 層 CI ピラミッド・非信頼入力パーサ向け **[[term:fuzzing]]**（クラッシュの [[term:regression-test]] 固定）・**[[term:property-based-testing]]**・`additionalProperties: false` の **[[term:contract-testing]]** が稼働しているか。
 - [ ] **7.2** 本番バイパス分岐がゼロ（**[[term:di]]** 配線境界分離＋禁止トークン検出）で、セキュリティ回帰テスト（`tests/security/` 等）・CI ワークフロー・既存テスト弱体化／削除・抑制属性追加が **`CODEOWNERS`＋Passkey [[term:hitl]]** 等で自動阻止されているか（通常の新規テスト追加は詰まらせない分離構成）。
 - [ ] **7.3** 全 Action が **40 桁 SHA 固定**・最小権限・`persist-credentials: false`・式展開注入対策・更新クールダウン（緊急 CVE バイパス経路込み）・**Gitleaks / zizmor / OSV / `cargo deny`** で守られているか。
-- [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**（最終成果物・イメージ走査＋[[term:vex]] セット運用）・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか。
-- [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・モデル階層化とリトライ上限／トークン予算上限・検索前 ACL **[[term:rag]]**・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
+- [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**（最終成果物・イメージ走査＋[[term:vex]] セット運用）・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか（閉域環境へ持ち込む場合は外部 CDN ゼロ＋承認済み持込ゲートとオフライン SBOM 突合を実施）。
+- [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・モデル階層化とリトライ上限／トークン予算上限・検索前 ACL **[[term:rag]]**・終了時の AI メモリ／RAG 派生データ削除完了報告・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
 
 ### フェーズ 8：観測性・検知・修復・レジリエンス（第10〜11章）
 
@@ -93,16 +93,16 @@ status: published
 | --- | --- |
 | 第0章 PoC の壁と閉ループ | NIST SP 800-218（SSDF）・決定論的ソフトウェア検証の原則 |
 | 第1章 脅威モデル・適合ティア・責任分界 | FIRST TLP 2.0・デジタル庁セキュリティ・バイ・デザイン指針・STRIDE |
-| 第2章 データ・暗号学的消去・多テナント | NIST SP 800-88 Rev.1・SP 800-57・EU GDPR Art.5/17・PostgreSQL RLS |
+| 第2章 データ・暗号学的消去・多テナント | NIST SP 800-88 Rev.1・SP 800-57・EU GDPR Art.5/17・総務省 地方公共団体情報セキュリティポリシーガイドライン（機密性 5 区分）・PostgreSQL RLS |
 | 第3章 認証・トークン・認可 | W3C WebAuthn・NIST SP 800-63-4・RFC 6750/7636/8693/8705/9068/9449・AuthZEN・**付録 D.1** |
 | 第4章 クラウド・Egress・隔離・秘密 | NIST SP 800-207・SPIFFE/SPIRE・Confidential Computing・Kubernetes NetworkPolicy |
 | 第5章 Web・API・セキュアコーディング | OWASP ASVS / API Top 10・W3C CSP3 / Trusted Types / SRI・MDN SOP/CORS |
 | 第6章 暗号設計・アジリティー・PQC | NIST FIPS 203/204/205・RFC 9106/5869・X-Wing・CycloneDX 1.6 CBOM・**付録 D.2** |
 | 第7章 検証工学・ファジング・ゼロバイパス | `cargo-fuzz` / libFuzzer・`proptest`・`fast-check`・JSON Schema 2020-12・OpenAPI 3.1 |
 | 第8章 サプライチェーン・再現可能ビルド | SLSA v1.1・in-toto・Reproducible Builds・CycloneDX 1.6 SBOM・OASIS CSAF 2.0 VEX |
-| 第9章 AI 駆動開発・Agentic AI 防御 | OWASP LLM / Agentic Top 10（`ASI01–ASI10`）・MCP・A2A・CycloneDX ML-BOM・NIST AI RMF |
+| 第9章 AI 駆動開発・Agentic AI 防御 | OWASP LLM / Agentic Top 10（`ASI01–ASI10`）・MCP・A2A・CycloneDX ML-BOM・NIST AI RMF・デジタル庁 DS-920（第 2.0 版）・DS-930（AI 駆動開発実践ガイドブック） |
 | 第10章 観測・検知・修復・レジリエンス | NIST SP 800-92 / 800-34・CISA BOD 26-04 / KEV / SSVC・FIRST EPSS・Sigma・OMG DMN/FEEL・FIRST PSIRT・RFC 9116・EU CRA・**付録 D.3** |
-| 第11章 総合事例・ADR・ガバナンス | ADR（adr.github.io）・デジタル庁 DS シリーズ・NIST SSDF・EU CRA / GDPR |
+| 第11章 総合事例・ADR・ガバナンス | ADR（adr.github.io）・デジタル庁 DS シリーズ（DS-210/211/511/512/920/930）・総務省ポリシーガイドライン・NIST SSDF・EU CRA / GDPR |
 
 :::{note} 本チェックリストの実務での活用
 RFP の要件整理・設計審査・受入試験では、本付録の 40 項目を **付録 B（全 12 演習の解答・解説）**、**付録 C（即戦力テンプレート集）**、**付録 D（推奨技術パラメータ基準シート）**、および **付録 E（用語・攻撃手法クイックリファレンス）** と組み合わせて活用してください。

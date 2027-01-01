@@ -232,13 +232,20 @@ node scripts/release-pqc-sign.mjs verify \
   --pubkey-file "$TRUSTED_SIGNER_JWK"
 ```
 
+### Approved Import Gates & Zero-CDN Offline Packaging for Air-Gapped Environments
+
+Government networks, critical infrastructure, financial enclaves, and OT environments frequently **prototype or build using Internet-side cloud AI and then import artifacts into air-gapped or segregated networks.** Two design rules keep this boundary intact:
+
+1. **Zero-CDN, self-contained offline bundles.** AI-generated web apps routinely link fonts, icons, or scripts from external CDNs. Bundle all fonts, JS/CSS, Wasm, and dependencies locally (or from an internal mirror) and verify zero external fetches via [[term:strict-csp]] (`default-src 'self'; connect-src 'none'`).
+2. **An approved import gate that removes bypass incentives.** When document sanitization gateways block code without providing a sanctioned engineering lane, staff bypass controls by renaming files to `.txt`, pasting Base64 blobs, or plugging in unmanaged USB drives. Establish a dedicated **approved import gate** enforcing four checks before crossing into the enclave: **(a) static checks** (Gitleaks, SAST/lint, CDN/license audit), **(b) independent human review** ([[term:hitl]]), **(c) SHA-384 checksum / [[term:slsa]] provenance verification** before and after transfer, and **(d) offline [[term:sbom]] matching** against a periodically synced offline vulnerability database (OSV / KEV snapshots).
+
 ## 8.6 Design Review & Vendor Acceptance Checklist
 
 - [ ] Are all third-party Actions/reusable workflows **40-char SHA pinned**, top-level permissions restricted to `contents: read`, `persist-credentials: false` set, and event inputs passed via `env:`?
 - [ ] Is **[[term:oidc]] Trusted Publishing** used where supported, alongside CI runner **[[term:egress-control]]** and dependency cooldowns (with emergency CVE bypass)?
 - [ ] Are locked builds plus **Gitleaks / zizmor / OSV-Scanner (`cargo deny`) / IaC checks** required PR gates, with expiring [[term:waiver]] records?
 - [ ] Are artifact-scanned **[[term:sbom]]** inventories generated continuously everywhere, and **[[term:reproducible-builds]]**, independent-observer **[[term:slsa]] v1.1 Build L3 ([[term:in-toto]])**, 3-layer **[[term:cbom]]**, **[[term:vex]]**, and PQC release verification provided for Tier 1 deliverables?
-- [ ] Is production PII/confidential data excluded from CI and staging?
+- [ ] Where artifacts move into air-gapped or segregated networks, are **zero-CDN offline bundles** and an **approved import gate** (static checks, human review, hash verification, offline SBOM matching) enforced—and is production PII/confidential data excluded from CI and staging?
 
 :::{tip} Design Exercise 8.1: Audit Your Release Pipeline's Single Points of Failure
 Open your team's most critical release workflow and list: **(1)** mutable tags/unpinned images, **(2)** `pull_request_target` or direct `${{ github.event... }}` shell expansion, **(3)** whether a poisoned `build.rs`/`postinstall` could reach signing keys or prod credentials, and **(4)** the exact command verifying yesterday's release artifact cryptographically.

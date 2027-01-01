@@ -24,16 +24,16 @@ Do not enforce every maximal control on every system from day one. Apply items p
 ## A.1 Master Checklist (8 Phases, 40 Items)
 
 ### Phase 1: Threat Model, Tiers & Shared Responsibility (Ch. 1)
-- [ ] **1.1** Are 3–5 critical assets named and **Tier 1 / 2 / 3** assigned per component?
+- [ ] **1.1** Are 3–5 critical assets named and **Tier 1 / 2 / 3** assigned per component (including promotion triggers for prototypes and shadow business utilities)?
 - [ ] **1.2** Is the DFD text-managed in Git with explicit trust boundaries, classifications, and boundary checks?
 - [ ] **1.3** Does every realistic STRIDE threat map to an **automated test or static rule**?
 - [ ] **1.4** Do unexpected errors, missing config, and dependency outages **fail closed**?
-- [ ] **1.5** Are **verifiable requirements**, a **[[term:shared-responsibility]] matrix**, and **continuous Dev/Ops ownership** agreed (5 mandatory clauses when separated), with expiring **[[term:waiver]]s** and **[[term:adr]]s** recorded?
+- [ ] **1.5** Are **verifiable requirements**, a **[[term:shared-responsibility]] matrix**, and **continuous Dev/Ops ownership** agreed (when separated: 5 mandatory clauses, interim mitigation / out-of-scope cost criteria, and end-of-contract AI derivative deletion reports), with expiring **[[term:waiver]]s** and **[[term:adr]]s** recorded?
 
 ### Phase 2: Data Lifecycle & Multi-Tenancy (Ch. 2)
 - [ ] **2.1** Is local-first processing (e.g., Wasm) used where feasible instead of unnecessary server uploads?
 - [ ] **2.2** Does stored data carry **[[term:tlp]] labels and retention policies (TTL or documented legal/account class)**, rejecting unclassified writes/AI egress?
-- [ ] **2.3** Do **[[term:crypto-shredding]]** (Tier 1 / per-tenant DEKs) or scheduled hard-purge SLAs prevent plaintext lingering in **search indexes, DWHs, and caches**?
+- [ ] **2.3** Do **[[term:crypto-shredding]]** (Tier 1 / per-tenant DEKs) or scheduled hard-purge SLAs prevent plaintext or derivatives lingering in **search indexes, DWHs, caches, and AI memory / RAG embeddings & indexes** (with deletion completion reports on exit)?
 - [ ] **2.4** Are audit logs free of bodies, PII, and secrets so erasure never conflicts with retention?
 - [ ] **2.5** Is multi-tenancy (Pool + **[[term:rls]]** / Bridge / Silo) ADR-documented and negative-tested using unprivileged roles (including pooled-connection reuse)?
 
@@ -69,8 +69,8 @@ Do not enforce every maximal control on every system from day one. Apply items p
 - [ ] **7.1** Are the 3-tier CI pyramid, **[[term:fuzzing]]** (locked **[[term:regression-test]]s**), **[[term:property-based-testing]]**, and `additionalProperties: false` **[[term:contract-testing]]** running?
 - [ ] **7.2** Is production free of test bypasses (**[[term:di]]**), with security tests (`tests/security/`), CI configs, suppression diffs, and `sorry`/`axiom` diffs protected by `CODEOWNERS` + Passkey **[[term:hitl]]**?
 - [ ] **7.3** Are Actions **40-char SHA pinned**, minimal-permission, `persist-credentials: false`, injection-safe, cooldown-gated, and scanned by **Gitleaks / zizmor / OSV / `cargo deny`**?
-- [ ] **7.4** Are artifact-scanned **[[term:sbom]]s** emitted everywhere, and **[[term:reproducible-builds]]**, independent-observer **[[term:slsa]] L3 ([[term:in-toto]])**, **[[term:cbom]]/[[term:vex]]**, and PQC signatures provided for Tier 1 releases?
-- [ ] **7.5** Are `AGENTS.md`, **[[term:isolated-git-workspace]]**/DevContainer, opt-out/**[[term:zdr]]** + TLP, 4-tier model tiering & spend caps, pre-retrieval ACL **[[term:rag]]**, narrow **[[term:mcp]]** (**[[term:tool-poisoning]]** pinned), **[[term:aibom]]**, and **[[term:a2a]]** downscoping active?
+- [ ] **7.4** Are artifact-scanned **[[term:sbom]]s** emitted everywhere, and **[[term:reproducible-builds]]**, independent-observer **[[term:slsa]] L3 ([[term:in-toto]])**, **[[term:cbom]]/[[term:vex]]**, and PQC signatures provided for Tier 1 releases (with zero-CDN offline bundles and an approved import gate + offline SBOM matching for air-gapped networks)?
+- [ ] **7.5** Are `AGENTS.md`, **[[term:isolated-git-workspace]]**/DevContainer, opt-out/**[[term:zdr]]** + TLP, 4-tier model tiering & spend caps, pre-retrieval ACL **[[term:rag]]**, end-of-contract AI memory / RAG deletion reports, narrow **[[term:mcp]]** (**[[term:tool-poisoning]]** pinned), **[[term:aibom]]**, and **[[term:a2a]]** downscoping active?
 
 ### Phase 8: Observability, Remediation & Resilience (Ch. 10–11)
 - [ ] **8.1** Are allowlisted JSON audit logs (`correlation_id`, zero PII/secrets) shipped to separate-account **[[term:worm]]** storage (or write-only + Object Lock initially)?
