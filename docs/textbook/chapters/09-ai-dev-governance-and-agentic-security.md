@@ -62,11 +62,11 @@ Running an autonomous agent directly on a laptop carrying SSH keys, cloud creden
 | **DevContainer / isolated VM** | Scoped to target repo & test env | Everyday coding & refactors | Restricted egress, no main-branch push |
 | **[[term:isolated-git-workspace]]** | **Short-lived token, zero prod secrets** | Autonomous patching (Ch. 10) & PR audits | 4-gate CI + Passkey HITL merge |
 
-Teams without a managed isolated-workspace platform can capture major risk reduction immediately via **secret-free DevContainers + branch protection + human PR approval**, rolling out fully ephemeral [[term:isolated-git-workspace]] runners for unattended agents first.
+Teams without a managed isolated-workspace platform can capture major risk reduction immediately via **secret-free DevContainers + branch protection + human PR approval**, rolling out fully ephemeral [[term:isolated-git-workspace]] runners for unattended agents first. Where Internet-side AI prototypes are brought into air-gapped or segregated enclaves, route them through Chapter 8's **zero-CDN offline packaging and approved import gate** (static checks, human review, hash verification, and offline SBOM matching) to eliminate shadow bypasses.
 
 ### Data Hygiene: ZDR Is Not a Free Pass
 
-Even under **[[term:zdr]] (Zero Data Retention)** agreements, misconfigured logs or provider outages happen. Enforce a three-tier rule: (1) ban free consumer AI plans for work code; (2) mandate enterprise opt-out APIs + [[term:tlp]] filtering across teams; (3) require formal ZDR or private/self-hosted models for Tier 1 and regulated data. Never paste `TLP:AMBER`/`RED` PII, secrets, or customer documents into prompts—back policies with [Gitleaks]{.index term="Gitleaks" sort="gitleaks"}/DLP gates.
+Even under **[[term:zdr]] (Zero Data Retention)** agreements, misconfigured logs or provider outages happen. Enforce a three-tier rule: (1) ban free consumer AI plans for work code; (2) mandate enterprise opt-out APIs + [[term:tlp]] filtering across teams; (3) require formal ZDR or private/self-hosted models for Tier 1 and regulated data. Never paste `TLP:AMBER`/`RED` PII, secrets, or customer documents into prompts—back policies with [Gitleaks]{.index term="Gitleaks" sort="gitleaks"}/DLP gates. In vendor and SaaS procurement contracts, explicitly mandate **end-of-contract erasure and written deletion completion reports** covering **AI memory, conversation histories, and [[term:rag]] derived artifacts (embeddings and vector indexes)** (Chapter 2, Section 2.4).
 
 ### Token-Cost Engineering & Four-Tier Model Tiering (Plan / Execute)
 
@@ -241,8 +241,8 @@ For multi-agent **[[term:a2a]]** workflows, verify signed Agent Cards, downscope
 
 ## 9.6 Design Review & Vendor Acceptance Checklist
 
-- [ ] **Dev AI**: Does the repo enforce `AGENTS.md` (prohibitions, verifiers, no test edits, enterprise opt-out/[[term:zdr]] + [[term:tlp]], [[term:hitl]], no self-approval), **4-tier model tiering (zero-token first, Plan/Execute split)**, retry caps, and hard spend limits?
-- [ ] **RAG / Input**: Are external documents treated as inert data, with **pre-retrieval ACL, tenant, and [[term:tlp]] filters** proven by negative tests and untrusted sources isolated?
+- [ ] **Dev AI**: Does the repo enforce `AGENTS.md` (prohibitions, verifiers, no test edits, enterprise opt-out/[[term:zdr]] + [[term:tlp]], [[term:hitl]], no self-approval), **4-tier model tiering (zero-token first, Plan/Execute split)**, retry caps, hard spend limits, and (for air-gapped networks) zero-CDN offline bundles plus an approved import gate (Chapter 8)?
+- [ ] **RAG / Input & Exit Deletion**: Are external documents treated as inert data, with **pre-retrieval ACL, tenant, and [[term:tlp]] filters** proven by negative tests, untrusted sources isolated, and end-of-contract erasure + written deletion completion reports covering **AI memory and RAG derived data (embeddings and vector indexes)**?
 - [ ] **MCP / Tools**: Are generic shells banned in favor of narrow tools with `readOnlyHint`/`destructiveHint`, strict JSON Schema, server-side re-validation, pinned MCP descriptor hashes ([[term:tool-poisoning]]), and **[[term:aibom]]** tracking?
 - [ ] **Credentials & Cutoff**: Are agent creds separated from human accounts (DevContainer/branch protection for interactive; short-lived **[[term:isolated-git-workspace]]** for autonomous), with budget caps and **[[term:kill-on-anomaly]]**?
 - [ ] **A2A**: Are Agent Cards verified and cross-agent calls downscoped via **[[term:token-exchange]]** (or short-lived narrow internal tokens)?
