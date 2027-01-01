@@ -151,7 +151,7 @@ PY
 echo "[3/7] Exporting AI-ready Markdown and llms-full.txt..."
 "${RENDER_CMD[@]}" --no-config --ai-markdown --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" --out-dir "${OUT_DIR}/ai-markdown" "${CHAPTERS_DIR}"
 "${RENDER_CMD[@]}" --no-config --llms-full-txt \
-  --site-title "AI駆動型セキュア設計・開発の教科書 (SORANE-SEC-BOOK)" \
+  --site-title "AI駆動型セキュア設計・開発 (SORANE-SEC-BOOK)" \
   --site-summary "Living Textbook based on SORANE-SEC-GL: AI-Driven Secure-by-Design Architecture & Engineering (Probabilistic Generation x Deterministic Verification)." \
   --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/llms-full.txt"
 
@@ -171,7 +171,7 @@ echo "[6/7] Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans CJK JP + DADS 
   --extra-css "${PRINT_CSS}" \
   --highlight \
   --audit-glyphs \
-  --title "AI駆動型セキュア設計・開発の教科書" \
+  --title "AI駆動型セキュア設計・開発" \
   --author "Sorane Security Architecture Working Group" \
   --lang ja \
   --pdf-standard pdf-a3b-ua1 \
@@ -193,7 +193,7 @@ echo "[7/7] Building deterministic EPUB 3.3 via sorane-typeset..."
   --webpub \
   --extra-css "${PRINT_CSS}" \
   --highlight \
-  --title "AI駆動型セキュア設計・開発の教科書" \
+  --title "AI駆動型セキュア設計・開発" \
   --author "Sorane Security Architecture Working Group" \
   --publisher "SORANE BOOKS" \
   --lang ja \

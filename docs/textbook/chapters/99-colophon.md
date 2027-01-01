@@ -8,13 +8,13 @@ toc: false
 
 # 奥付
 
-**AI駆動型セキュア設計・開発の教科書**
+**AI駆動型セキュア設計・開発**
 
 *AI-Driven Secure-by-Design Architecture & Engineering*
 
 | 項目 | 内容 |
 | --- | --- |
-| 書名 | AI駆動型セキュア設計・開発の教科書 |
+| 書名 | AI駆動型セキュア設計・開発 |
 | 英題 | AI-Driven Secure-by-Design Architecture & Engineering |
 | 発行 | 2027 年 1 月 第 1 版 |
 | 編纂・発行 | {{doc_owner}} |

@@ -10,7 +10,7 @@ toc: false
 
 ![知恵と監視の象徴であるフクロウの木版画風イラスト](assets/cover-owl.png)
 
-# AI駆動型セキュア設計・開発の教科書
+# AI駆動型セキュア設計・開発
 
 AI-Driven Secure-by-Design Architecture & Engineering
 
