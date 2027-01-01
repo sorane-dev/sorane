@@ -184,12 +184,8 @@ PY
     --options "${lint_options_file}" --vars "${vars_file}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/llms-full.txt"
 
   feel_chapter="${chapters_dir}/10-observability-detection-remediation-and-resilience.md"
-  if [[ -f "${feel_chapter}" ]]; then
-    echo "[4/7] (${lang}) Verifying FEEL decision table in chapter 10..."
-    "${RENDER_CMD[@]}" --no-config --verify-decisions-json "${feel_chapter}" > "${target_out}/decisions-verification.json"
-  else
-    echo "[4/7] (${lang}) Skipping FEEL check (chapter 10 not yet present)"
-  fi
+  echo "[4/7] (${lang}) Verifying FEEL decision table in chapter 10..."
+  "${RENDER_CMD[@]}" --no-config --verify-decisions-json "${feel_chapter}" > "${target_out}/decisions-verification.json"
 
   echo "[5/7] (${lang}) Running gov-accessible lint and generating SARIF 2.1.0 report..."
   "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${lint_options_file}" --vars "${vars_file}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/lint.sarif"

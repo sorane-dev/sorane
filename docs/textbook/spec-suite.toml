@@ -42,4 +42,54 @@ chapters = [
   "chapters/01-threat-modeling-and-governance.md",
   "chapters/02-data-lifecycle-and-multitenancy.md",
   "chapters/03-authn-sessions-tokens-and-authz.md",
+  "chapters/04-cloud-network-isolation-and-secrets.md",
+]
+
+[[spec-suite.components]]
+id = "part2-engineering"
+title = "Part II: Engineering, Cryptography & Verification"
+root = "."
+chapters = [
+  "chapters/05-web-api-and-secure-coding.md",
+  "chapters/06-crypto-agility-and-pqc.md",
+  "chapters/07-verification-fuzzing-and-zero-bypass.md",
+]
+
+[[spec-suite.components]]
+id = "part3-supply-chain-and-ai"
+title = "Part III: Supply Chain & AI Governance"
+root = "."
+chapters = [
+  "chapters/08-supply-chain-and-reproducible-builds.md",
+  "chapters/09-ai-dev-governance-and-agentic-security.md",
+]
+
+[[spec-suite.components]]
+id = "part4-operations-and-synthesis"
+title = "Part IV: Production Operations, Resilience & Synthesis"
+root = "."
+chapters = [
+  "chapters/10-observability-detection-remediation-and-resilience.md",
+  "chapters/11-end-to-end-case-study-and-adr.md",
+]
+
+[[spec-suite.components]]
+id = "appendix"
+title = "Appendices"
+root = "."
+chapters = [
+  "chapters/90-vendor-review-checklist.md",
+  "chapters/91-exercise-solutions.md",
+  "chapters/92-ready-to-use-templates.md",
+  "chapters/93-parameter-baseline.md",
+  "chapters/94-glossary.md",
+]
+
+[[spec-suite.components]]
+id = "back-matter"
+title = "Index & Colophon"
+root = "."
+chapters = [
+  "chapters/95-index.md",
+  "chapters/99-colophon.md",
 ]
