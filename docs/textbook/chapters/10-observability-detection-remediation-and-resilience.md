@@ -1,49 +1,41 @@
 ---
-title: 第10章 観測性、異常検知、マシン速度の修復とレジリエンス
-description: 改ざん不能（WORM）な構造化監査ログ設計、Sigma による振る舞い検知とアラート疲れの克服、負例プローブ付き配備後スモークテストと自動ロールバック、6 ステップのマシン速度脆弱性修正ランブック、形式検証済み FEEL 決定表、Kill Switch・不変バックアップ・ランサムウェア復旧訓練、PSIRT と EU CRA/VEX 継続運用を解説する。
-lang: ja
+title: Chapter 10. Observability, Detection, Machine-Speed Remediation, and Resilience
+description: Allowlisted WORM structured audit logs, Sigma detection-as-code and overcoming alert fatigue, negative-probe post-deploy smoke tests with automatic rollback, risk-based vulnerability management (CISA BOD 26-04, KEV, EPSS, SSVC, forensic triage), a six-step machine-speed remediation runbook with formally verified FEEL decision tables, Kill Switches, 3-2-1-1-0 immutable backups, and PSIRT/CRA reporting.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第10章 観測性、異常検知、マシン速度の修復とレジリエンス
+# Chapter 10. Observability, Detection, Machine-Speed Remediation, and Resilience
 
 :::lead
-第 0 章で掲げた「PoC から本番運用を回すところまで持っていく」という問いの最終ピースが、本章です。どれほど堅牢に設計・実装・テストしても、**公開後の未知のバグや新種攻撃、運用ミスをゼロにすることはできません**。本章では、侵害を数分で察知し、証跡を守りながら即座に封じ込め、マシン速度で修正・復旧し続けるための**観測性・検知・自動修復・レジリエンス**の設計を体系的に解説します。
+Chapter 0 asked how to carry prototypes into sustainable 24/7 operations. This chapter supplies the final piece. Even flawless design, code, and tests cannot prevent every zero-day or operator error. Here you learn how to **spot compromise in minutes, preserve tamper-proof evidence, contain damage instantly, and patch at machine speed.**
 :::
 
-## 10.1 事故シナリオ：「アラートは鳴っていたのに、誰も止められなかった」深夜の侵害
+## 10.1 Incident Scenario: Alerts Fired—and Nobody Stopped the Breach
 
-ある中規模 SaaS の運用チームは、Slack にエラー通知とセキュリティ警告を集約し、クラウドの標準バックアップも毎日取得していたため、「運用体制は一応できている」と考えていました。
+A SaaS team routed alerts to Slack and ran daily cloud backups. Over a year, noisy `401`/`404` scans flooded `#alerts` until engineers muted the channel. Logs lacked correlation IDs and spilled auth-header fragments. There was no tenant kill switch, and backups lived inside the same cloud account under the same admin role.
 
-ところが 1 年ほど運用を続けるあいだに、よく起きる「運用疲れ」が静かに進行していきます。まず、外部ボットからの単純な `401` / `404` スキャンや軽微なタイムアウトが 1 日に何百通も Slack の `#alerts` チャンネルへ流れ込むようになり、いつしかメンバーはそのチャンネルをミュートしてしまいました。ログ出力もサービスごとに形式がバラバラで、トレース用の相関 ID がなく、障害調査のしやすさを優先して HTTP リクエスト本文や認証ヘッダの断片がそのまま混じっていました。さらに、「特定テナントだけ一時的に止める機能」や「該当ユーザーのリフレッシュトークン系譜を丸ごと失効させる手順」は作ったことがなく、本番バックアップも同じクラウドアカウント・同じ管理者ロールで管理されていました。
+One Saturday night, automated refresh-token reuse and bulk downloads struck. Detection fired in three minutes—and sat buried in a muted channel until morning. Tracing inconsistent logs burned half a day; lacking a **[[term:kill-switch]]**, ops faced restarting the entire platform or leaving attackers live; and compromised admin credentials had already wiped the snapshots, forcing a four-day outage. **Incident response must be engineered in beforehand, never improvised at 2 a.m.**
 
-ある土曜日の深夜、自動化ツールによる不審なリフレッシュトークン再利用と大量ダウンロードが発生しました。実は検知基盤は最初の 3 分で通知を投げていたのですが、ミュートされたチャンネルに埋もれて気づかれたのは翌朝でした。慌てて調査を始めた担当者は、バラバラなログを突き合わせるだけで半日を費やし、しかも侵害されたアカウントを止める **[[term:kill-switch]]** がなかったため、「全ユーザーを巻き込んでサービス全体を再起動するか、そのまま放置するか」という苦しい二択を迫られました。おまけに侵害された管理者権限で本番バックアップまで削除されており、復旧には 4 日間を要しました。
+## 10.2 Allowlisted Audit Logging and WORM Storage
 
-この事故が教えるのは、「**運用やインシデント対応は、事故が起きてから頑張るものではなく、設計段階でシステムに仕込んでおくもの**」だという現実です。
-
-## 10.2 セキュリティログと監査証跡の設計（何を出して、何を絶対に出さないか）
-
-良い監査ログは、「異常を素早く検知し、誰が・いつ・何をしたかを後から確実に再構成できる」と同時に、「**ログそのものが新たな情報漏えい源にならない**」という 2 つの条件を満たさなければなりません。
-
-### 許可リスト方式の構造化監査ログ
-
-第 2 章で触れたとおり、ログに文書本文・個人情報・パスワード・API キー・セッション文字列（`TLP:AMBER` / `RED` 相当）を書き込んでしまうと、データ消去要求（[[term:crypto-shredding]]）と衝突するだけでなく、ログ閲覧権限を持つ全担当者や外部 SaaS が漏えい面になります。**「何でも `JSON.stringify(req)` で吐き出して後からマスクする」のではなく、最初から許可された固定フィールドだけを構造化 JSON として書き出す**のが鉄則です。
+Good audit logs reconstruct *who did what, when, and why* without becoming a secondary leak source. Never dump `JSON.stringify(req)` and scrub later—**emit strictly an allowlist of structured fields** excluding document bodies, PII, passwords, keys, and tokens:
 
 ```ts title="good/audit-logger.ts"
 export interface AuditEvent {
-  readonly timestamp_utc: string;      // ISO-8601 UTC（時刻ずれを排除）
-  readonly correlation_id: string;     // サービス横断で追跡する不透明 UUID
-  readonly tenant_id: string;          // どのテナントの操作か
-  readonly actor_id: string;           // 操作主体（不透明 ID / 氏名・メール非格納）
-  readonly action: string;             // 例: "doc.update", "token.revoke", "jit.grant"
-  readonly resource_id: string;        // 対象 ID（本文・タイトル・URL クエリ非格納）
+  readonly timestamp_utc: string;      // ISO-8601 UTC
+  readonly correlation_id: string;     // Opaque UUID across all services
+  readonly tenant_id: string;
+  readonly actor_id: string;           // Opaque ID (no name or email)
+  readonly action: string;             // e.g., "doc.update", "token.revoke", "jit.grant"
+  readonly resource_id: string;        // Target ID only (no body/title/query)
   readonly outcome: "allow" | "deny" | "error";
-  readonly reason_code: string;        // 例: "ok", "aud_mismatch", "rls_denied"
+  readonly reason_code: string;        // e.g., "ok", "aud_mismatch", "rls_denied"
 }
 
-/** 許可リストの 8 項目だけを取り出し、余計な秘密値・PII の混入を構造的に防ぐ */
+/** Emits strictly 8 allowlisted fields, blocking accidental PII/secret leaks */
 export function writeAuditEvent(sink: (line: string) => void, event: AuditEvent): void {
   const safeRecord = {
     timestamp_utc: event.timestamp_utc,
@@ -59,30 +51,18 @@ export function writeAuditEvent(sink: (line: string) => void, event: AuditEvent)
 }
 ```
 
-このように `correlation_id` を全マイクロサービス・ゲートウェイ・DB 監査ログへ引き継げば、第 10.1 節のようなバラバラなログ探しから解放され、**1 リクエストの侵入から拒否・成功までの全経路を数秒で復元**できます。
+Stream Tier 1 audit logs write-only into a **separate security/audit account** locked with **[[term:worm]] (Object Lock compliance mode)** so even top admins cannot delete evidence. Separate short-lived debug logs from long-retention WORM audit streams to control costs. Smaller single-account teams can start with write-only role separation (stripping `Delete*`) plus Object Lock buckets and graduate to a dedicated audit account later.
 
-### 改ざん不能（WORM）保存と別アカウント分離
+## 10.3 Detection Engineering and Defeating Alert Fatigue
 
-もう 1 つ見落とせないのが、**攻撃者が侵入後に「自分の足跡（監査ログ）を消す」動き**です。ログが本番アプリと同じクラウドアカウントに置かれ、本番管理者ロールが `DeleteObject` やロググループ削除の権限を持っていると、証跡は数秒で消滅します。
-
-そのため、高保証（Tier 1）のシステムでは、監査ログを **別アカウント（セキュリティ／監査専用アカウント）へ書き込み専用で即時転送し、[[term:worm]]（Object Lock 等のコンプライアンスモード）で保持期間中は最高管理者ですら上書き・削除できない設定**を [[term:iac]] と Policy-as-Code で強制します。なお、アプリケーションのデバッグログ（短命・低コスト）とセキュリティ監査証跡（長期・[WORM]{.index term="WORM (改ざん防止保存)" sort="worm"}・厳格スキーマ）は明確にストリームを分けると、コストを抑えながら必要な証跡だけを確実に守れます。
-
-なお、単一クラウドアカウントで運用している小規模チームや既存基盤で即座に別アカウント分離が難しい場合は、まず **アプリ・通常運用ロールから `Delete*` 権限を剥奪した書込専用ロール分離 ＋ Object Lock（保持ロック）付きバケットへの集約** から着手し、規模拡大に合わせて監査専用アカウントへ段階移行するのが現実的です。
-
-## 10.3 検知エンジニアリングとアラート疲れの克服
-
-:::{note} 基礎補足: WORM・Sigma・FEEL・VEX — 運用防御を支える 4 つの標準
-**WORM**（Write Once, Read Many）は一度書いた監査ログを管理者であっても消去・改ざんできない保管方式です。**Sigma** は特定の監視製品（SIEM）に縛られず YAML で攻撃検知ルールを書き、Git 管理・CI テストできる汎用形式です。**FEEL** は「深刻度 × 到達性 → 対応」のようなトリアージ判断表を機械可読かつ漏れ・矛盾ゼロで形式検証するための式言語です。**VEX** は [SBOM]{.index term="SBOM" sort="sbom"} に並ぶ部品の脆弱性に対し「自社製品では実際に悪用可能か・影響なしか」を顧客へ機械可読に伝える標準文書です。
+:::{note} Background Note: WORM, Sigma, FEEL, and VEX
+**WORM** prevents overwriting or deleting audit evidence during retention. **Sigma** expresses SIEM-neutral behavioral detections in Git-tracked YAML. **FEEL** formalizes triage decision tables so overlaps and gaps are caught mathematically. **VEX** communicates machine-readable exploitability verdicts alongside [SBOM]{.index term="SBOM" sort="sbom"} inventories.
 :::
 
-ログを集めるだけでは防御になりません。攻撃者の「振る舞い」を機械的に見つけ出し、**人間が本当に動くべき瞬間だけを起こす検知設計**（Detection Engineering）が必要です。
-
-### Sigma によるコード化された振る舞い検知
-
-特定の SIEM 製品の GUI 画面でポツポツと手動設定した検知ルールは、レビューもテストもバージョン管理もできません。そこで広く使われているのが、製品非依存の YAML 形式で検知ルールを書ける **[[term:sigma]]** です。
+Version-control behavioral rules with **[[term:sigma]]** and test them in CI against synthetic malicious and benign events:
 
 ```yaml title="detections/token_reuse_burst.yml"
-title: DPoP またはリフレッシュトークン再利用異常検知
+title: DPoP or Refresh Token Reuse Anomaly
 id: 7c2f9c10-4b7d-4e58-9e2a-2a1d3f4c8b11
 status: stable
 level: critical
@@ -97,112 +77,84 @@ detection:
       - break_glass_login
   condition: selection
 falsepositives:
-  - 意図されたセキュリティ訓練（チケット登録済）
+  - Authorized security drills (linked to ticket)
 tags:
   - attack.credential_access
 ```
 
-このように Git リポジトリでルールを管理すれば、「新しい検知ルールを PR で追加し、模擬ログイベントを使って**期待どおり発火すること・正常ログで誤検知しないこと**を CI で自動テストする」という [[term:verifier-loop]] を検知の世界にもそのまま持ち込めます。
+Beat alert fatigue with three rules: **(1) Separate Pages from Tickets** (wake humans only for high-confidence events: break-glass login, refresh-token reuse, repeated egress violations, Kill-on-Anomaly, WORM tamper attempts); **(2) attach a first-5-minute runbook** to every page; and **(3) tune or drop the top five false-positive alerts monthly.**
 
-### アラート疲れを防ぐ 3 つの鉄則
+## 10.4 Safe Deployment: Negative-Probe Smoke Tests & Automatic Rollback
 
-どれほど良い検知ルールを書いても、1 日 50 通の誤検知が鳴り続ければチームは必ずミュートします。アラートを健全に機能させる鉄則は 3 つあります。
-
-1. **「起こす通知（Page）」と「チケット化する通知（Ticket）」を厳格に分ける**: 深夜にオンコール担当者を叩き起こす P0 / High 通知は、**Break-Glass 口座ログイン、リフレッシュトークン再利用検知、Egress 許可リスト違反の反復、Kill-on-Anomaly 発火、WORM 設定変更の試み**など、「直ちに封じ込めが必要な高信頼度イベント」だけに絞ります。
-2. **すべての Page 通知に「最初の 5 分で叩く Runbook」を紐付ける**: 何をすればよいか書かれていない通知は、ただのノイズです。
-3. **月次で誤検知トップ 5 を必ず削る・調整する**: 「そのまま放置された通知チャンネル」は、検知がないのと同じです。
-
-## 10.4 安全なデプロイと自動回復（無人 E2E・配備後スモークテスト・自動ロールバック）
-
-「CI が緑なら本番も安全」とは限りません。本番エッジ設定・環境変数・DNS・証明書・クラウド IAM のわずかな不整合は、実際に配備された瞬間でなければ表に出ないことがあります。そこで配備パイプラインに **[[term:smoke-test]]** と **自動ロールバック** を[閉ループ]{.index term="閉ループ開発" sort="へいるーぷ"}として組み込みます。
-
-```d2 alt="CI全ゲート通過後にダイジェスト固定で新リビジョンをカナリア配備し、正例と負例認証プローブおよびCSPやHSTSヘッダ検査を含む無人E2Eスモークテストを自動実行し、合格なら30分監視を継続し、1件でも失敗なら直前の固定ダイジェストへ即時自動ロールバックして証跡を保全する配備フロー図" caption="図 10.1 配備後スモークテストと自動ロールバックの閉ループ"
+```d2 alt="Canary deploy of pinned digest followed by unattended E2E smoke tests including negative auth probes and CSP/HSTS headers, promoting with 30-minute monitoring on pass or automatically rolling back to the previous digest on any failure" caption="Figure 10.1 Closed-loop post-deploy smoke testing and automatic rollback"
 direction: down
 
-ci: "1. CI 全ゲート通過\n単体・負例・契約・ファズ・静的解析"
-deploy: "2. カナリア配備（ダイジェスト固定）\n新リビジョンへ段階切替\n直前 digest を保持"
-smoke: "3. 無人 E2E & スモークテスト\n正例 (200) + 負例認証 (401/404)\nStrict-CSP / HSTS ヘッダ検証" { shape: cylinder }
-ok: "4a. 正常：本切替・30 分監視\nエラー率・レイテンシ・401 急増監視"
-rb: "4b. 異常：即時ロールバック\n直前の固定 digest へ切替\nアラート発報・相関 ID 保全"
+ci: "1. All CI Gates Green\nUnit, negative, contract, fuzz & static"
+deploy: "2. Canary Deploy (Pinned Digest)\nShift traffic gradually\nRetain previous digest"
+smoke: "3. Unattended E2E & Smoke Tests\nPositive (200) + negative (401/404)\nStrict-CSP / HSTS header checks" { shape: cylinder }
+ok: "4a. Healthy: Promote & Watch 30m\nErrors, latency & 401 spikes"
+rb: "4b. Anomaly: Auto-Rollback\nRestore previous digest\nPage & preserve correlation IDs"
 
 ci -> deploy
 deploy -> smoke
-smoke -> ok: "全プローブ合格"
-smoke -> rb: "1 件でも失敗 / SLO 逸脱"
+smoke -> ok: "All probes pass"
+smoke -> rb: "Any failure / SLO breach"
 ```
 
-ここで特に重要なのは、[スモークテスト]{.index term="スモークテスト" sort="すもーくてすと"}に **「トップページが `200` で開くか」だけでなく、「未認証リクエストが `401` で弾かれるか」「他テナント ID の参照が `404` で拒否されるか」「`Strict-CSP` や `HSTS` ヘッダが付与されているか」という負例セキュリティプローブを必ず含めること**です。これにより、第 7 章で恐れたような「設定ミスによる認証バイパス」や「ヘッダ欠落」が起きても、数秒以内に検知して直前の安全な不変ダイジェストへ自動で巻き戻せます。
+Include **negative security probes** in every post-deploy **[[term:smoke-test]]**: confirm unauthenticated calls return `401`, cross-tenant lookups return `404`, and `Strict-CSP`/`HSTS` headers are present.
 
-:::{warning} 運用の落とし穴: 破壊的 DB マイグレーション込みの自動ロールバックは本番を壊す
-アプリケーションコンテナだけを直前のダイジェストへ戻しても、すでに `DROP COLUMN` や非互換な型変更の DB マイグレーションが走っていれば、旧アプリは即座にエラーを起こして停止します。自動ロールバックを安全に成立させるには、**Expand-and-Contract（互換マイグレーション）** を徹底し、列追加などの後方互換変更とアプリ配備を分離したうえで、旧列の削除は次回の安定リリース以降へ先送りする必要があります。すでに不可逆なデータ変換が完了している場合は、盲目的に巻き戻すのではなく、事前に定めた **ロールフォワードまたは [[term:kill-switch]]** の手順へ切り替えてください。
+:::{warning} Operational Trap: Destructive DB Migrations Break Automatic Rollback
+Rolling back an app container after a destructive `DROP COLUMN` crashes the old binary. Enforce **Expand-and-Contract (backward-compatible migrations)**—separating additive schema changes from destructive drops—and define explicit roll-forward or [[term:kill-switch]] triggers when irreversible transforms have already executed.
 :::
 
-## 10.5 リスクベースのトリアージ・パッチ適用順序とマシン速度の修復ランブック
+## 10.5 Risk-Based Triage (BOD 26-04), Patch Ordering, and Machine-Speed Remediation
 
-### CVSS 一律からの脱却：KEV・EPSS・SSVC と CISA BOD 26-04
+### Beyond Raw CVSS: KEV, EPSS, SSVC, and CISA BOD 26-04
 
-年間数万件もの新規脆弱性（CVE）が公表される時代において、**「[CVSS]{.index term="CVSS" sort="cvss"} スコア 7.0 以上を上から順に全部パッチ適用する」という運用はすでに破綻しています**。外部から到達できない内部ユーティリティの CVSS 9.8 に追われている間に、実際に世界中で自動悪用されている公開エッジの脆弱性が放置され、AI で高速化された攻撃に数時間で突破されてしまうからです。
+Patching strictly by **[[term:cvss]] ≥ 7.0** collapses under tens of thousands of annual CVEs: teams burn weeks on unreachable internal CVSS 9.8 bugs while internet-facing, actively exploited flaws get popped in hours. Switch to risk-based vulnerability management (RBVM):
 
-そこで現代の運用は、理論上の深刻度だけでなく「**実悪用の事実・悪用される確率・自社システムでの到達性と露出・資産の重要度**」を掛け合わせるリスクベース脆弱性管理（RBVM）へと転換しています。
-
-| 指標・判定軸 | 何を測るか | 単独で使うときの限界 |
+| Signal / Axis | What It Measures | Limitation Alone |
 | --- | --- | --- |
-| **[[term:cvss]]** | 脆弱性の理論上の技術的深刻度（0.0〜10.0） | 悪用実績や自社環境での外部露出・緩和策を反映しない |
-| **[[term:kev]]** | 実際の攻撃で悪用が確認された事実（米 CISA カタログ） | 未掲載のゼロデイや公開直後の脆弱性は拾えない |
-| **[[term:epss]]** | 今後 30 日以内に現実の攻撃で悪用される予測確率 | 事業影響の大きさや対象資産が公開中かは別途必要 |
-| **到達性 / [[term:vex]]** | 自社のビルド・実行経路に脆弱コードが到達するか | 誤った到達不能判定を防ぐため根拠記録と再評価が必須 |
-| **Asset Exposure / Tier** | インターネット公開か、第 1 章の Tier 1/2/3 か | 単体ではどの脆弱性を急ぐべきか分からない |
+| **[[term:cvss]]** | Intrinsic technical severity (0.0–10.0) | Ignores real exploitation, exposure, and mitigations |
+| **[[term:kev]]** | Confirmed active exploitation in the wild (CISA catalog) | Misses brand-new zero-days before cataloging |
+| **[[term:epss]]** | Probability of exploitation within 30 days (FIRST) | Needs asset exposure & impact context |
+| **Reachability / [[term:vex]]** | Whether vulnerable code executes in your build | Needs documented proof & periodic re-check |
+| **Exposure / Tier** | Internet-exposed vs. internal; Ch. 1 Tier 1/2/3 | Cannot rank vulnerabilities alone |
 
-この流れを決定づけたのが、2026 年 6 月に米 CISA が発出した **[CISA BOD 26-04]{.index term="CISA BOD 26-04" sort="bod 26-04"}**（Prioritizing Security Updates Based on Risk：旧 BOD 19-02 / 22-01 を統合・刷新）です。[[term:bod-26-04]] は「[KEV]{.index term="KEV (CISA Known Exploited Vulnerabilities)" sort="kev"} 掲載なら一律 14 日」という画一ルールを改め、**[SSVC]{.index term="SSVC" sort="ssvc"}** の決定木思想を取り入れた次の **4 つの判定軸** で対応期限に明確な緩急を付けています。
+In June 2026, **[CISA BOD 26-04]{.index term="CISA BOD 26-04" sort="bod 26-04"}** (*Prioritizing Security Updates Based on Risk*, superseding BOD 19-02/22-01) replaced flat 14-day [KEV]{.index term="KEV (CISA Known Exploited Vulnerabilities)" sort="kev"} rules with four **[SSVC]{.index term="SSVC" sort="ssvc"}**-inspired axes: **(1) Asset Exposure**, **(2) KEV Status**, **(3) Exploit Automation** (with high [[term:epss]] as a strong auxiliary signal), and **(4) Technical Impact** (Total vs. Partial control). Even outside U.S. federal agencies (FCEB), it offers a crisp international SLA benchmark.
 
-1. **Asset Exposure（資産の外部公開）**: インターネット等から信頼されていない通信が到達可能か
-2. **KEV Status（実悪用状況）**: CISA KEV カタログに掲載されているか
-3. **Exploit Automation（攻撃の自動化）**: 悪用手順がツール化・ワーム化・自動化可能か（高 [[term:epss]] も実務上の重要補助シグナル）
-4. **Technical Impact（技術的影響）**: 悪用時に資産の完全制御（Total Control）を奪われるか、部分的影響（Partial）に留まるか
+### Four-Tier Patch Ordering & Forensic Triage
 
-BOD 26-04 の法的拘束力は米国連邦民間行政機関（FCEB）に限定されますが、「**外部公開 × KEV × 自動化 × 完全制御なら最短 3 日以内＋[[term:forensic-triage]]、低リスク・非公開なら 60 日や次回システム更改へ合法的に回す**」という判断軸は、民間企業や国内システムの脆弱性管理SLAを設計するうえでも非常に実践的な国際ベンチマークになっています。
-
-### パッチ適用の実務順序、緩和策による露出低減、フォレンジックトリアージ
-
-現場で「何から先に直すか」を迷わないよう、本書では [[term:bod-26-04]] / [[term:ssvc]] の思想と第 1 章の適合ティア（Tier 1〜3）を結び付けた次の 4 段階でパッチ適用順序を運用します。
-
-| 優先段階（目安期限） | 該当する典型条件 | 現場での必須アクション |
+| Priority Tier (Target SLA) | Typical Condition | Mandatory Action |
 | --- | --- | --- |
-| **最優先（即時封じ込め＋3 日以内＋[[term:forensic-triage]]）** | 外部公開 × [[term:kev]] × 完全制御（自動化含む） | パッチ適用と**並行して**侵害調査（下記 4 手順）を実施 |
-| **高優先（数日〜14 日以内）** | 外部公開 × 自動化／高 [[term:epss]]、または内部限定でも KEV × 完全制御・Tier 1 認証／鍵境界 | 加速検証・ステージング確認後に早期配備（必要なら露出遮断を先行） |
-| **計画対応（30〜60 日以内）** | 内部限定 × 部分影響、外部非公開 × 非自動化の高深刻度 | 通常の計画リリース窓でバッチ適用・回帰テスト実施 |
-| **計画繰延べ／例外（次回更改・[[term:waiver]]）** | [[term:vex]] で到達不能（`not_affected`）と確認済み、または外部非公開 × 低影響 | 根拠と再評価期限を台帳記録し、次回システム更新時に解消 |
+| **P0: Immediate + ≤ 3 days + [[term:forensic-triage]]** | Exposed × [[term:kev]] × Total Control (incl. automated) | Patch **in parallel with** forensic triage (4 steps below) |
+| **P1: Days to ≤ 14 days** | Exposed × automated/high [[term:epss]], or internal KEV × Total Control / Tier 1 auth-key | Accelerated staging & rollout (or cut exposure first) |
+| **P2: Scheduled (30–60 days)** | Internal × Partial, or exposed non-automated high severity | Standard maintenance window + regression suite |
+| **P3: Defer / [[term:waiver]]** | [[term:vex]] `not_affected`, or internal low impact | Record rationale & review date; fix at next upgrade |
 
-特に最優先ケースで見落としてはいけないのが、**「パッチを当てて終わりにしない」** ことです。すでに世界中で悪用されている公開資産の重大欠陥は、気づいた時点で攻撃者が侵入・潜伏している可能性が高いとみなすべきです。したがってパッチ適用と並行し、次の **[フォレンジックトリアージ]{.index term="フォレンジックトリアージ" sort="ふぉれんじっくとりあーじ"}** を短時間で回します。
+For P0 flaws, **never just patch and move on**—assume potential intrusion and run **[forensic triage]{.index term="forensic triage" sort="forensic triage"}** immediately: **(1) Scoping** via [[term:sbom]]/[[term:cbom]]/asset inventory; **(2) Preserve volatile evidence & logs** before restarts; **(3) Contain & patch** via [[term:kill-switch]]/workaround/fix; **(4) Hunt for compromise** across processes, egress, and token logs.
 
-1. **対象資産の特定（Scoping）**: [[term:sbom]] / [[term:cbom]] / 資産台帳から影響を受ける全インスタンスと外部公開状況を即座に洗い出す。
-2. **揮発性証拠・ログの保全**: 再起動や上書きで消えるメモリ・コンテナ状態・認証／エッジログを先に保全する。
-3. **暫定封じ込めと重要パッチ適用**: 対象ルートの隔離（[[term:kill-switch]]）やパッチ適用・ワークアラウンドを実施して進行中の攻撃を止める。
-4. **侵害有無のトリアージ分析**: 保全ログから不審な子プロセス、想定外の外部通信、不正アカウント・トークン利用の痕跡を調べ、侵害が疑われれば本格インシデント対応へ切り替える。
-
-:::{tip} 実務の現実解: ベンダー公式パッチが未提供・即時再起動できないとき
-業務影響や公式パッチ待ちで直ちに恒久修正できない場合でも、**資産のインターネット公開を遮断して露出（Exposure）を「公開 → 非公開」へ落とす**、あるいは **WAF / IPS の仮想パッチで攻撃経路を塞ぐ**ことで、一時的なリスク階級を大きく引き下げられます。ただしこれらはあくまで恒久パッチまでの時間稼ぎであり、**既知悪用が疑われる場合のフォレンジックトリアージと最終的な恒久修正は免除されません**。
+:::{tip} Operational Reality: No Vendor Patch Yet?
+If an official patch isn't out or immediate reboot is impossible, **cut internet exposure** (flipping Exposure from public to private) or deploy a **WAF/IPS virtual patch** to drop urgency temporarily—*without* skipping forensic triage for actively exploited flaws or eventual permanent patching.
 :::
 
-### マシン速度の脆弱性修正ランブック（6 ステップ）
+### Six-Step Machine-Speed Remediation Runbook
 
-自律型攻撃（[[term:agentic-attack]]）がマシン速度で進む以上、上のトリアージ結果を人間手作業のまま回すだけでは太刀打ちできません。本書では、次の 6 ステップを標準ランブックとしています。
-
-:::steps 脆弱性検知から修正リリース・事後検証までの 6 ステップ
-1. **振る舞い検知・アドバイザリ取込**: 高頻度 401/403/404 バースト、廃止済み API 探索、OSV / GitHub Advisory、[[term:kev]]・[EPSS]{.index term="EPSS" sort="epss"} 更新、夜間[ファジング]{.index term="ファジング (Fuzzing)" sort="ふぁじんぐ"}クラッシュを構造化イベントとして受信し、[[term:sbom]] / [[term:cbom]] / [[term:aibom]] から影響コンポーネントを即時特定する。
-2. **リスクベーストリアージと暫定封じ込め**: 次項の [[term:feel]] 決定表に従い、最優先区分（`p0_3d_forensic_triage` 等）では揮発性証拠の保全と対象ルートの一時遮断・トークン即時失効（[[term:kill-switch]]）を修正完了より先に実行する。
-3. **隔離ワークスペースでの AI パッチ生成**: [[term:isolated-git-workspace]] 上に短命トークンで隔離フォークを作り、修正エージェントに「最小差分パッチ」と「**修正前で必ず失敗し修正後で通過する [[term:regression-test]]（Red-Green 証跡）**」の組を生成させる。
-4. **4 重の決定的検証ゲート**: ① [回帰テスト]{.index term="回帰テスト" sort="かいきてすと"}・ファズ全通過、② 静的解析・メモリ安全・ビルド通過、③ 依存脆弱性監査および SBOM/CBOM ドリフト検査、④ 構造化文書等の静的セキュリティ監査。不合格なら自動差し戻し（上限回数超過で人間へエスカレーション）。
-5. **Passkey 認証による人間承認（[[term:hitl]]）**: 差分サマリ・再現テスト結果・互換性影響・[[term:vex]] 草案を確認した担当者が Passkey でマージ承認し、一時フォークのトークンを即座に破棄する。
-6. **[[term:slsa]] L3 リリースと 30 分監視**: 独立 Observer ワークフローで来歴・耐量子署名を付与して配布し、配備後スモークテストと 30 分間のエラー率監視を実施する（異常時は直前の固定成果物へ即時ロールバック）。
+:::steps Six steps from detection to verified release
+1. **Ingest signals & advisories**: auth bursts, legacy API probes, OSV/GitHub advisories, [[term:kev]]/[EPSS]{.index term="EPSS" sort="epss"} feeds, nightly [fuzzing]{.index term="fuzzing" sort="fuzzing"} crashes—scoped immediately via [[term:sbom]]/[[term:cbom]]/[[term:aibom]].
+2. **Risk-based triage & containment**: apply the [[term:feel]] decision table below; for P0 tracks, preserve volatile evidence and trigger [[term:kill-switch]]/token revocation *before* waiting on a patch.
+3. **Isolated AI patch drafting**: fork inside an [[term:isolated-git-workspace]] with a short-lived token; generate a minimal patch plus a **Red–Green [[term:regression-test]]** (fails pre-fix, passes post-fix).
+4. **Four deterministic gates**: (1) regression & fuzz tests, (2) static/memory-safety/build checks, (3) dependency & SBOM/CBOM drift checks, (4) structured doc/policy lint. Escalate to humans after retry cap.
+5. **Passkey [[term:hitl]] sign-off**: reviewer inspects diff, Red–Green output, compatibility impact, and [[term:vex]] draft; approves with Passkey; revokes temporary fork token immediately.
+6. **[[term:slsa]] L3 release & 30-min watch**: independent observer signs provenance/PQC signature; run negative-probe smoke tests and monitor for 30 minutes (auto-rollback on anomaly).
 :::
 
-### 運用ルール自体も「答え合わせ」する：形式検証済み FEEL 決定表
+### Formally Verified Triage Rules: FEEL Decision Table
 
-セキュリティ運用のトリアージ基準を自然言語の「緊急度が高そうなら早めに直す」のままにしておくと、深夜や混乱時に条件の漏れ・重複が必ず起きます。本質的に必要なのは、**決定論的でバージョン管理され、テストで検証可能なポリシーコード／決定表**です。実装手段は **OPA/Rego・型付きルール関数＋網羅的単体テスト・OMG DMN/FEEL** などチームになじむものを選んで構いません。本書では、ツール（`sorane-render --verify-decisions-json`）によって **重複ゼロ・隙間ゼロ・テストケース全件一致** をビルド時に数学的・決定的に証明できる例として、[[term:bod-26-04]] / [[term:ssvc]] の 4 軸に着想を得た次の **[[term:feel]]** 決定表を示します（連邦機関等の規制対象組織は、CISA 公表の公式 16 行マトリクスを原文どおり適用してください）。
+Turn policy into deterministic, version-controlled code (OPA/Rego, typed functions + exhaustive tests, or OMG DMN/FEEL). Below is the exact four-axis **[[term:feel]]** table inspired by [[term:bod-26-04]] / [[term:ssvc]]—mathematically checked on every build by `sorane-render --verify-decisions-json` for zero overlaps, zero gaps, and 11/11 test matches (regulated federal entities must apply CISA's official 16-row matrix verbatim):
 
 ```decision-table id=DT-TEXTBOOK-TRIAGE
-title: リスクベース脆弱性トリアージ決定表（BOD 26-04 / SSVC 4 軸モデル）
+title: Risk-Based Vulnerability Triage Decision Table (BOD 26-04 / SSVC 4-Axis Model)
 hit_policy: UNIQUE
 inputs: [exposed, kev_exploited, automated, total_impact]
 outputs: [response_track]
@@ -210,47 +162,47 @@ rules:
   - id: R-BOD-3D-FORENSIC
     when: ["true", "true", "-", "true"]
     then: [p0_3d_forensic_triage]
-    note: 外部公開 x KEV x 完全制御 -> 即時封じ込め + 3日以内修正 + フォレンジックトリアージ
+    note: Exposed x KEV x Total Control -> Immediate containment + 3-day patch + forensic triage
   - id: R-BOD-3D-URGENT
     when: ["true", "true", "true", "false"]
     then: [p0_3d_urgent_patch]
-    note: 外部公開 x KEV x 自動化 x 部分影響 -> 3日以内緊急修正または露出遮断
+    note: Exposed x KEV x Automated x Partial -> 3-day urgent patch or cut exposure
   - id: R-BOD-14D-EXP-KEV
     when: ["true", "true", "false", "false"]
     then: [p1_14d_accelerated]
-    note: 外部公開 x KEV x 非自動化 x 部分影響 -> 14日以内加速修正
+    note: Exposed x KEV x Manual x Partial -> 14-day accelerated patch
   - id: R-BOD-14D-EXP-AUTO
     when: ["true", "false", "true", "-"]
     then: [p1_14d_accelerated]
-    note: 外部公開 x 非KEV x 自動化/高EPSS -> 14日以内加速修正
+    note: Exposed x Non-KEV x Automated/High EPSS -> 14-day accelerated patch
   - id: R-BOD-60D-EXP-TOT
     when: ["true", "false", "false", "true"]
     then: [p2_60d_scheduled]
-    note: 外部公開 x 非KEV x 非自動化 x 完全制御 -> 60日以内計画修正
+    note: Exposed x Non-KEV x Manual x Total Control -> 60-day scheduled patch
   - id: R-BOD-DEFER-EXP-LOW
     when: ["true", "false", "false", "false"]
     then: [p3_next_upgrade]
-    note: 外部公開 x 非KEV x 非自動化 x 部分影響 -> 通常保守または次回更新時対応
+    note: Exposed x Non-KEV x Manual x Partial -> Normal maintenance or next upgrade
   - id: R-BOD-14D-INT-KEV-TOT
     when: ["false", "true", "-", "true"]
     then: [p1_14d_accelerated]
-    note: 内部限定 x KEV x 完全制御 -> 14日以内加速修正（Tier 1 は侵害点検併用）
+    note: Internal x KEV x Total Control -> 14-day accelerated patch (check compromise for Tier 1)
   - id: R-BOD-60D-INT-KEV-PART
     when: ["false", "true", "-", "false"]
     then: [p2_60d_scheduled]
-    note: 内部限定 x KEV x 部分影響 -> 60日以内計画修正
+    note: Internal x KEV x Partial -> 60-day scheduled patch
   - id: R-BOD-60D-INT-AUTO-TOT
     when: ["false", "false", "true", "true"]
     then: [p2_60d_scheduled]
-    note: 内部限定 x 非KEV x 自動化 x 完全制御 -> 60日以内計画修正
+    note: Internal x Non-KEV x Automated x Total Control -> 60-day scheduled patch
   - id: R-BOD-DEFER-INT-AUTO-PART
     when: ["false", "false", "true", "false"]
     then: [p3_next_upgrade]
-    note: 内部限定 x 非KEV x 自動化 x 部分影響 -> 通常保守または次回更新時対応
+    note: Internal x Non-KEV x Automated x Partial -> Normal maintenance or next upgrade
   - id: R-BOD-DEFER-INT-NOAUTO
     when: ["false", "false", "false", "-"]
     then: [p3_next_upgrade]
-    note: 内部限定 x 非KEV x 非自動化 -> 次回システム更改または計画保守時対応
+    note: Internal x Non-KEV x Manual -> Next refresh or scheduled maintenance
 test_cases:
   - id: TC-EXP-KEV-AUTO-TOT
     inputs: [true, true, true, true]
@@ -287,54 +239,40 @@ test_cases:
     expected: [p3_next_upgrade]
 ```
 
-本書のビルドパイプライン（`scripts/build-textbook.sh`）自身も、ビルドのたびにこの決定表を自動検証し、`decisions-verification.json` を出力しています。コードだけでなく、**判断ルールまで検証器ループに乗せる**のが AI 時代のガバナンスです。
+This book's own build pipeline (`scripts/build-textbook.sh`) runs `--verify-decisions-json` on every build—keeping even operational decision rules inside the verifier loop.
 
-## 10.6 インシデント対応を前提にした設計とレジリエンス
+## 10.6 Designing for Incident Response and Resilience
 
-侵害やランサムウェア、大規模障害が「起きた後」の被害を最小限に抑えるには、平時のアーキテクチャ設計に次の 3 つを必ず組み込んでおきます。
+### 1. Pre-Built Kill Switches
+Build four **[[term:kill-switch]]** levers before launch: (1) **tenant isolation switch**, (2) **per-route circuit breaker (`503`)**, (3) **instant token-family & agent revocation** ([[term:kill-on-anomaly]]), and (4) **evidence-first containment** (isolate egress + snapshot *before* killing a suspicious container).
 
-### 1. 設計段階から仕込む Kill Switch（即時封じ込め）
+### 2. Ransomware-Resilient Immutable Backups (3-2-1-1-0)
+Modern ransomware deletes same-account backups *before* encrypting production. Apply **3-2-1-1-0**: **3** copies, **2** media/platforms, **1** offsite region, **1** isolated **[[term:immutable-backup]]** (separate account + separate KMS key + WORM delete lock; single-account teams start by stripping delete rights + enabling Object/Vault Lock), and **0** errors on **regular full restore drills** timed against agreed **[[term:rpo-rto]]** targets.
 
-インシデントの渦中で「このテナントだけ止めたい」「この API ルートだけ遮断したい」「このユーザーの全トークン系譜を失効させたい」と思ったときにコード修正・再デプロイが必要では遅すぎます。次の 4 つの **[[term:kill-switch]]** を事前に用意し、訓練で実測しておきます。
+### 3. PSIRT, Coordinated Disclosure & Statutory Reporting (EU CRA / VEX)
+Operate a **[[term:psirt]]** with `/.well-known/security.txt`, encrypted intake, and a Safe Harbor policy. Regulations such as the **EU Cyber Resilience Act (CRA)** mandate **24-hour early warnings, 72-hour formal assessments, and prompt patches plus [[term:vex]] disclosures** for actively exploited flaws—matching the same discipline required for GDPR/CCPA/sectoral breach notifications, national CERT/CVD coordination, and customer-contract initial notices. Continuous Chapter 8 SBOM/CBOM/VEX generation plus this chapter's [FEEL]{.index term="FEEL decision table" sort="feel"} triage and audit logs keep teams ahead of those clocks.
 
-- **テナント隔離スイッチ**: 1 つの顧客テナントが侵害・悪用されたとき、他社を止めずに該当テナントの書き込み／API だけを数秒で遮断できる。
-- **ルート単位のサーキットブレーカ**: 特定の新機能エンドポイントで重大脆弱性が見つかった際、アプリ全体ではなく該当ルートだけを即座に `503` 遮断できる。
-- **トークン系譜・エージェント資格の即時失効**: 第 3 章のリフレッシュファミリー失効および第 9 章の **[[term:kill-on-anomaly]]** により、窃取トークンと暴走エージェントを即時に切り離せる。
-- **証拠保全の優先**: 異常を起こしたコンテナを反射的に `kill` / 削除してしまうとメモリ・ローカル証跡が消えます。可能な限りネットワーク隔離（Egress 遮断）とスナップショット保全を先に行う手順を Runbook に書いておきます。
-
-### 2. ランサムウェア耐性と不変バックアップ（3-2-1-1-0 と復旧訓練）
-
-「毎日バックアップを取っているから大丈夫」は、現代のランサムウェア攻撃の前では通用しません。攻撃者は本番データを暗号化する**前**に、まず同じクラウドアカウント内にあるバックアップとスナップショットを探し出して削除するからです。
-
-王道の防御は **3-2-1-1-0 の原則** です。データのコピーを **3 つ**、**2 種類**の媒体・基盤に、うち **1 つ**をオフサイト（別リージョン）に、うち **1 つ**を本番環境から論理的・資格的に切り離した **[[term:immutable-backup]]**（別クラウドアカウント＋別 KMS 鍵＋WORM 削除禁止）として保管し、最後の **0** は「**リストア検証のエラーが 0 件**」を意味します。なお、単一アカウントで運用している段階でも、**10.2 節と同様にバックアップ用ロールから削除権限を剥奪し Object Lock / Vault Lock を有効化する** ところから着手すれば、別アカウント分離前であってもランサムウェア耐性を大きく引き上げられます。
-
-ここで重要なのは **[[term:rpo-rto]]** を事業オーナーと事前に合意し、「**実際に空の新規環境へバックアップを戻して、アプリが起動し負例スモークテストを通るまでの時間を定期実測する**」ことです。一度も戻したことがないバックアップは、本番障害の日に必ずどこかで失敗します。
-
-### 3. 脆弱性受付・PSIRT と継続的な外部報告（CRA / VEX）
-
-ソフトウェアを外部へ提供する事業者は、**[[term:psirt]]**（製品セキュリティインシデント対応体制）と外部からの報告窓口（`/.well-known/security.txt`、暗号化連絡手段、Safe Harbor 方針）を整えます。EU CRA（サイバーレジリエンス法）のような規制では、積極悪用されている脆弱性や重大インシデントについて、**24 時間以内の早期通知・72 時間以内の正式評価報告・修正パッチおよび [[term:vex]] の迅速な公表**といった厳しい時間軸が求められます。日本国内向けの B2B・自治体システムであっても、**個人情報保護委員会への漏えい報告（速報・確報）、IPA への脆弱性届出、顧客契約上のインシデント初動報告（例：検知後数時間〜24 時間以内）** に対応するにはまったく同じ規律が必要です。平時から第 8 章の [[term:sbom]] / [[term:cbom]] / [[term:vex]] 生成パイプラインと本章の [FEEL]{.index term="FEEL 決定表" sort="feel"} トリアージ・監査ログを回しておけば、この時間軸に慌てることなく応えられます。
-
-:::{note} 基礎補足: 「検知」と「復旧」を分ける現実的な目標指標
-運用体制の健康度は、単なる稼働率（SLA）だけでは測れません。**(1) MTTD（平均検知時間）**、**(2) MTTC（平均封じ込め時間：Kill Switch が効くまで）**、**(3) MTTR（平均修復時間）**、そして **(4) 復元訓練での実測 RTO** を四半期ごとに記録していくと、「どの投資が本当に事故の被害を縮めたか」が数字で見えるようになります。
+:::{note} Background Note: Core Operational Metrics Beyond Uptime
+Track quarterly: **(1) MTTD** (Mean Time to Detect), **(2) MTTC** (Mean Time to Contain / Kill Switch), **(3) MTTR** (Mean Time to Remediate), and **(4) measured restore RTO** from live drills.
 :::
 
-## 10.7 事業者向け設計レビュー・受入チェックリスト
+## 10.7 Design Review & Vendor Acceptance Checklist
 
-- [ ] 監査ログが許可リスト方式の構造化 JSON（`correlation_id` 必須・PII/トークン非格納）で設計され、Tier 1 では別アカウントの **[[term:worm]]** 領域へ（単一アカウント段階では書込専用ロール分離＋Object Lock 保持領域へ）転送されているか。
-- [ ] **[[term:sigma]]** 等のコード化された検知ルールが Git 管理・CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けが行われているか。
-- [ ] 配備後の無人 E2E / **[[term:smoke-test]]** に**負例認証プローブとセキュリティヘッダ検証**が含まれ、互換 DB マイグレーション（Expand-and-Contract）前提またはロールフォワード判断基準込みで直前の固定ダイジェストへ安全に自動ロールバックできるか。
-- [ ] 6 ステップ修復ランブックとリスクベース優先順位付け（[[term:kev]] / [[term:epss]] / 外部公開 / 技術的影響、[[term:bod-26-04]]・[[term:ssvc]] 準拠）、最優先時の **[[term:forensic-triage]]**、および決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）が整備され、AI パッチに Red-Green 回帰テストと Passkey [[term:hitl]] 承認が必須化されているか。
-- [ ] **[[term:kill-switch]]**（テナント隔離・ルート遮断・トークン即時失効）、**[[term:immutable-backup]]**（Tier 1 は別アカウント分離、段階導入時は削除権限剥奪＋Object/Vault Lock）、**[[term:rpo-rto]]** に基づく復旧訓練、および **[[term:psirt]]**（`security.txt`・VEX・国内法定／契約上／CRA 報告手順）が稼働しているか。
+- [ ] Are audit logs allowlisted structured JSON (`correlation_id` required, zero PII/tokens) sent to **[[term:worm]]** storage in a separate account (or write-only role + Object Lock initially)?
+- [ ] Are **[[term:sigma]]** detections version-controlled and CI-tested, separating Pages from Tickets with attached runbooks?
+- [ ] Do post-deploy **[[term:smoke-test]]** suites include **negative auth probes and security headers**, rolling back safely under Expand-and-Contract DB migrations?
+- [ ] Are the 6-step remediation runbook, RBVM priority tiers ([[term:kev]]/[[term:epss]]/exposure/impact, [[term:bod-26-04]]/[[term:ssvc]]), **[[term:forensic-triage]]**, deterministic triage rules (verified **[[term:feel]]**/OPA), Red–Green tests, and Passkey [[term:hitl]] in place?
+- [ ] Are **[[term:kill-switch]]** levers, **[[term:immutable-backup]]** (3-2-1-1-0), **[[term:rpo-rto]]** restore drills, and **[[term:psirt]]** (`security.txt`, VEX, CRA/statutory/contract reporting) active?
 
-:::{tip} 運用設計演習 10.1：深夜 2 時の異常検知から復旧までの設計
-[マルチテナント]{.index term="マルチテナント分離" sort="まるちてなんと"}業務 SaaS で、ある 1 社テナントの管理アカウントから深夜 2 時に「通常あり得ない大量ダウンロード」と「リフレッシュトークン再利用拒否」が連続発生したとします。(1) どの構造化監査ログ項目があれば数分で影響範囲を特定できますか？ (2) 他の正常テナントを止めずに被害を止める **[[term:kill-switch]]** と証拠保全の順番を書いてください。(3) 仮に攻撃者が本番データと同一アカウントのスナップショットまで消去していた場合に備える **[[term:immutable-backup]]** の条件を 3 点挙げてください。
+:::{tip} Operations Exercise 10.1: 2 a.m. Anomaly to Recovery
+At 2 a.m. inside a [multi-tenant]{.index term="multi-tenant isolation" sort="multi-tenant isolation"} SaaS, one tenant's admin account triggers abnormal bulk downloads plus refresh-token reuse denials. **(1)** Which structured audit fields scope the blast radius in minutes? **(2)** Order your **[[term:kill-switch]]** and evidence-preservation actions without disrupting healthy tenants. **(3)** Name three properties required of **[[term:immutable-backup]]** if attackers wiped same-account snapshots.
 :::
 
-## 10.8 参考文献・関連標準
+## 10.8 References & Primary Standards
 
-- NIST SP 800-92（Computer Security Log Management）・SP 800-34 Rev.1（Contingency Planning）
-- [Sigma]{.index term="Sigma 検知ルール" sort="sigma"} Detection Rule Format Specification
-- OMG DMN / FEEL Specification（決定表の形式検証）
-- FIRST [PSIRT]{.index term="PSIRT" sort="psirt"} Services Framework v1.1・RFC 9116（`security.txt`）
-- EU Cyber Resilience Act（CRA: 24 時間 / 72 時間脆弱性報告要件）
-- CISA BOD 26-04（Prioritizing Security Updates Based on Risk）・CISA KEV Catalog・SSVC / FIRST EPSS
+- NIST SP 800-92 (Log Management) & SP 800-34 Rev.1 (Contingency Planning)
+- [Sigma]{.index term="Sigma detection rules" sort="sigma"} Detection Rule Format Specification
+- OMG DMN / FEEL Specification
+- FIRST [PSIRT]{.index term="PSIRT" sort="psirt"} Services Framework v1.1 & RFC 9116 (`security.txt`)
+- EU Cyber Resilience Act (CRA: 24h / 72h vulnerability reporting)
+- CISA BOD 26-04, CISA KEV Catalog, SSVC & FIRST EPSS

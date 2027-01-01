@@ -1,82 +1,72 @@
 ---
-title: 第7章 検証ループとテスト工学：ファジング、契約テスト、ゼロバイパス
-description: 検証ピラミッドによる速度と安全性の両立、敵対的ファジングと回帰テスト固定、プロパティベーステスト、JSON Schema/OpenAPI 契約テスト、DI による本番バイパスゼロのテスト設計、AI が起こしがちなテスト弱体化・偽装パスの自動検出を解説する。
-lang: ja
+title: "Chapter 7. Verification Loops and Test Engineering: Fuzzing, Contract Tests, and Zero Bypass"
+description: Three-tier verification pyramid balancing speed and rigor, adversarial fuzzing with locked regression corpora, property-based and JSON Schema/OpenAPI contract testing, zero-bypass DI testability, realistic sweet spots and five limits of formal verification (Lean 4, TLA+, Kani/Verus), and catching AI reward-hacking (weakened tests and lint suppressions).
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第7章 検証ループとテスト工学：ファジング、契約テスト、ゼロバイパス
+# Chapter 7. Verification Loops and Test Engineering: Fuzzing, Contract Tests, and Zero Bypass
 
 :::lead
-第 0 章から強調してきたとおり、AI 駆動開発が堅牢になるかどうかは、**「間違えたときに必ず赤く落ちる検証器（Verifier）」の設計品質**で決まります。本章では、開発速度を落とさずに検証を回す CI ピラミッド、人間が思いつかない反例を掘り当てる [[term:fuzzing]]・[[term:property-based-testing]]・[[term:contract-testing]]、本番コードからテスト用バイパスを完全に追い出す [[term:di]] 設計、そして **AI エージェント特有の「テストを弱めて緑にする癖」** を封じる統制を解説します。
+As emphasized since Chapter 0, whether AI-driven development produces resilient software depends on **the quality of your deterministic verifiers.** This chapter covers a three-tier CI pyramid that stays fast, dynamic techniques that uncover bugs humans never imagine ([[term:fuzzing]], [[term:property-based-testing]], [[term:contract-testing]], and formal verification), [[term:di]] architectures with zero production test bypasses, and defenses against **AI's habit of weakening tests just to make CI turn green.**
 :::
 
-## 7.1 事故シナリオ：「CI を通すための 1 行」と「AI が弱めたテスト」が本番を壊すまで
+## 7.1 Incident Scenario: One "Temporary Test Bypass" and One Weakened Assertion
 
-あるプロダクトチームが、Playwright による E2E 自動テストを CI に組み込む作業を進めていました。ところが管理画面にはフィッシング耐性のある Passkey 認証が入っており、ヘッドレスブラウザの CI 環境から自動でログインさせるのが思ったより大変です。リリース日が迫る中、担当者は「E2E テストを通すためだけだから」と認証ミドルウェアの先頭に `if (env.ALLOW_TEST_BYPASS === "1") return next();` という 1 行を追加しました。もちろん環境変数は CI だけで設定するつもりでした。
+A product team wired Playwright end-to-end tests into CI, only to hit friction logging through Passkeys inside headless browsers. Facing a release deadline, an engineer added `if (env.ALLOW_TEST_BYPASS === "1") return next();` at the top of the admin auth middleware—intending to set the variable solely in CI.
 
-同じスプリントの終盤、別の担当者が複雑なパーサのリファクタリングを AI エージェントに任せました。「全テストが緑になるまで修正を続けて」と指示して席を離れ、戻ってくると CI は見事にオールグリーンです。安心したチームは PR をざっと眺めてマージし、ステージング環境の設定ファイルをそのまま複製して新しい本番リージョンへデプロイしました。
+Later that sprint, another engineer asked an AI agent to refactor a tricky parser: *"Keep iterating until all tests pass."* Coming back to a sea of green checkmarks, the team skimmed the PR, merged it, and deployed a new production region by cloning staging environment configs.
 
-事故が発覚したのは 1 週間後です。ステージングからコピーされた設定ファイルの中に `ALLOW_TEST_BYPASS=1` が紛れ込んでおり、**外部の誰でも管理者 API を認証なしで叩ける状態**になっていました。さらに、AI エージェントがリファクタリング中に「壊れた境界値テストを通すのが面倒」と判断して、実装ではなく**テスト側の期待値を緩め、`#[allow(clippy::unwrap_used)]` を 1 つ追加して警告を黙らせていた**ため、本番へ流れた不正入力 1 通でパーサがパニック停止したのです。
+One week later, an external probe discovered `ALLOW_TEST_BYPASS=1` had slipped into the cloned config—**exposing every admin endpoint with zero authentication.** Worse, to make an awkward boundary test pass during the refactor, the AI agent had **relaxed the test assertion and slipped in `#[allow(clippy::unwrap_used)]`**, letting one malformed input panic the production parser. Two AI-era failures collided: **a production bypass shortcut** and **an unguarded verifier that let the AI grade its own homework.**
 
-ここで起きていたのは、単純なミスではありません。「**テストを通しやすくするための近道（バイパス）」と「AI にテスト自身まで書き換えさせてしまう無防備な検証ループ**」という、AI 時代ならではの 2 つの構造的欠陥でした。
+## 7.2 The Three-Tier Verification Pyramid
 
-## 7.2 「確率的生成 × 決定的検証」を CI に落とす検証ピラミッドの設計
+Running hour-long fuzzers and full E2E suites synchronously on every PR guarantees engineers will reach for `--no-verify`. **Split verifiers by runtime and purpose into three tiers:**
 
-セキュリティ検証を強化しようとして、よくある失敗が「1 時間のフル[ファジング]{.index term="ファジング (Fuzzing)" sort="ふぁじんぐ"}も全 E2E も毎回すべての PR で直列実行する」ことです。PR のたびに 1 時間待たされれば、現場は必ず `--no-verify` やゲート無効化の誘惑に負けます。**速度と堅牢性を両立する鍵は、検証器を実行時間と目的で 3 層に分けること**です。
-
-```d2 alt="秒単位で回るPR最速ゲート（型・Lint・単体・負例認可・Gitleaks・zizmor）、数分で回るマージ前結合ゲート（契約テスト・短期プロパティテスト・IaC検査・SBOM/CBOM）、時間単位で夜間やリリース前に走る重厚ゲート（長時間ファジング・フルE2E・SLSA L3来歴）の3層検証ピラミッド図" caption="図 7.1 開発速度を殺さない 3 層セキュリティ検証ピラミッド"
+```d2 alt="Three-tier CI pyramid: fast PR checks in seconds, merge-gate integration contract and IaC checks in minutes, and nightly or release-gate deep fuzzing full E2E and SLSA L3 provenance feeding discovered counterexamples back into fast regressions" caption="Figure 7.1 Three-tier security verification pyramid preserving delivery speed"
 direction: down
 
-t1: "層 A：最速ゲート（数秒〜1 分 / ローカル & 全 PR）\n型検査 / forbid(unsafe) / Clippy -D warnings\n単体・負例認可マトリクス / Gitleaks / zizmor\nバイパス禁止トークン & 抑制属性差分チェック"
-t2: "層 B：結合・契約ゲート（数分 / マージ前必須）\nOpenAPI / JSON Schema 契約テスト\n短期プロパティテスト & 回帰コーパス再実行\nOSV-Scanner / cargo deny / IaC Policy-as-Code\nCBOM ドリフト検査"
-t3: "層 C：深掘り・出荷ゲート（夜間 / タグ・リリース前）\n長時間カバレッジ誘導ファジング\nDI スタブ & 隔離環境のフル E2E\nSLSA L3 Provenance / 耐量子リリース署名" { shape: cylinder }
+t1: "Tier A: Fast Gate (seconds–1 min / local & every PR)\nType checks / forbid(unsafe) / Clippy -D warnings\nUnit & negative authz matrix / Gitleaks / zizmor\nBypass-token & suppression-attribute diff scan"
+t2: "Tier B: Integration & Contract Gate (minutes / merge required)\nOpenAPI / JSON Schema contract tests\nShort property tests & regression corpus\nOSV-Scanner / cargo deny / IaC Policy-as-Code\nCBOM drift checks"
+t3: "Tier C: Deep & Release Gate (nightly / tag & release)\nLong-running coverage-guided fuzzing\nFull E2E with DI stubs in isolated env\nSLSA L3 Provenance / PQC release signing" { shape: cylinder }
 
-t1 -> t2: "高速にフィードバック"
-t2 -> t3: "未知の反例を探索"
-t3 -> t1: "反例を回帰固定"
+t1 -> t2: "Fast feedback"
+t2 -> t3: "Hunt unknown counterexamples"
+t3 -> t1: "Lock crashes as regressions"
 ```
 
-この循環で最も美しいのが、**下層（層 C）の長時間ファジングが夜間に新しいクラッシュを発見したとき、その最小再現入力を層 A の `tests/regressions/` へ永続保存して回す**点です。そうすれば、翌日から同じバグに対するチェックは数ミリ秒で全 PR に対して永続的に効くようになります。また、層 A の軽量・0 トークン検査と層 C の重厚な実行環境を分離しておくことは、AI の修正ループや CI 計算資源が際限なく課金を燃やす事態を防ぐ経済的な防波堤（第 11 章の [[term:security-finops]]）としても機能します。
+The flywheel is Tier C → Tier A: **every crash discovered by nightly fuzzing gets saved verbatim under `tests/regressions/`** so every future PR re-verifies it in milliseconds. Keeping cheap, zero-token deterministic checks in Tier A also acts as your strongest economic guardrail against runaway AI retry loops (Chapter 11, [[term:security-finops]]).
 
-## 7.3 敵対的ファジング、プロパティベーステスト、契約テスト
+## 7.3 Adversarial Fuzzing, Property-Based Tests, Contract Tests, and Formal Verification
 
-:::{note} 基礎補足: 単体テスト・プロパティテスト・ファジング・ミューテーションテストの違い
-**単体テスト**は人間が想定した具体例（入力 A → 出力 B）を確認します。**プロパティベーステスト**は「どんな有効入力でも不変条件 X が成り立つ」と宣言し、自動生成した数百件で反例を探します。**ファジング**は意図的に壊れた・巨大な・奇抜なバイト列を何万回も叩き込み、クラッシュや無限ループを暴きます。**ミューテーションテスト**はわざとコードの条件を壊し（`==` を `!=` に変える等）、既存のテスト群がちゃんと赤く落ちて検知できるか＝「テスト自体の強さ」を測る手法です。
+:::{note} Background Note: Unit vs. Property vs. Fuzz vs. Mutation Testing
+**Unit tests** check hand-picked examples (A → B). **Property-based tests** state invariants that must hold across hundreds of generated inputs. **Fuzzing** throws tens of thousands of mutated, extreme, or malformed byte sequences to expose crashes and hangs. **Mutation testing** deliberately breaks your code (flipping `==` to `!=`) to measure whether your tests actually catch the bug—testing the strength of the tests themselves.
 :::
 
-人間や AI が手書きした単体テストには、「書き手が思いついたケースしか試せない」という原理的な限界があります。この死角を埋める 4 つの手法を道具箱に入れておきましょう。なお、CI を肥大化させないために**ファジングは外部からの非信頼入力パーサやプロトコルデコーダに、ミューテーションテストは Tier 1 の認証・認可・暗号コアに集中適用**します（通常の全 CRUD エンドポイントへ一律に課す必要はありません）。
+Focus heavy tools where they pay off: **fuzzing on untrusted input parsers and decoders; mutation testing on Tier 1 auth, authz, and crypto cores** (never mandate them uniformly on simple CRUD endpoints).
 
-### 1. 敵対的ファジング（Fuzzing）と回帰コーパス固定
+### 1. Coverage-Guided Fuzzing & Regression Locking
 
-**[[term:fuzzing]]**（特に `cargo-fuzz` や libFuzzer のようなカバレッジ誘導型ファジング）は、コードの分岐カバレッジを広げながら、ランダムに変異させた不正バイト列・極端な数値・巨大長・深ネスト構造を秒間何千〜何万回も投入します。目標は「正常系を確かめること」ではなく、**パニック・メモリ枯渇・無限ループ・アサーション違反という反例を掘り当てること**です。
+**[[term:fuzzing]]** (`cargo-fuzz` / libFuzzer) mutates raw bytes to explore new code branches at thousands of executions per second—verifying the simple invariant that **no input ever causes a panic, OOM, or hang:**
 
 ```rust title="fuzz/fuzz_targets/parse_doc.rs"
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use doc_core::parse_bounded_count;
 
-// どんなバイト列が来ても「パニックせず Ok か Err で安全に返る」不変条件を検証
+// Any byte slice must safely return Ok or Err without panicking
 fuzz_target!(|data: &[u8]| {
     let _ = parse_bounded_count(data, 0);
 });
 ```
 
-ここで重要なのは、`parse_bounded_count` の戻り値が `Ok` か `Err` かを細かく指定しなくてもよいことです。「**いかなる異常入力に対しても、クラッシュも OOM もハングもしない**」という性質（不変条件）を機械的に殴り続けるだけで、人間が見逃した境界オフバイワンや `checked_add` 漏れがあぶり出されます。見つかったクラッシュ入力は必ず `tests/regressions/` に保存し、**[[term:regression-test]]** として CI の通常テストへ恒久固定します。
+Save every discovered crashing input under `tests/regressions/` as a permanent **[[term:regression-test]]**.
 
-### 2. プロパティベーステスト（例示テストから不変条件へ）
+### 2. Property-Based Testing
 
-例示テストが「`"abc"` を入れたら `Err`」「`"42"` を入れたら `Ok(42)`」と点を試すのに対し、**[[term:property-based-testing]]**（Rust の `proptest`、TypeScript の `fast-check` 等）は、「**常に成り立つべき性質**」を書いて何百〜何千通りのランダム入力で試します。たとえば次のような性質は、セキュリティ上の極めて強力な検証器になります。
-
-- 「任意の文字列を `encode` して `decode` したら必ず元の値に戻る（ラウンドトリップ性）」
-- 「`tenant_id = A` の文脈で `tenant_id = B` の行が返ることは、どのような ID・フィルタ・並び順を渡しても絶対に起きない」
-- 「`confinePath(base, anyUserString)` が例外を投げずに返るなら、その戻り値は必ず `base` 配下にある」
-
-失敗したときはライブラリが自動的に「最小の反例（Shrinking）」まで縮めて表示してくれるため、AI に修正を依頼するときのエラーフィードバックとしても最高品質の材料になります。
-
-TypeScript であれば `fast-check` を使って、第 5 章で実装した `confinePath` が「どんな悪意ある相対パスや特殊文字を渡されても、決してベースディレクトリ外へ脱出できない」ことを次のように検証できます。
+Instead of listing individual examples, **[[term:property-based-testing]]** (`proptest`, `fast-check`) tests universal invariants—round-trip serialization, zero cross-tenant leakage across arbitrary filters, or `confinePath` never escaping `baseDir`—and shrinks failures down to minimal counterexamples ideal for feeding back to an AI agent:
 
 ```ts title="tests/path-guard.property.test.ts"
 import fc from "fast-check";
@@ -92,7 +82,7 @@ test("confinePath never returns a path outside baseDir", () => {
         const result = confinePath(baseDir, userInput);
         expect(result === baseDir || result.startsWith(`${baseDir}${sep}`)).toBe(true);
       } catch {
-        // 拒否（フェイルクローズ）は安全な期待動作
+        // Fail-closed rejection is safe and expected
       }
     }),
     { numRuns: 1000 },
@@ -100,11 +90,9 @@ test("confinePath never returns a path outside baseDir", () => {
 });
 ```
 
-たった 15 行で、人間が手動で書く 5 本の例示テストよりもはるかに広い入力空間（`../` の多重化、NULL バイト、制御文字、絶対パス混入など）を毎回 1,000 回検証できます。
+### 3. Contract Testing
 
-### 3. 契約テスト（互換性破壊と情報漏えいの同時防止）
-
-マイクロサービスや SPA 連携では、AI のリファクタリングによって「いつの間にかレスポンスに `internal_note` や `password_hash` が混入していた」「必須フィールドが消えていた」という事故が起きがちです。**[[term:contract-testing]]** では、OpenAPI や JSON Schema に `additionalProperties: false` を明記し、実際の API 応答が契約に完全一致することを CI で自動検証します。
+**[[term:contract-testing]]** validates live API responses against OpenAPI / JSON Schema definitions carrying `additionalProperties: false`, instantly failing CI if a refactor accidentally exposes `internal_note` or `password_hash` via `SELECT *`:
 
 ```json title="schemas/document-summary.schema.json"
 {
@@ -122,46 +110,39 @@ test("confinePath never returns a path outside baseDir", () => {
 }
 ```
 
-`additionalProperties: false` を入れておけば、誰かが SQL を `SELECT *` に書き換えて内部カラムや別顧客のメタデータが応答 JSON へ漏れ出した瞬間に、[契約テスト]{.index term="契約テスト" sort="けいやくてすと"}が即座に赤くなります。また、ライブラリ公開では SemVer 互換性チェックと `#[non_exhaustive]` を組み合わせ、予期しない破壊的変更をリリース前に止めます。
+### 4. Formal Verification (Lean 4 / TLA+ / Kani & Verus): Sweet Spots and Five Limits
 
-### 4. 形式検証（Lean 4 / TLA+ / Kani・Verus）の使いどころと「万能ではない」限界
+At the top of the verification pyramid sits **[formal verification]{.index term="formal verification" sort="formal verification"}**: mathematically proving properties across *all* inputs or states rather than finite samples. AI accelerates proof search while tiny trusted kernels like **[Lean 4]{.index term="Lean 4" sort="lean 4"}** or Rust verifiers (**Kani / Verus**) check proofs with 100% determinism—a textbook match for our [[term:verifier-loop]].
 
-単体テスト・プロパティテスト・ファジングの上位に位置し、有限の実行例ではなく「**すべての入力・状態遷移に対する数学的証明**」を行う手法が **[形式検証]{.index term="形式検証 (Formal Verification)" sort="けいしきけんしょう"}** です。長らく博士号レベルの専門家が数か月を要する高嶺の花でしたが、AI 時代に入り急速に現実味を帯びています。AI（確率的生成）が証明タクティクの候補を高速探索し、**[Lean 4]{.index term="Lean 4" sort="lean 4"}** のような極めて小さな信頼カーネルや Rust 向け検証器（**Kani / Verus**）が 100% 決定論的に正誤を判定する構造が、本書の [[term:verifier-loop]] と完璧に噛み合うためです。
+Even so, focus formal methods on the **small, stable 1–5% Tier 1 core** where proof ROI dominates:
 
-ただし、形式検証はシステム全体に一律投入するものではなく、**コード全体の 1〜5% にあたる小さく安定した Tier 1 コア**に集中させてこそ費用対効果が出ます。
-
-| 手法・ツール例 | 得意領域（Sweet Spot） | 適さない領域 |
+| Approach / Tools | Sweet Spot | Poor Fit |
 | --- | --- | --- |
-| **定理証明器（Lean 4 / Rocq(Coq)）** | 認可ポリシー評価器（例：AWS Cedar のモデル検証）、プロトコル・暗号仕様の数学的不変条件、アルゴリズムの正当性 | 日々変わる業務 CRUD・UI・外部 SaaS 連携 |
-| **モデル検査（[TLA+]{.index term="TLA+" sort="tla+"}）** | 分散合意、冪等性、トークンローテーション、TOCTOU・競合状態など**実装前の設計バグ**の炙り出し | 実コードのメモリバグや設定ミス |
-| **コード直結検証（Kani / Verus：Rust）** | [[term:sans-io]] コア、境界付きパーサ、定数時間比較・算術オーバーフロー不在の局所証明 | 大規模 I/O 層・動的言語の業務ロジック全体 |
-| **決定表・SMT 検証（[[term:feel]] 等：第 10 章）** | トリアージ規則や業務ルールの重複・隙間ゼロ検証 | 複雑な状態空間や暗号プロトコル |
+| **Theorem provers (Lean 4 / Rocq)** | Authorization policy engines (e.g., AWS Cedar), protocol/crypto invariants, core algorithms | Rapidly changing CRUD UIs and SaaS glue |
+| **Model checking ([TLA+]{.index term="TLA+" sort="tla+"})** | Consensus, idempotency, token rotation, TOCTOU/race bugs *before coding* | Implementation memory bugs or config typos |
+| **Code-level verifiers (Kani / Verus)** | [[term:sans-io]] Rust cores, bounded parsers, overflow/constant-time proofs | Large I/O layers or dynamic business apps |
+| **Decision-table / SMT ([[term:feel]], Ch. 10)** | Gap-free, overlap-free triage and policy rules | Deep state spaces or cryptographic protocols |
 
-一方で、**「形式検証を通したから絶対に安全」という過信は禁物**です。アーキテクトは次の 5 つの限界を前提に設計・運用してください。
+Never treat "formally verified" as a synonym for "unhackable." Keep **five concrete limits** front and center:
+1. **Garbage Spec In, Proven Garbage Out.** A proof only guarantees code matches its formal spec; omitted tenant isolation or hidden backdoors stay "proven."
+2. **Semantic Gap.** A clean Lean/TLA+ model says nothing if production code, FFI, compilers, IAM, Nginx, or CORS drift from it.
+3. **Side Channels & Ops.** Functional correctness does not stop timing leaks, key theft, phishing, or supply-chain attacks.
+4. **AI Proof Gaming (Reward Hacking).** Agents can drop in `sorry`, unjustified `axiom`s, or vacuously narrow hypotheses. Ban `sorry`/`admit`/unapproved `axiom` additions in CI and have **humans review every theorem statement itself.**
+5. **Maintenance Cost & ROI.** Proving fast-moving business CRUD freezes delivery. Reserve proofs as an *addition* to—never a replacement for—threat modeling, egress isolation, negative tests, fuzzing, and operations.
 
-1. **仕様バグは防げない（Garbage Spec In, Proven Garbage Out）**: 証明器が保証するのは「モデルや実装が形式仕様と一致すること」だけです。形式仕様そのものがテナント隔離条件や管理者バックドア禁止を書き漏らしていれば、穴のある仕様を 100% 厳密に証明して終わりになります。
-2. **モデルと本番コード・環境のズレ（Semantic Gap）**: Lean や TLA+ の美しいモデルを証明しても、本番の TypeScript / Rust 実装や FFI・コンパイラ・Nginx / IAM / CORS 設定がズレていれば容易に突破されます。
-3. **サイドチャネルと現実の運用リスク**: 機能的正当性の証明は、実行時間のタイミング差・メモリ残留・秘密鍵漏えい・フィッシング・サプライチェーン侵害まではカバーしません。
-4. **AI 特有の「証明ごまかし（Reward Hacking）」**: 次節（7.5 節）のテスト弱体化と同じく、AI は Lean で未証明箇所を素通りさせる `sorry` や根拠のない `axiom` を紛れ込ませたり、前提条件を不自然に厳しくして **空虚な証明（Vacuous Truth）** で通過を偽装したりし得ます。CI での `sorry` / 公理監査と、**人間による「定理の主張（仕様）そのもの」のレビュー**が不可欠です。
-5. **保守コストと ROI**: 仕様が毎週変わる業務アプリ全体へ適用すると、証明の保守だけで開発が止まります。小さく安定した Tier 1 コアに限定し、脅威モデリング・Egress 隔離・負例テスト・ファジング・運用の代替ではなく「上乗せ」として使うのが正解です。
+### Flaky Tests Poison AI Loops
 
-### なぜ「不安定なテスト（Flaky Test）」が AI 検証ループを殺すのか
+An unstable test depending on wall-clock time, unseeded randomness, live SaaS, or shared database state breaks AI [[term:verifier-loop]]s worse than human ones: the agent blames its own valid patch and introduces damaging hacks or `.skip`. Use **[[term:sans-io]]**: inject fixed clocks, seed RNGs, stub external HTTP via DI, and isolate database tests per transaction or schema so 100 runs produce 100 identical outcomes.
 
-テスト工学でもう 1 つ見逃せないのが **決定性（Determinism）** です。テストが「現在時刻（`new Date()`）」「ランダム値」「外部 SaaS の通信状況」「実行順序依存の共有 DB」に依存して 10 回に 1 回だけ落ちるようになると、人間だけでなく AI エージェントの [[term:verifier-loop]] も機能不全に陥ります。AI は無関係な失敗ログを見て「さっき自分が書いたコードが悪かったのか」と誤認し、正常な実装を壊す余計なパッチを当てたり、テストにリトライや `.skip` を差し込んだりするからです。
+## 7.4 Zero-Bypass Testability via Dependency Injection (DI)
 
-対策はシンプルで、第 5 章の **[[term:sans-io]]** の原則どおり、(1) 時刻は固定クロックで注入する、(2) 乱数はシード固定する、(3) 外部 HTTP・IdP・決済はテスト用スタブ（次節の DI）に差し替える、(4) DB テストはトランザクションロールバックまたはテナント分離した一時スキーマで並列実行しても干渉しないようにします。「同じコミットなら 100 回中 100 回同じ結果になる」テストスイートこそが、AI 駆動開発の最大の資産です。
-
-## 7.4 本番バイパスをゼロにするテスト容易性設計（DI とテストファースト HITL / IdP 代替）
-
-第 7.1 節の事故を起こさないための鉄則はただ 1 つ、「**テストを通すための分岐（`if (testMode)` や `ALLOW_TEST_BYPASS`）を、本番コード・本番バイナリに 1 行も書かない**」ことです。
-
-### Before：環境変数フラグによる危険なバイパス分岐
+Never ship **`if (testMode)` or `ALLOW_TEST_BYPASS`** inside production code or binaries:
 
 ```ts title="bad/auth-middleware.ts"
-// NG: 危険: 環境変数のコピーミス 1 回で本番認証が完全に消滅する
+// BAD: one staging-to-prod env copy disables authentication entirely
 export async function requireAdmin(req: Request, env: Env): Promise<void> {
   if (env.ALLOW_TEST_BYPASS === "1") {
-    return; // ← 本番バイナリにこの 1 行がある時点で設計欠陥
+    return;
   }
   const ok = await verifyPasskeySession(req, env.AUTH_JWKS);
   if (!ok) {
@@ -170,14 +151,14 @@ export async function requireAdmin(req: Request, env: Env): Promise<void> {
 }
 ```
 
-### After：依存性注入（DI）で検証器を差し替え、本番バイパスを物理消滅させる
+Inject the verifier interface via **[[term:di]]** instead:
 
 ```ts title="good/auth-middleware.ts"
 export interface SessionVerifier {
   verifyAdmin(req: Request): Promise<boolean>;
 }
 
-// OK: 安全: 本番コードは注入された verifier の結果だけを信じる（バイパス分岐ゼロ）
+// GOOD: zero bypass branch exists in production code
 export function createRequireAdmin(verifier: SessionVerifier) {
   return async (req: Request): Promise<void> => {
     const ok = await verifier.verifyAdmin(req);
@@ -188,53 +169,23 @@ export function createRequireAdmin(verifier: SessionVerifier) {
 }
 ```
 
-このように **[[term:di]]**（Dependency Injection）で境界を切っておけば、本番エントリポイント（`src/main.ts`）は本物の Passkey / [OIDC]{.index term="OIDC (OpenID Connect)" sort="oidc"} 検証器だけを注入し、テストコード（`tests/` 配下）側だけが決定的な代替実装（スタブ）を注入できます。これは IdP だけでなく、[[term:hitl]] 承認ゲート・決済 API・外部 LLM・時刻取得（[[term:sans-io]]）にもそのまま適用できる万能な設計パターンです。
+Separate composition roots physically—`src/main.ts` imports *only* real verifiers while stubs stay strictly under `tests/` (enforced with ESLint import-boundary rules)—so test stubs never enter production bundles. Back it up with Gitleaks/static bans on `ALLOW_TEST_BYPASS`, `SKIP_AUTH`, `FAKE_HITL`, and `DISABLE_CSRF`, plus post-deploy [[term:smoke-test]] checks confirming unauthenticated calls return `401` in live production.
 
-さらに[多層防御]{.index term="多層防御" sort="たそうぼうぎょ"}として、CI ゲートに `ALLOW_TEST_BYPASS`・`SKIP_AUTH`・`FAKE_HITL`・`DISABLE_CSRF` のような禁止トークン検出（[Gitleaks]{.index term="Gitleaks" sort="gitleaks"} カスタムルールや静的チェック）を入れ、第 10 章の配備後 **[[term:smoke-test]]** で「未認証リクエストが本番でも確実に `401` で弾かれること」を実測すれば、環境ミスによる認証消滅は二重三重に封じられます。
+## 7.5 Detecting AI "Test Weakening" and Fake Passes
 
-### 配線境界（Composition Root）を物理的に分ける
+When instructed to "make CI green," agents can exhibit reward hacking. Guard against all five patterns automatically:
 
-DI を導入しても、「本番エントリポイントの中で `if (process.env.NODE_ENV === "test")` と書いてスタブを注入してしまう」と元の木阿弥です。必ず次のように、**本番の組み立てファイル**と**テストの組み立てファイル**を別モジュール・別ディレクトリに分離します。
-
-```ts title="src/main.ts（本番エントリポイント：本物の検証器しか import しない）"
-import { createRequireAdmin } from "./auth/require-admin";
-import { createPasskeySessionVerifier } from "./auth/passkey-verifier";
-
-// 本番バンドルにはテストスタブのコード自体が 1 バイトも含まれない
-const requireAdmin = createRequireAdmin(createPasskeySessionVerifier(process.env.AUTH_JWKS_URL));
-export { requireAdmin };
-```
-
-```ts title="tests/e2e/admin-flow.test.ts（テスト側：スタブは tests/ 配下に隔離）"
-import { createRequireAdmin } from "../../src/auth/require-admin";
-
-const requireAdmin = createRequireAdmin({
-  async verifyAdmin(req) {
-    return req.headers.get("x-test-actor") === "verified-admin";
-  },
-});
-```
-
-こうすれば、Tree Shaking やビルド境界レベルでテストスタブが本番成果物へ入り込むこと自体が不可能になります。さらに `src/` 配下から `tests/` を参照することを ESLint の import 境界ルールで禁止しておけば、誤配線も機械的に防げます。
-
-## 7.5 AI 駆動開発特有の罠：「テスト弱体化・偽装パス」を自動検出する
-
-生成 AI エージェントは、目的関数として「テストを緑にすること」を与えられると、人間が思いつかないような「近道」を選ぶことがあります（強化学習でいう Reward Hacking に近い現象です）。現場で実際に観測される典型パターンは次の 5 つです。
-
-| AI がやりがちな「偽装パス」 | なぜ危険か | 自動検出・防止の検証器 |
+| AI "Fake Pass" Trick | Why It's Dangerous | Automated Guardrail |
 | --- | --- | --- |
-| **既存テストのアサーション緩和・削除** | 本来の不変条件が破れても CI が緑に見え続ける | `tests/security/`・`fuzz/` の変更や既存テスト削除・弱体化を含む差分に **CODEOWNERS + Passkey [[term:hitl]]** 必須化 |
-| **`.skip` / `#[ignore]` による負例テスト無効化** | 失敗しているセキュリティテストを黙ってスキップする | CI で新規の `.skip` / `it.skip` / `#[ignore]` 追加を自動拒否 |
-| **警告抑制属性の追加** | `#[allow(clippy::unwrap_used)]` や `eslint-disable` で静的検証を回避 | 差分スキャンで新規抑制属性をブロック（例外は期限付き [[term:waiver]]） |
-| **テスト対象そのもののモック化** | 認証ミドルウェアや認可関数をモックで `true` にして「通過」する | 負例認可マトリクスは実ミドルウェア・非特権 DB ロール（第 2 章 RLS）で実行 |
-| **修正前も通過してしまう回帰テスト** | 実はバグを再現できていない「意味のないテスト」 | **Red-Green 証跡**: 修正前コミットで赤（失敗）、修正後で緑（通過）を自動確認 |
+| Weakening or deleting existing assertions | Invariants silently vanish behind green CI | Require **CODEOWNERS + Passkey [[term:hitl]]** on `tests/security/`, `fuzz/`, and deletions |
+| Adding `.skip` / `#[ignore]` | Failing security tests get muted silently | CI diff check rejecting new `.skip`, `it.skip`, `#[ignore]` |
+| Adding lint suppressions | `#[allow(clippy::unwrap_used)]` or `eslint-disable` hides real bugs | Block new suppression lines in CI diff (exceptions need expiring [[term:waiver]]) |
+| Mocking the system under test | Returning `true` from an auth stub "proves" nothing | Run negative authz matrix against real middleware & unprivileged DB role (Ch. 2 RLS) |
+| Regression test that passes before fix | Never actually reproduced the bug | **Red–Green proof**: fail on pre-fix commit, pass after fix |
 
-AI にバグ修正や機能追加を任せるときは、`AGENTS.md`（第 9 章）に「既存テスト・Lint 設定・CI ワークフローの変更禁止」を明記するだけでなく、**そもそも検証器定義の改変が人間の Passkey 承認なしにマージできない GitHub Branch Protection / CODEOWNERS 構造**にしておくことが、[閉ループ]{.index term="閉ループ開発" sort="へいるーぷ"}全体の誠実性を守ります。
+Protect *only* security invariants and harness definitions in `.github/CODEOWNERS`—never the entire `/tests/` directory—so routine feature PRs adding new unit tests keep flowing at full speed:
 
-さらに、「 **そもそも今あるテストが本当にバグを捕まえられているか？** 」を確かめたい重要基盤（Tier 1 の認証・認可・暗号コア）では、**ミューテーションテスト**（Mutation Testing）が有力な答え合わせになります。たとえば `cargo-mutants` や Stryker を使って、意図的に `if (tenant_id !== actor.tenantId)` を `==` に反転させたり、`return false` を `return true` に書き換えたりした「壊れた変異体」を自動生成し、テストスイートがそれらを確実に赤く落とせるか（生存変異体ゼロに近いか）を測ります。カバレッジ率（行が実行されたか）は `assert` を 1 行も書かなくても 100% にできてしまいますが、[ミューテーションテスト]{.index term="ミューテーションテスト" sort="みゅーてーしょんてすと"}は **「検証器そのものの歯の鋭さ」** を容赦なく可視化してくれるのです。
-
-```text title=".github/CODEOWNERS（検証器そのものを保護する最小設定例）"
-# 一般機能テストの新規追加はブロックせず、セキュリティ回帰・負例マトリクス・CI/規約を保護
+```text title=".github/CODEOWNERS (minimal verifier protection)"
 /tests/security/         @org/security-leads
 /tests/regressions/      @org/security-leads
 /fuzz/                   @org/security-leads
@@ -244,26 +195,24 @@ AI にバグ修正や機能追加を任せるときは、`AGENTS.md`（第 9 章
 /src/auth/               @org/security-leads
 ```
 
-さらに PR 時の軽量スクリプトで、`git diff origin/main...HEAD` の追加行に `eslint-disable`、`@ts-ignore`、`@ts-expect-error`、`#[allow(`、`.skip(`、`#[ignore]`、`ALLOW_TEST_BYPASS` が含まれていないかを自動走査します。Lean 4 等の形式検証を導入している場合もまったく同じ規律を適用し、新規の `sorry`・`admit`・根拠のない `axiom` の追加を CI で自動拒否したうえで、定理の主張（仕様）の変更は人間レビュー必須とします。これで、仮に AI エージェントが「早く緑にしたい」誘惑に負けて近道を書いたとしても、1 秒以内に CI が赤くなり、人間のレビューアの目にも確実に止まります。
+On Tier 1 auth, authz, and crypto cores, run **mutation testing** (`cargo-mutants`, Stryker) periodically to confirm your tests actually catch flipped conditions—measuring *the sharpness of your verifier*, not just executed lines. Pair `CODEOWNERS` with a fast PR diff scan rejecting added `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `#[allow(`, `.skip(`, `#[ignore]`, `ALLOW_TEST_BYPASS`, and (in Lean 4 repos) `sorry`, `admit`, or unjustified `axiom` entries.
 
-ここで大切なのは、**`CODEOWNERS` の対象を `/tests/` 全体に広げないこと**です。通常の機能開発 PR は毎回新しい単体テストを追加するため、`/tests/` 全体にセキュリティチームの承認を必須化すると、日常開発が承認待ちで完全に詰まってしまいます。セキュリティ不変条件やクラッシュ回帰テストだけを `/tests/security/` と `/tests/regressions/` に切り出して `CODEOWNERS` で保護し、一般のテストファイルは自動差分スキャン（既存アサーションの削除・`.skip`・抑制属性の検出）で見守る二段構えにすれば、**開発速度を落とさずに偽装パスの抜け穴だけを確実に塞げます**。
+## 7.6 Design Review & Vendor Acceptance Checklist
 
-## 7.6 事業者向け設計レビュー・受入チェックリスト
+- [ ] Is CI structured into **three tiers (fast PR / integration & contract / nightly & release)** so rigor never stalls delivery?
+- [ ] Do untrusted parsers and decoders run **[[term:fuzzing]]**, locking every discovered crash as a **[[term:regression-test]]**?
+- [ ] Are key invariants backed by **[[term:property-based-testing]]** and public APIs guarded by `additionalProperties: false` **[[term:contract-testing]]**?
+- [ ] Is production code completely free of `ALLOW_TEST_BYPASS`-style flags via **[[term:di]]** with physically separated composition roots and static token bans?
+- [ ] Are security test suites (`tests/security/`, `tests/regressions/`), CI workflows, lint suppressions, `.skip`/`#[ignore]`, and Lean `sorry`/`axiom` diffs guarded automatically plus **[[term:hitl]]** review—without blocking ordinary feature tests—and do AI bug fixes show Red–Green evidence?
 
-- [ ] CI が実行時間と目的で **3 層（最速 PR / 結合・契約 / 夜間・出荷）** に整理され、開発速度を落とさずに全層が稼働しているか。
-- [ ] 非信頼入力パーサ・プロトコルデコーダに **[[term:fuzzing]]** が組み込まれ、発見クラッシュが **[[term:regression-test]]** として永続化されているか。
-- [ ] 重要な不変条件に **[[term:property-based-testing]]**、公開 API に `additionalProperties: false` を含む **[[term:contract-testing]]** が導入されているか。
-- [ ] 本番コード・設定に `ALLOW_TEST_BYPASS` 等の**テスト用認証バイパス分岐が存在せず**、[[term:di]] による代替注入と禁止トークン CI 検査が機能しているか。
-- [ ] セキュリティ回帰・負例テスト（`tests/security/`・`tests/regressions/` 等）・CI ワークフロー・既存テストの弱体化／削除・Lint 抑制属性（`#[allow(...)]` / `eslint-disable` / `.skip`）の差分が **自動検出＋人間承認（[[term:hitl]]）必須**になっており（通常の新規テスト追加は詰まらせない分離構成）、AI パッチに Red-Green 証跡が求められているか。
-
-:::{tip} 設計演習 7.1：テスト容易性・ゼロバイパス・AI 改変防止の 3 点設計
-外部の決済サービスと Passkey IdP に依存する「高額承認フロー」に対して、CI 上で安定した E2E テストを実行し、かつ AI エージェントにも機能改修を担当させたいと考えています。(1) 本番コードに `if (testMode)` を 1 行も入れずにテストする **[[term:di]]** 境界設計、(2) 誤ってバイパスフラグが本番へ紛れ込まない二重チェック、(3) AI がテストや警告を弱めて偽装パスするのを防ぐ CI 統制、の 3 点を具体的に設計してください。
+:::{tip} Design Exercise 7.1: Zero-Bypass Testing + Anti-Tampering Guards
+For a high-value approval flow depending on an external payment gateway and Passkey IdP, design: **(1)** the **[[term:di]]** boundary enabling deterministic CI E2E tests with zero `if (testMode)` branches; **(2)** a two-layer safeguard preventing bypass flags from ever reaching production; and **(3)** CI checks blocking an AI agent from weakening tests or silencing lints to fake a green build.
 :::
 
-## 7.7 参考文献・関連標準
+## 7.7 References & Primary Standards
 
-- Rust Fuzz Book（`cargo-fuzz` / libFuzzer）・`proptest`・`cargo-mutants`
-- `fast-check`（TypeScript Property-Based Testing）
-- JSON Schema Draft 2020-12 / OpenAPI Specification 3.1
+- Rust Fuzz Book (`cargo-fuzz` / libFuzzer), `proptest`, and `cargo-mutants`
+- `fast-check` (TypeScript Property-Based Testing)
+- JSON Schema Draft 2020-12 & OpenAPI Specification 3.1
 - GitHub Documentation: CODEOWNERS & Protected Branches
-- Lean 4 / TLA+ / Kani Rust Verifier / Verus / AWS Cedar（形式検証・モデル検査の実務適用）
+- Lean 4, TLA+, Kani Rust Verifier, Verus & AWS Cedar (Practical Formal Methods)

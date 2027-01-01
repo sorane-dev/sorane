@@ -1,109 +1,101 @@
 ---
-title: 付録 A 事業者向け設計レビュー・受入チェックリスト総覧
-description: 本書全章（第 1〜11 章）のレビュー観点を 8 フェーズ 40 項目に統合した事業者向け設計審査・受入チェックリスト総覧、および国内外の主要規格・標準とのクロスリファレンス。
-lang: ja
+title: Appendix A. Vendor Design Review & Acceptance Master Checklist
+description: Master 40-item security review and acceptance checklist across 8 phases distilled from Chapters 1–11, paired with a Tier-aware reading guide and an international standards cross-reference.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 付録 A 事業者向け設計レビュー・受入チェックリスト総覧
+# Appendix A. Vendor Design Review & Acceptance Master Checklist
 
 :::lead
-本付録は、本書の全章（第 1〜11 章）の設計レビュー観点を、**発注者・事業者が RFP・設計審査・実装レビュー・受入試験でそのまま使える 8 フェーズ 40 項目**に統合したものです。各項目は「口頭での誓約」ではなく、**図・コード・CI 実行結果・検証コマンド・ADR の証跡**で確認します。
+This appendix condenses Chapters 1–11 into **40 verifiable checklist items across 8 lifecycle phases** ready for RFPs, design reviews, PR audits, and acceptance sign-off. Verify every item against **concrete evidence—diagrams, code, CI output, verification commands, and ADRs**—never verbal promises.
 :::
 
-:::{important} 本チェックリストの読み方：Tier 別適用と補償統制の原則
-本チェックリストは、すべてのシステムに初日から最高水準を一律強制するための合否表ではありません。第 1 章の **適合ティア（Tier 1 / 2 / 3）** と各章の段階移行パスに照らして次のように運用してください。
+:::{important} How to Read This Checklist: Tier-Aware Application
+Do not enforce every maximal control on every system from day one. Apply items proportionally using Chapter 1's **Conformance Tiers (Tier 1 / 2 / 3)**:
 
-- **Tier 1（高保証・機密コア・外部配布物）**: 原則全項目を満たします。基盤制約により直ちに満たせない項目は、代替の補償統制と移行期限を **[[term:waiver]]** および **[[term:adr]]** で合意します。
-- **Tier 2（一般業務 SaaS・社内基幹）**: 認証・認可・暗号アジリティー・秘密排除・CI 基礎ゲートを最優先とし、SLSA L3・別アカウント分離・Trusted Types・ハイブリッド PQC 等の重厚な統制は段階移行計画に沿って引き上げます。
-- **Tier 3（PoC・検証・低リスク静的サイト）**: 公開境界・秘密情報非混入・データ最小化・依存脆弱性検査を最小限の必須ラインとします。
+- **Tier 1 (High-Assurance Cores & Distributed Artifacts)**: satisfy all items. Where platform limits delay an item, document compensating controls and deadlines in **[[term:waiver]]** and **[[term:adr]]** records.
+- **Tier 2 (Core Libraries, CLIs, Standard B2B SaaS)**: prioritize AuthN/AuthZ, crypto-agility, secrets hygiene, and baseline CI gates; phase in heavier controls (SLSA L3, separate audit accounts, Trusted Types, hybrid PQC).
+- **Tier 3 (PoCs & Low-Risk Static Sites)**: enforce minimal public boundaries, zero leaked secrets, data minimization, and dependency scanning.
 :::
 
-## A.1 マスターチェックリスト（8 フェーズ 40 項目）
+## A.1 Master Checklist (8 Phases, 40 Items)
 
-### フェーズ 1：脅威モデル・適合ティア・責任分界（第1章）
+### Phase 1: Threat Model, Tiers & Shared Responsibility (Ch. 1)
+- [ ] **1.1** Are 3–5 critical assets named and **Tier 1 / 2 / 3** assigned per component?
+- [ ] **1.2** Is the DFD text-managed in Git with explicit trust boundaries, classifications, and boundary checks?
+- [ ] **1.3** Does every realistic STRIDE threat map to an **automated test or static rule**?
+- [ ] **1.4** Do unexpected errors, missing config, and dependency outages **fail closed**?
+- [ ] **1.5** Are **verifiable requirements**, a **[[term:shared-responsibility]] matrix**, and **continuous Dev/Ops ownership** agreed (5 mandatory clauses when separated), with expiring **[[term:waiver]]s** and **[[term:adr]]s** recorded?
 
-- [ ] **1.1** 重要資産（3〜5 点）が明文化され、構成要素ごとに **Tier 1 / 2 / 3** が割り当てられて過剰設計・過少設計が整理されているか。
-- [ ] **1.2** DFD がテキスト管理され、すべての信頼境界（端末 / エッジ / 内部 / 外部 AI・SaaS / 独立監査）とデータ分類・検証方式が明示されているか。
-- [ ] **1.3** 各信頼境界の STRIDE 脅威が自然言語のメモで終わらず、**自動テスト・静的検査ルール**（決定的検証器）と対応づけられているか。
-- [ ] **1.4** 想定外エラー・設定漏れ・依存障害時の振る舞いがすべて**フェイルクローズ**（拒否）になっているか。
-- [ ] **1.5** 発注者×事業者の**検証可能な要件**・**[[term:shared-responsibility]] マトリクス**・**開発と運用保守の継続体制**（分離契約時は検証器一式検収・緊急脆弱性修正の事前枠・リポジトリ／クラウドの発注者直接所有）が合意され、例外は期限付き **[[term:waiver]]**、重要判断は **[[term:adr]]** で記録されているか。
+### Phase 2: Data Lifecycle & Multi-Tenancy (Ch. 2)
+- [ ] **2.1** Is local-first processing (e.g., Wasm) used where feasible instead of unnecessary server uploads?
+- [ ] **2.2** Does stored data carry **[[term:tlp]] labels and retention policies (TTL or documented legal/account class)**, rejecting unclassified writes/AI egress?
+- [ ] **2.3** Do **[[term:crypto-shredding]]** (Tier 1 / per-tenant DEKs) or scheduled hard-purge SLAs prevent plaintext lingering in **search indexes, DWHs, and caches**?
+- [ ] **2.4** Are audit logs free of bodies, PII, and secrets so erasure never conflicts with retention?
+- [ ] **2.5** Is multi-tenancy (Pool + **[[term:rls]]** / Bridge / Silo) ADR-documented and negative-tested using unprivileged roles (including pooled-connection reuse)?
 
-### フェーズ 2：データライフサイクル・マルチテナント（第2章）
+### Phase 3: Authentication, Tokens & Authorization (Ch. 3)
+- [ ] **3.1** Are admin/privileged paths protected by **Passkeys / WebAuthn** and **[[term:ial-aal-fal]]** step-up auth?
+- [ ] **3.2** Are **omnipotent [[term:bearer-token]]s** eliminated—using **[[term:bff]] + hardened cookies (`HttpOnly`, `Secure`, `SameSite`, `__Host-`) + CSRF** for web, and **[[term:dpop]] / [[term:mtls]]** (or scoped short-TTL transitional controls) for APIs?
+- [ ] **3.3** Does [[term:jwt]] validation check **`algorithms`, `iss`, `aud`, `exp`, `nbf`, `typ: "at+jwt"`, and `scope`**, with **[[term:token-exchange]] (RFC 8693)** or narrowed internal tokens across services?
+- [ ] **3.4** Are **[[term:zsp-jit]]**, monitored **[[term:break-glass]]** accounts, **[[term:pkce]]**, and exact `redirect_uri` matching enforced?
+- [ ] **3.5** Do mutations use **atomic authorization predicates** with typed `VerifiedActor`, tested by a CI **negative authorization matrix**?
 
-- [ ] **2.1** 端末内・ブラウザ内（Wasm）で完結できる機密処理を、不必要にサーバへアップロード・平文保存していないか。
-- [ ] **2.2** 保存する全データに **[[term:tlp]] 区分と保持ポリシー（必須 TTL、または法令・契約根拠に基づく明示的な保持区分）** が付与され、未分類データの永続化・外部 AI 送信がコードで遮断されているか。
-- [ ] **2.3** 削除要求・保持期限到達時の **[[term:crypto-shredding]]**（Tier 1 機密・テナント別 DEK 破棄）または定期パージ・再構築（消去 SLA ウィンドウ明示）の経路があり、**検索インデックス・DWH・キャッシュ**に平文が残留しないか。
-- [ ] **2.4** 監査ログに機密本文・PII・秘密値が混入せず、法的保持義務と削除要求が両立しているか。
-- [ ] **2.5** マルチテナント分離（Pool ＋ **[[term:rls]]** / Bridge / Silo）の根拠が ADR 化され、RLS 採用時は非特権ロール・`FORCE RLS`・`SET LOCAL` が、非 PostgreSQL 採用時はテナント強制ラッパー／スキーマ分離が負例テスト込みで検証されているか。
+### Phase 4: Cloud Boundaries, Isolation & Secrets (Ch. 4)
+- [ ] **4.1** Are **[[term:egress-control]] (default deny + allowlist)**, **Private Endpoints + TLS 1.3** (**[[term:mtls]]** / IAM internally), and IMDSv1 blocking enforced?
+- [ ] **4.2** Are static keys replaced by **[[term:workload-identity]] ([[term:oidc]] / [[term:spiffe]])** where supported (5 compensating controls where legacy keys remain) plus org IAM guardrails?
+- [ ] **4.3** Are prod secrets kept out of Git/`.env`, managed in **[[term:secret-manager]]**, wrapped in redacting types, and rotated with zero downtime?
+- [ ] **4.4** Are workloads isolated via **Wasm / hardened containers / MicroVMs / [[term:confidential-computing]]** (non-root, read-only FS, dropped caps, digest-pinned)?
+- [ ] **4.5** Is infra codified in **[[term:iac]]** with Policy-as-Code gates and continuous **[[term:asm-cspm]]** / **[[term:ctem]]** drift detection?
 
-### フェーズ 3：認証・トークンハンドリング・認可（第3章）
+### Phase 5: Web, API & Secure Coding (Ch. 5)
+- [ ] **5.1** Are data and instructions separated across SQL values, dynamic identifiers (`ORDER BY`), OS commands, and templates?
+- [ ] **5.2** Is [[term:cors]] allowlisted (never reflected), with 3-layer [[term:csrf]], **[[term:strict-csp]]**, **[[term:trusted-types]]**, and SHA-384 **[[term:sri]]** (or phased `Report-Only` + `sandbox` iframes)?
+- [ ] **5.3** Do APIs enforce strict DTO schemas (**[[term:mass-assignment]]**), path confinement, **[[term:ssrf]] / [[term:dns-rebinding]]**, linear regex, rate limits, **[[term:idempotency]]**, and safe errors?
+- [ ] **5.4** Do cores enforce memory safety, panic bans, **[[term:sans-io]]**, constant-time comparison, and equivalent non-Rust linter/type invariants?
+- [ ] **5.5** Do untrusted parsers enforce **5 hard bounds** (bytes, depth, expanded size, elements, steps) and uploaded files pass through **[[term:cdr]]**?
 
-- [ ] **3.1** 管理画面・特権操作・重要変更に**フィッシング耐性認証**（Passkeys / WebAuthn）と **[[term:ial-aal-fal]]** ステップアップ認証が適用されているか（B2C・レガシー端末の一般利用者は段階移行計画込みで管理）。
-- [ ] **3.2** **万能 [[term:bearer-token]]** が排除され、Web/SPA は **[[term:bff]]＋保護 Cookie（`HttpOnly`, `Secure`, `SameSite`, `__Host-`）＋CSRF 防御**、非ブラウザ API は **[[term:dpop]] / [[term:mtls]]**（未対応 IdP では狭範囲・短命トークン＋補償統制）を採用しているか。
-- [ ] **3.3** [[term:jwt]] 検証で **`algorithms` 許可リスト・`iss`・`aud`・`exp`・`nbf`・`typ: "at+jwt"`・必須 `scope`** が強制され、サービス間連携は **[[term:token-exchange]]（RFC 8693）** または短命・狭 `aud`/`scope` の内部トークン再発行で権限縮小しているか。
-- [ ] **3.4** 常時特権ゼロ（**[[term:zsp-jit]]**：クラウド標準の一時ロール昇格等の段階導入含む）・監視付き **[[term:break-glass]]**・OAuth 2.1（**[[term:pkce]]** と完全一致 `redirect_uri`）が徹底されているか。
-- [ ] **3.5** 更新・参照・削除が**原子的認可述語**＋型付き `VerifiedActor` で書かれ、トークン不正と他テナント/非所有者を含む**負例認可マトリクス**が CI で毎回実行されているか。
+### Phase 6: Cryptography, Agility & PQC (Ch. 6)
+- [ ] **6.1** Are **[[term:aead]]** + AD binding + unique nonces, **[[term:kdf]]** (Argon2id/HKDF), and **[[term:csprng]]** used exclusively?
+- [ ] **6.2** Are algorithm names/OIDs excluded from app code behind **profile IDs, a unified provider, and variable-length self-describing envelopes**?
+- [ ] **6.3** Is hybrid **[[term:pqc]]** prioritized for Tier 1 / [[term:hndl]] / TLS (gaps tracked via waivers), with negative tests banning **dual-wrap** and **silent downgrade**?
+- [ ] **6.4** Do verification APIs separate **`SignatureIntegrity`** from **`TrustVerdict`**?
+- [ ] **6.5** Is a **3-layer CycloneDX 1.6 [[term:cbom]]** wired to CI drift gates, 3-stage sunsetting, agility drills, **2-stage legacy hash migration**, and **outer re-sealing (RFC 4998 / B-LTA)**?
 
-### フェーズ 4：クラウド・ネットワーク境界・実行隔離・シークレット（第4章）
+### Phase 7: Verification, Supply Chain & AI Governance (Ch. 7–9)
+- [ ] **7.1** Are the 3-tier CI pyramid, **[[term:fuzzing]]** (locked **[[term:regression-test]]s**), **[[term:property-based-testing]]**, and `additionalProperties: false` **[[term:contract-testing]]** running?
+- [ ] **7.2** Is production free of test bypasses (**[[term:di]]**), with security tests (`tests/security/`), CI configs, suppression diffs, and `sorry`/`axiom` diffs protected by `CODEOWNERS` + Passkey **[[term:hitl]]**?
+- [ ] **7.3** Are Actions **40-char SHA pinned**, minimal-permission, `persist-credentials: false`, injection-safe, cooldown-gated, and scanned by **Gitleaks / zizmor / OSV / `cargo deny`**?
+- [ ] **7.4** Are artifact-scanned **[[term:sbom]]s** emitted everywhere, and **[[term:reproducible-builds]]**, independent-observer **[[term:slsa]] L3 ([[term:in-toto]])**, **[[term:cbom]]/[[term:vex]]**, and PQC signatures provided for Tier 1 releases?
+- [ ] **7.5** Are `AGENTS.md`, **[[term:isolated-git-workspace]]**/DevContainer, opt-out/**[[term:zdr]]** + TLP, 4-tier model tiering & spend caps, pre-retrieval ACL **[[term:rag]]**, narrow **[[term:mcp]]** (**[[term:tool-poisoning]]** pinned), **[[term:aibom]]**, and **[[term:a2a]]** downscoping active?
 
-- [ ] **4.1** Ingress だけでなく **[[term:egress-control]]（既定拒否＋許可リスト）** が設計され、DB/KMS 接続が **Private Endpoint（閉域接続）＋ TLS 1.3**（DB・サービス間は **[[term:mtls]]** または IAM 認証）、IMDSv1 が遮断されているか。
-- [ ] **4.2** **[[term:workload-identity]]（[[term:oidc]] / [[term:spiffe]]）** が使える基盤で長期の静的アクセスキーが廃止され、制約上残る静的キーには最小権限・送信元制限・定期ローテーション・即時失効の補償統制と組織ガードレール（SCP / Permission Boundary）が適用されているか。
-- [ ] **4.3** 本番シークレットがコード・Git・共有 `.env` から排除されて **[[term:secret-manager]]** で管理され、ログ漏えいを防ぐ型ラッパーと無停止ローテーションがあるか。
-- [ ] **4.4** 処理リスクに応じて **Wasm / 硬化コンテナ / MicroVM / [[term:confidential-computing]]** が選ばれ、コンテナは非 root・読取専用 FS・Capabilities 破棄・ダイジェスト固定になっているか。
-- [ ] **4.5** インフラが **[[term:iac]]** 管理され、Policy-as-Code ゲートと **[[term:asm-cspm]]** による継続的なドリフト検知が稼働しているか。
+### Phase 8: Observability, Remediation & Resilience (Ch. 10–11)
+- [ ] **8.1** Are allowlisted JSON audit logs (`correlation_id`, zero PII/secrets) shipped to separate-account **[[term:worm]]** storage (or write-only + Object Lock initially)?
+- [ ] **8.2** Are **[[term:sigma]]** rules (including egress/API/token cost spikes) CI-tested with Page/Ticket separation and runbooks?
+- [ ] **8.3** Do post-deploy **[[term:smoke-test]]s** run negative auth probes & header checks with safe Expand-and-Contract auto-rollback?
+- [ ] **8.4** Are the 6-step runbook, RBVM priority tiers (**[[term:kev]]/[[term:epss]]/[[term:bod-26-04]]/[[term:ssvc]]**), **[[term:forensic-triage]]**, verified **[[term:feel]]**/OPA rules, Red–Green tests, and Passkey **[[term:hitl]]** active?
+- [ ] **8.5** Are **[[term:kill-switch]]**, **[[term:immutable-backup]]** (3-2-1-1-0), **[[term:rpo-rto]]** drills, and **[[term:psirt]]** (`security.txt`, VEX, CRA/statutory reporting) operational?
 
-### フェーズ 5：Web・API・セキュアコーディング（第5章）
+## A.2 International Standards Cross-Reference
 
-- [ ] **5.1** SQL の値だけでなく動的識別子（`ORDER BY` 等）・OS コマンド・テンプレートで**データと命令が分離**されているか。
-- [ ] **5.2** [[term:cors]] が `Origin` 反射や緩い部分一致にならず、[[term:csrf]] 3 層防御・**[[term:strict-csp]]**・**[[term:trusted-types]]**・SHA-384 **[[term:sri]]** が配信・検証されているか（レガシー画面や外部タグがある場合は `Report-Only` → 認証・管理画面優先、`sandbox` iframe 分離で段階導入）。
-- [ ] **5.3** 全 API 入力が厳格 DTO スキーマで検証され（**[[term:mass-assignment]]** 防止）、パス隔離・**[[term:ssrf]] / [[term:dns-rebinding]]**・線形時間正規表現・レート制限・**[[term:idempotency]]**・非漏えいエラーが実装されているか。
-- [ ] **5.4** コア実装にメモリ安全・パニック禁止（Rust `#![forbid(unsafe_code)]` 等）と **[[term:sans-io]]**・定数時間比較が適用され、他言語採用時も同等の型・リンタ制約があるか。
-- [ ] **5.5** 非信頼入力パーサに **サイズ・ネスト深度・展開後サイズ・要素数・ステップ数** の 5 項目上限が、また外部ファイルアップロード・文書変換経路（PDF / Office / 画像等）に **[[term:cdr]]** が適用されているか。
-
-### フェーズ 6：暗号設計・暗号アジリティー・PQC 移行（第6章）
-
-- [ ] **6.1** 共通鍵暗号に **[[term:aead]]** ＋ AD 束縛 ＋ Nonce 非再利用設計が使われ、パスワード／鍵導出には **[[term:kdf]]**、乱数には **[[term:csprng]]** のみを使っているか。
-- [ ] **6.2** 業務コードにアルゴリズム名・鍵長・OID がハードコードされず、**プロファイル ID・統一暗号抽象層・可変長自己記述エンベロープ（非固定長スキーマ）** を経由しているか。
-- [ ] **6.3** 長期保管（[[term:hndl]] 対象・Tier 1）や対応済み TLS・鍵交換でハイブリッド **[[term:pqc]]** が優先適用され（HSM / FIPS / SDK 未対応領域は暗号アジリティー確保＋期限付き [[term:waiver]] 管理）、**古典単独 KEM との併存ラップ禁止**と**ダウングレード拒否**が負例テストで証明されているか。
-- [ ] **6.4** 署名検証 API が**暗号学的整合性**（`SignatureIntegrity`）と **PKI 信頼判定**（`TrustVerdict`）を型分離して返しているか。
-- [ ] **6.5** 3 層合成（ソース／依存・IaC/KMS/TLS 設定・実行時観測）による CycloneDX 1.6 **[[term:cbom]]** が CI ドリフトゲートと連動し、3 段階サンセット・緊急切替訓練、および**非可逆ハッシュの二段階再ハッシュ移行・長期データの外層再封印**が運用されているか。
-
-### フェーズ 7：検証工学・サプライチェーン・AI 統治（第7〜9章）
-
-- [ ] **7.1** 3 層 CI ピラミッド・非信頼入力パーサ向け **[[term:fuzzing]]**（クラッシュの [[term:regression-test]] 固定）・**[[term:property-based-testing]]**・`additionalProperties: false` の **[[term:contract-testing]]** が稼働しているか。
-- [ ] **7.2** 本番バイパス分岐がゼロ（**[[term:di]]** 配線境界分離＋禁止トークン検出）で、セキュリティ回帰テスト（`tests/security/` 等）・CI ワークフロー・既存テスト弱体化／削除・抑制属性追加が **`CODEOWNERS`＋Passkey [[term:hitl]]** 等で自動阻止されているか（通常の新規テスト追加は詰まらせない分離構成）。
-- [ ] **7.3** 全 Action が **40 桁 SHA 固定**・最小権限・`persist-credentials: false`・式展開注入対策・更新クールダウン（緊急 CVE バイパス経路込み）・**Gitleaks / zizmor / OSV / `cargo deny`** で守られているか。
-- [ ] **7.4** 全リポジトリで SHA 固定・**[[term:sbom]]**（最終成果物・イメージ走査＋[[term:vex]] セット運用）・署名付き来歴（SLSA L1〜L2）を基礎とし、**Tier 1 重要配布物**に **[[term:reproducible-builds]]**・**独立 Observer [[term:slsa]] L3 来歴（[[term:in-toto]]）**・**[[term:cbom]] / [[term:vex]]**・耐量子署名が同梱されているか。
-- [ ] **7.5** `AGENTS.md`・開発時の隔離（対話型は DevContainer／保護ブランチ、自律型は **[[term:isolated-git-workspace]]**）・学習オプトアウト法人契約／**[[term:zdr]]** と TLP 境界・モデル階層化とリトライ上限／トークン予算上限・検索前 ACL **[[term:rag]]**・最小権限 **[[term:mcp]]**（サーバ側再検証・**[[term:tool-poisoning]]** 固定）・**[[term:aibom]]**・**[[term:a2a]]** 権限縮小が徹底されているか。
-
-### フェーズ 8：観測性・検知・修復・レジリエンス（第10〜11章）
-
-- [ ] **8.1** 監査ログが許可リスト構造化 JSON（`correlation_id` 必須・PII/秘密非格納）で、Tier 1 は別アカウントの **[[term:worm]]** 領域へ（単一アカウント段階では書込専用ロール分離＋Object Lock 保持領域へ）転送されているか。
-- [ ] **8.2** **[[term:sigma]]** 等のコード化検知ルール（Egress・API・トークン消費等のコスト異常スパイク検知を含む）が CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けがあるか。
-- [ ] **8.3** 配備後 **[[term:smoke-test]]**（負例認証プローブ・ヘッダ検証含む）と、互換 DB マイグレーション（Expand-and-Contract）前提またはロールフォワード判断基準込みの直前固定ダイジェスト自動ロールバックが機能しているか。
-- [ ] **8.4** 6 ステップ修復ランブックとリスクベース優先順位付け（[[term:kev]] / [[term:epss]] / 外部公開 / 技術的影響、[[term:bod-26-04]]・[[term:ssvc]] 準拠）、最優先時の **[[term:forensic-triage]]**、決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）、Red-Green 回帰テスト、Passkey **[[term:hitl]]** 承認が運用されているか。
-- [ ] **8.5** **[[term:kill-switch]]**（テナント隔離・ルート遮断・トークン即時失効）、**[[term:immutable-backup]]**（Tier 1 は別アカウント分離、段階導入時は削除権限剥奪＋Object/Vault Lock）、**[[term:rpo-rto]]** 復旧訓練、**[[term:psirt]]**（`security.txt`・VEX・国内法定／契約上／CRA 報告手順）が稼働しているか。
-
-## A.2 国内外主要規格・標準 クロスリファレンス
-
-| 本書の章 | 対応する国内外の主要規格・一次標準 |
+| Chapter | Primary International Standards |
 | --- | --- |
-| 第0章 PoC の壁と閉ループ | NIST SP 800-218（SSDF）・決定論的ソフトウェア検証の原則 |
-| 第1章 脅威モデル・適合ティア・責任分界 | FIRST TLP 2.0・デジタル庁セキュリティ・バイ・デザイン指針・STRIDE |
-| 第2章 データ・暗号学的消去・多テナント | NIST SP 800-88 Rev.1・SP 800-57・EU GDPR Art.5/17・PostgreSQL RLS |
-| 第3章 認証・トークン・認可 | W3C WebAuthn・NIST SP 800-63-4・RFC 6750/7636/8693/8705/9068/9449・AuthZEN・**付録 D.1** |
-| 第4章 クラウド・Egress・隔離・秘密 | NIST SP 800-207・SPIFFE/SPIRE・Confidential Computing・Kubernetes NetworkPolicy |
-| 第5章 Web・API・セキュアコーディング | OWASP ASVS / API Top 10・W3C CSP3 / Trusted Types / SRI・MDN SOP/CORS |
-| 第6章 暗号設計・アジリティー・PQC | NIST FIPS 203/204/205・RFC 9106/5869・X-Wing・CycloneDX 1.6 CBOM・**付録 D.2** |
-| 第7章 検証工学・ファジング・ゼロバイパス | `cargo-fuzz` / libFuzzer・`proptest`・`fast-check`・JSON Schema 2020-12・OpenAPI 3.1 |
-| 第8章 サプライチェーン・再現可能ビルド | SLSA v1.1・in-toto・Reproducible Builds・CycloneDX 1.6 SBOM・OASIS CSAF 2.0 VEX |
-| 第9章 AI 駆動開発・Agentic AI 防御 | OWASP LLM / Agentic Top 10（`ASI01–ASI10`）・MCP・A2A・CycloneDX ML-BOM・NIST AI RMF |
-| 第10章 観測・検知・修復・レジリエンス | NIST SP 800-92 / 800-34・CISA BOD 26-04 / KEV / SSVC・FIRST EPSS・Sigma・OMG DMN/FEEL・FIRST PSIRT・RFC 9116・EU CRA・**付録 D.3** |
-| 第11章 総合事例・ADR・ガバナンス | ADR（adr.github.io）・デジタル庁 DS シリーズ・NIST SSDF・EU CRA / GDPR |
+| Ch. 0 PoC Chasm & Closed Loop | NIST SP 800-218 (SSDF), deterministic verification principles |
+| Ch. 1 Threat Model, Tiers & Contracts | FIRST TLP 2.0, CISA / UK NCSC Secure by Design, STRIDE |
+| Ch. 2 Data, Shredding & Multi-Tenancy | NIST SP 800-88 Rev.1, SP 800-57, EU GDPR Art. 5/17, PostgreSQL RLS |
+| Ch. 3 AuthN, Tokens & AuthZ | W3C WebAuthn, NIST SP 800-63-4, RFC 6750/7636/8693/8705/9068/9449, AuthZEN, **App. D.1** |
+| Ch. 4 Cloud, Egress, Isolation & Secrets | NIST SP 800-207 / 800-137, SPIFFE/SPIRE, Confidential Computing, K8s NetworkPolicy |
+| Ch. 5 Web, API & Secure Coding | OWASP ASVS / API Top 10, W3C CSP3 / Trusted Types / SRI, MDN SOP/CORS |
+| Ch. 6 Crypto, Agility & PQC | NIST FIPS 203/204/205, NIST IR 8547, RFC 9106/5869, X-Wing, CycloneDX 1.6 CBOM, **App. D.2** |
+| Ch. 7 Verification, Fuzzing & Formal | `cargo-fuzz`, `proptest`, `fast-check`, JSON Schema 2020-12, OpenAPI 3.1, Lean 4 / TLA+ |
+| Ch. 8 Supply Chain & Repro Builds | SLSA v1.1, in-toto, Reproducible Builds, CycloneDX 1.6 SBOM, OASIS CSAF 2.0 VEX |
+| Ch. 9 AI Dev & Agentic Security | OWASP LLM / Agentic Top 10 (`ASI01–ASI10`), MCP, A2A, CycloneDX ML-BOM, NIST AI RMF |
+| Ch. 10 Observability, RBVM & Resilience | NIST SP 800-92 / 800-34, CISA BOD 26-04 / KEV / SSVC, FIRST EPSS, Sigma, DMN/FEEL, PSIRT, RFC 9116, EU CRA, **App. D.3** |
+| Ch. 11 Case Study, ADR & FinOps | ADR (`adr.github.io`), NIST SSDF, FinOps Framework, EU CRA / GDPR |
 
-:::{note} 本チェックリストの実務での活用
-RFP の要件整理・設計審査・受入試験では、本付録の 40 項目を **付録 B（全 12 演習の解答・解説）**、**付録 C（即戦力テンプレート集）**、**付録 D（推奨技術パラメータ基準シート）**、および **付録 E（用語・攻撃手法クイックリファレンス）** と組み合わせて活用してください。
+:::{note} Practical Usage
+Combine these 40 items with **Appendix B** (solutions for all 12 exercises), **Appendix C** (templates), **Appendix D** (parameter baselines), and **Appendix E** (glossary & attack reference).
 :::

@@ -1,45 +1,39 @@
 ---
-title: 第6章 暗号設計、暗号アジリティーと耐量子暗号（PQC）移行
-description: 現代暗号を正しく使う前提（AEAD・Nonce 非再利用・KDF・CSPRNG）、HNDL と TNFL の実務的優先順位、暗号アジリティーの 4 大設計原則、「互換性のため触れない」と放置されがちな非可逆ハッシュ・固定長スキーマ・検索用インデックス・長期署名のデータ構造設計と無停止移行パターン、CBOM 3 段階サンセット・緊急切替訓練を解説する。
-lang: ja
+title: Chapter 6. Cryptography, Crypto-Agility, and Post-Quantum (PQC) Migration
+description: Modern cryptographic hygiene (AEAD, nonce uniqueness, KDF, CSPRNG), prioritizing HNDL vs. TNFL, four crypto-agility design principles including PQC algorithm diversity (ML-KEM, HQC, ML-DSA, SLH-DSA, FN-DSA, On-Ramp, NIST IR 8547), migrating "untouchable" legacy data structures (irreversible password hashes, fixed-width schemas, blind indexes, long-term signatures), and three-layer CBOM synthesis with three-stage sunsetting.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第6章 暗号設計、暗号アジリティーと耐量子暗号（PQC）移行
+# Chapter 6. Cryptography, Crypto-Agility, and Post-Quantum (PQC) Migration
 
 :::lead
-[暗号アジリティー]{.index term="暗号アジリティー" sort="あんごうあじりてぃー"}（Crypto-Agility）は「量子計算機の難解な数学を理解する」話ではありません。「**ある日突然アルゴリズムの危殆化や規格変更が起きたとき、業務コードを書き換えずに安全に暗号方式を切り替えられるソフトウェア設計**」の話です。本章では、現代暗号を誤用しない基礎前提から、[耐量子暗号]{.index term="耐量子暗号 (PQC)" sort="たいりょうしあんごう"}（[[term:pqc]]）移行で実際に踏みがちな罠、「互換性のため触れない」と放置されがちな非可逆ハッシュ・固定長スキーマ・検索用インデックス・長期署名のデータ構造設計と無停止移行パターン、そして [[term:cbom]] と型分離による「答え合わせ」の仕組みまでを丁寧に解説します。
+[Crypto-agility]{.index term="crypto-agility" sort="crypto-agility"} is not about memorizing quantum-computing math. It is about **engineering software so you can swap cryptographic algorithms safely—without rewriting business code—when primitives break or standards evolve.** This chapter covers modern symmetric hygiene, practical priorities for [post-quantum cryptography]{.index term="post-quantum cryptography (PQC)" sort="post-quantum cryptography"} ([[term:pqc]]), zero-downtime patterns for "untouchable" legacy hashes, fixed-width schemas, search indexes, and long-lived signatures, and three-layer [[term:cbom]] verification.
 :::
 
-## 6.1 事故シナリオ：「PQC 対応済み」のはずが 3 か所で破綻した電子契約基盤
+## 6.1 Incident Scenario: "PQC-Ready" on Paper, Broken in Three Places
 
-ある開発事業者が、官公庁や大企業向けの長期保管電子契約サービスを運用していました。次期 RFP に「耐量子暗号（[[term:pqc]]）への移行対応方針を有すること」という要件が加わったため、チームは半年かけて改修を行い、営業資料にも堂々と「PQC 対応済み」と記載しました。
+An enterprise e-contract platform won a contract requiring a PQC transition roadmap. After six months of engineering, the sales deck proudly read "PQC-Ready." Then a pre-launch third-party audit uncovered three structural flaws:
 
-ところが導入直前の第三者設計監査で、見過ごされていた 3 つの構造問題が次々と見つかります。
+1. **Dual-wrapped compatibility slot.** To keep old mobile clients working, each envelope stored the content encryption key (CEK) wrapped *twice*—once with hybrid post-quantum [[term:kem]], and once with standalone classical RSA-OAEP. Attackers never need to touch the hybrid slot; cracking the weaker RSA slot yields the exact same plaintext.
+2. **Hardcoded algorithm strings in 40+ places.** Years of direct library calls scattered `"RSA-OAEP"`, hash names, and OIDs across microservices, turning any swap into a coordinated rewrite.
+3. **Boolean verification API.** `verify_document(doc, sig) -> bool` collapsed cryptographic integrity and PKI trust validation into one boolean, hiding self-signed and expired test certificates even during integration testing.
 
-最初に発覚したのは、**「古いモバイルアプリを止められない」という現実的な事情から入った互換性対策**でした。新しい暗号化エンベロープではハイブリッド耐量子 [[term:kem]] を使っていましたが、旧バージョンアプリでも復号できるよう、同じエンベロープ内の別スロットに「古典単独の RSA-OAEP」でラップしたコンテンツ鍵（CEK）を並べて保存していたのです。監査人は即座に指摘しました。「攻撃者はわざわざハイブリッド側を破る必要はありません。弱い RSA 側だけを将来の量子計算機で解読すれば、まったく同じ平文が復元されます。これでは移行の意味がありません」。
+None of this stemmed from malice—only deadline pressure and backward-compatibility shortcuts that quietly erased both quantum resistance and agility.
 
-次に発覚したのは、**長年の改修で業務コード 40 か所以上に `"RSA-OAEP"` やハッシュ方式・OID の文字列が直書きされていたこと**です。過去の案件でその都度ライブラリを直接呼び出した結果、アルゴリズムを 1 つ差し替えるだけでも全マイクロサービスのコード修正と同時リリースが必要になっていました。
+## 6.2 Modern Cryptographic Hygiene: AEAD, Nonces, KDFs, and CSPRNGs
 
-そして最後は、署名検証ライブラリの API が `verify_document(doc, sig) -> bool` という単一の真偽値しか返さない設計だったことです。「暗号学的に署名が一致しているか」と「その証明書が信頼できるルート CA から発行され、失効も期限切れもしていないか」が 1 つの `bool` に潰されていたため、テスト用自己署名証明書や期限切れ証明書を紛れ込ませた結合テストですら、呼び出し側の解釈ミスを見抜けませんでした。
+Before migrating to PQC, verify your everyday classical primitives. Far more systems break from nonce reuse, unauthenticated modes, weak RNGs, or SHA-256-hashed passwords than from quantum computers.
 
-このチームは悪意を持って手抜きをしたわけではありません。「RFP 期限に間に合わせたい」「旧クライアントをすぐ切れない」「既存関数を活かしたい」という現場の事情が積み重なった結果、**肝心の耐量子性も切替可能性も失われていた**のです。
-
-## 6.2 現代暗号を正しく使う前提 — AEAD・KDF・乱数・やってはいけない設定ミス
-
-PQC や暗号アジリティーの話に進む前に、まず**今日現在使っている古典・共通鍵暗号の基礎を間違えていないか**を確認します。量子計算機が出現するはるか手前で、実装ミス（[Nonce]{.index term="Nonce (非再利用原則)" sort="nonce"} の再利用、認証なし暗号、弱い乱数、パスワードへの高速ハッシュ）によって破られるシステムの方が圧倒的に多いからです。
-
-:::{note} 基礎補足: 共通鍵・公開鍵・ハッシュ・KDF・KEM の役割分担
-**共通鍵暗号（AEAD）** は同じ鍵で高速に大量データを暗号化・改ざん検知する主役です。**公開鍵暗号・KEM** は事前に鍵を共有していない相手同士で「安全に共通鍵を受け渡す（鍵カプセル化）」か「本人署名を検証する」ために使います。**エンベロープ暗号**はこの 2 つを組み合わせ、データ本体は共通鍵（DEK）で包み、DEK だけを KMS 鍵（KEK）や KEM で包む方式です。**ハッシュ**は高速な指紋作成、**KDF** はパスワードや共有秘密から安全な鍵を導出する専用関数であり、用途を混ぜてはいけません。
+:::{note} Background Note: Roles of AEAD, Public-Key/KEM, Hash, and KDF
+**Symmetric AEAD** encrypts bulk data quickly while detecting tampering. **Public-key / KEM** establishes shared secrets or verifies signatures without pre-shared keys. **Envelope encryption** pairs both (DEK wraps data; KEK/KEM wraps DEK). **Hashes** fingerprint bytes fast; **KDFs** derive safe keys from passwords or shared secrets. Never mix these roles.
 :::
 
-### 1. 共通鍵暗号は AEAD 一択 — そして Nonce 再利用は即死
+### 1. AEAD Only — And Never Reuse a Nonce
 
-現代のアプリケーション開発でデータを暗号化するとき、原則として **[[term:aead]]（Authenticated Encryption with Associated Data）**——たとえば AES-256-GCM や ChaCha20-Poly1305 のような「暗号化」と「改ざん検知（認証タグ）」を不可分に提供する方式——を使います。かつて広く使われた ECB モード（同じ平文ブロックが同じ暗号文になりパターンが丸見えになる）や、MAC を伴わない素の CBC モード（パディングオラクル攻撃で 1 バイトずつ復号される）は、新規設計では絶対に使いません。
-
-しかも [[term:aead]] の大きな強みの 1 つが **AD（Associated Data：関連データ）** です。テナント ID や文書 ID、プロトコルバージョンを AD に含めて暗号化しておけば、攻撃者が暗号文そのものは壊さずに「テナント A の暗号文をテナント B の行へコピーして差し替える」ような文脈すり替え攻撃を仕掛けても、認証タグの検証で必ず失敗して弾かれます。次のコードのように、データ本体だけでなく「この暗号文がどこに属するか」を必ず AD として結び付けます。
+Use **[[term:aead]]** (e.g., AES-256-GCM or ChaCha20-Poly1305) combining confidentiality and integrity. Never use ECB or unauthenticated CBC in new designs. Always bind **AD (Associated Data)**—tenant ID, document ID, profile ID—so ciphertext copied between rows fails tag verification:
 
 ```rust title="good/aead_envelope.rs"
 use aes_gcm::{
@@ -47,7 +41,7 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
 };
 
-/// 暗号文を「テナント ID・文書 ID・プロファイル ID」という文脈（AD）に束縛して暗号化する
+/// Binds ciphertext to tenant, document, and profile context via Associated Data
 pub fn seal_document(
     cipher: &Aes256Gcm,
     nonce_bytes: &[u8; 12],
@@ -70,70 +64,56 @@ pub fn seal_document(
 }
 ```
 
-復号時に DB の行がすり替えられて `tenant_id` や `doc_id` が 1 文字でも異なっていれば、`decrypt` は必ず `Err` で拒否されます。これが「暗号文のコピペ攻撃」を数学的に防ぐ実務テクニックです。
+The one unbreakable [AEAD]{.index term="AEAD" sort="aead"} rule: **never reuse a [nonce]{.index term="nonce (uniqueness)" sort="nonce"} under the same key.** One collision in AES-GCM leaks plaintext XORs and authentication subkeys. On distributed replicas or restored snapshots where in-memory counters can repeat, either generate a **fresh DEK per object ([[term:envelope-encryption]])** or use a 192-bit nonce scheme (e.g., XChaCha20-Poly1305) paired with key rotation.
 
-ただし [AEAD]{.index term="AEAD" sort="aead"} にはたった 1 つ、絶対に破ってはいけない鉄則があります。**同じ鍵のもとで同じ Nonce（初期値・IV）を 2 回使ってはいけない**というルールです。たとえば AES-GCM で 1 回でも Nonce が衝突すると、平文同士の XOR だけでなく、認証タグ生成用の内部秘密鍵まで数学的に復元されてしまい、暗号の安全性が完全に崩壊します。96 ビットのランダム Nonce を大量の暗号化で使い続けると誕生日攻撃で衝突確率が効いてくるため、大容量・高頻度の処理では **鍵ごとに単調増加するカウンタ方式、あるいは十分長い Nonce を持つ方式（XChaCha20-Poly1305 等）、もしくは一定件数ごとの DEK ローテーション** を設計に組み込みます。
+### 2. Never Confuse Hashes With KDFs
 
-特に注意したいのが、コンテナのマルチレプリカ構成や DB のスナップショット復元です。ローカルメモリ上のカウンタで Nonce を発行しているサービスが、障害復旧で過去のバックアップから再起動したり、2 つのポッドが同じシードで動き始めたりすると、あっけなく Nonce が重複します。分散環境では、**「暗号化のたびに新規に生成した DEK（1 データ 1 鍵）を使う [[term:envelope-encryption]]」** か、十分な衝突耐性を持つ 192 ビット Nonce 方式を選ぶのが事故を起こさない鉄則です。
+Never hash passwords with fast SHA-256 (GPUs crack billions per second). Use memory-hard **[[term:kdf]]** functions such as [Argon2id]{.index term="Argon2id" sort="argon2id"} (or skip passwords entirely with [Passkeys]{.index term="Passkeys (WebAuthn / FIDO2)" sort="passkeys"}). Use **HKDF** with distinct `info` labels for domain separation when deriving subkeys from a high-entropy shared secret.
 
-### 2. ハッシュ関数と KDF を混同しない
+### 3. CSPRNG Only
 
-もう 1 つ現場で非常に多いのが、「パスワードを SHA-256 でハッシュして DB に保存しています」「鍵材料を SHA-256 に通して AES 鍵を作りました」という設計です。SHA-256 はファイル改ざん検知のために**高速に計算できるよう設計された**ハッシュ関数であり、人間の考えた短いパスワードにかけると、現代の GPU は 1 秒間に何十億回も総当たりを試せます。
+Generate session IDs, share tokens, reset codes, keys, and nonces exclusively from OS **[[term:csprng]]** sources (`crypto.getRandomValues()`, `crypto.randomBytes()`, Rust `getrandom`)—never `Math.random()`, timestamps, or sequential IDs.
 
-パスワードの保存には、メモリを意図的に大量消費して GPU 攻撃を遅くする **[[term:kdf]]**（[Argon2id]{.index term="Argon2id" sort="argon2id"} 等）を使います（そもそも [Passkeys]{.index term="Passkeys (WebAuthn / FIDO2)" sort="passkeys"} を使えばパスワード自体を預からずに済みます）。一方、KEM などで得た高エントロピーな共有秘密から、暗号化鍵・MAC 鍵・Nonce 種など用途別の複数鍵を切り出すときは、**HKDF** を用い、`info` パラメータに用途やプロトコル名を明示して**鍵の用途混同**（ドメイン分離漏れ）を防ぎます。
-
-### 3. 乱数は必ず OS / 基盤の CSPRNG を使う
-
-セッション ID、共有リンクのトークン、パスワードリセットコード、暗号鍵、Nonce の生成で **`Math.random()` や現在時刻、連番 ID を使うことは厳禁**です。これらは少し観測すれば将来の値や過去の値を予測できてしまいます。必ず OS が提供する **[[term:csprng]]**（Web Crypto API の `crypto.getRandomValues()`、Node.js の `crypto.randomBytes()`、Rust の `getrandom` 等）を使います。
-
-:::{note} 基礎補足: 「自作暗号」を禁止する理由と、暗号パラメータの正本
-どれほど優秀なエンジニアであっても、独自の暗号アルゴリズムや独自のパディング・プロトコルを組み合わせた「自作暗号（Roll Your Own Crypto）」は組まないのが鉄則です。暗号の安全性は「一見して解けなさそうか」ではなく、世界中の専門家が何年もかけて攻撃し抜いた結果に支えられています。具体的な推奨アルゴリズム・鍵長・TLS バージョン・サンセット期限は変化が速いため、本書には固定せず 本書の付録 D.2（推奨技術パラメータ基準シート）および各標準化団体（NIST / IETF）の最新文書を参照してください。
+:::{note} Background Note: Never Roll Your Own Crypto
+Security rests on years of public cryptanalysis, not cleverness. Keep concrete algorithm parameters, key lengths, TLS versions, and sunset dates synchronized with Appendix D.2 and current NIST / IETF publications.
 :::
 
-## 6.3 量子脅威の二類型：HNDL と TNFL の実務的優先順位
+## 6.3 Quantum Threat Priorities: HNDL vs. TNFL
 
-暗号学的に十分な規模の量子計算機（CRQC）がいつ実用化されるかについては専門家の間でも幅がありますが、**設計と移行の判断において「完成する日まで待ってよい」とは言えません**。脅威の性質に応じて、優先順位を次の 2 類型で切り分けます。
-
-| 脅威の類型 | 狙われる性質 | なぜ今すぐ動く必要があるか／実務的な対処方針 |
+| Threat Class | Property Attacked | Practical Priority |
 | --- | --- | --- |
-| **[[term:hndl]]**（Harvest Now, Decrypt Later） | **機密性**（鍵交換・長期保管データの暗号化） | 今この瞬間に通信経路で傍受したり、クラウドバックアップから盗んだりした暗号文は、将来量子計算機が実用化された時点でそのまま復号されます。**過去へ遡って暗号化し直すことは不可能**なため、機密保持期間が長いデータと TLS / E2EE の鍵交換（[[term:kem]]）を最優先でハイブリッド PQC へ移行します。 |
-| **[[term:tnfl]]**（Trust Now, Forge Later） | **真正性**（電子署名・証明書・コード署名） | 署名の偽造自体は量子計算機が出現した時点で初めて成立します。ただし、PKI・ルート CA・組込み機器・長期保存文書（CAdES / PAdES / XAdES B-LTA）はエコシステム全体の切り替えに長い年月がかかるため、タイムスタンプの更新計画、鍵ローテーション、異なる数学基盤への切替準備を計画的に進めます。 |
+| **[[term:hndl]]** (Harvest Now, Decrypt Later) | **Confidentiality** (key exchange & stored ciphertext) | Ciphertext captured *today* can be decrypted later—and cannot be retroactively re-encrypted. Prioritize hybrid PQC KEM for long-lived sensitive data and TLS 1.3 key exchange **first.** |
+| **[[term:tnfl]]** (Trust Now, Forge Later) | **Authenticity** (signatures, certificates, code signing) | Forgery only works once CRQCs arrive, *but* PKI, root CAs, embedded devices, and long-term archival formats (B-LTA) take years to migrate. Plan rotation, timestamp re-sealing, and algorithm diversity now. |
 
-実務でよく出る「うちは 3 年しかデータを保存しないから関係ないのではないか？」という問いは、実は的を射たリスク評価の出発点です。すべてのシステムを一律に急いで改修するのではなく、**「機密保持期間 ＋ 移行にかかる所要期間」が危殆化想定時期に届くか（モスカの不等式）** で優先順位を決めれば、Tier 1 の認証基盤・長期保管リレー（第 1 章の[適合ティア]{.index term="適合ティア (Conformance Tiers)" sort="てきごうてぃあ"}）から合理的に投資できます。
+Use Mosca's inequality: prioritize systems where *(data confidentiality lifetime + migration time)* threatens to overlap the CRQC horizon, starting with Tier 1 identity and long-term archives.
 
-## 6.4 暗号アジリティーの 4 大設計原則
+## 6.4 Four Principles of Crypto-Agility
 
-業務ロジックから暗号アルゴリズムの具体名を切り離し、外部プロファイルと統一抽象層を経由して運用する全体像を下図に示します。
-
-```d2 alt="業務アプリがアルゴリズム名を持たずプロファイルIDのみを統一暗号プロバイダ抽象層へ渡し、外部プロファイル定義に従ってハイブリッドPQC KEMや多数学基盤署名を選択し、検証時は署名整合性とPKI信頼判定を別型で返す暗号アジリティー構成図" caption="図 6.1 暗号アジリティー抽象アーキテクチャ（業務ロジックとアルゴリズム選定の分離）"
+```d2 alt="Crypto-agility abstraction diagram where business code references only profile IDs, an external profile registry supplies active algorithms and sunset dates, a unified crypto provider enforces key_ops and bans downgrade/dual-wrap, and signature verification returns separate SignatureIntegrity and TrustVerdict types" caption="Figure 6.1 Crypto-agility abstraction separating business logic from algorithm choice"
 direction: down
 
-app: "業務アプリ / プロトコル層\nアルゴリズム名・OID 非参照\nプロファイル ID のみ指定"
-prof: "外部プロファイル定義\n(付録 D.2 推奨基準)\n現行/次世代選定・サンセット期限" { shape: cylinder }
-provider: "統一暗号プロバイダ抽象層\n鍵用途 (key_ops) 固定\nダウングレード拒否・併存ラップ禁止"
-suite: "暗号実行モジュール\nハイブリッド耐量子 KEM\n多数学基盤署名・AEAD"
-sig_int: "署名整合性結果\nSignatureIntegrity\n(暗号学的検証のみ)"
-pki_trust: "PKI 信頼判定結果\nTrustVerdict\n(パス・失効・トラストアンカー)"
+app: "Business App / Protocol Layer\nZero algorithm names or OIDs\nProfile IDs only"
+prof: "External Profile Registry\n(Appendix D.2 baselines)\nActive/next suites & sunset dates" { shape: cylinder }
+provider: "Unified Crypto Provider\nFixed key_ops per key\nNo downgrade / no dual-wrap"
+suite: "Crypto Execution Module\nHybrid PQC KEM\nDiverse signatures & AEAD"
+sig_int: "Signature Integrity\nSignatureIntegrity\n(crypto check only)"
+pki_trust: "PKI Trust Verdict\nTrustVerdict\n(path, revocation, anchor)"
 
-app -> provider: "プロファイル ID 指定"
-prof -> provider: "設定・期限を注入"
-provider -> suite: "暗号演算委譲"
-suite -> sig_int: "改ざん有無"
-suite -> pki_trust: "発行者・信頼検証"
+app -> provider: "Pass profile ID"
+prof -> provider: "Inject suite & deadlines"
+provider -> suite: "Delegate operation"
+suite -> sig_int: "Tamper check"
+suite -> pki_trust: "Issuer / trust check"
 ```
 
-### 原則 1：暗号抽象化レイヤーとハードコード禁止
+### Principle 1: Abstract Behind Semantic Profile IDs
 
-業務コードの中に `"X25519"` や `"ML-KEM-768"`、`"RSA-OAEP"`、あるいは特定の OID や鍵長を直書きしてはいけません。アプリが扱うのはあくまで「`kem-hybrid-active`」「`sig-release-active`」といった**意味ベースのプロファイル識別子**だけです。実際のアルゴリズム選定・パラメータ・サンセット期限は、統一暗号プロバイダ層と [[term:cloud-kms]] ラッパーの背後に閉じ込めます。これにより、アルゴリズムの切り替えが「40 ファイルの grep 置換」から「外部プロファイル更新＋検証ゲート通過」へ変わります。
+Ban hardcoded `"X25519"`, `"ML-KEM-768"`, `"RSA-OAEP"`, and OIDs in business logic. Pass semantic IDs like `kem-hybrid-active` or `sig-release-active`, confining algorithm details to a unified provider and [[term:cloud-kms]] wrapper.
 
-### 原則 2：ハイブリッド優先・ダウングレード拒否・併存ラップ禁止
+### Principle 2: Hybrid (AND) — Never Dual-Wrap (OR) or Silent Downgrade
 
-移行期の重要な分水嶺が、**「ハイブリッド暗号（AND 条件）」と「併存ラップ（OR 条件）」を絶対に混同しないこと**です。
-
-- **ハイブリッド PQC（AND）**: 長年検証された古典暗号と、新しい耐量子暗号（例：[[term:x-wing]] 等）を数学的に結合し、**両方**を破らない限り共有秘密を取り出せないようにします。
-- **併存ラップ（OR）**: 同じデータの鍵（CEK）を「ハイブリッド」と「古典単独」の 2 つの封筒に分けて並べます。攻撃者は**弱い古典側だけ**を破れば済むため、全体の安全性は「弱い方」へ引き下げられます。
-
-#### Before：同一 CEK の併存ラップ（PQC 化が無意味になる）
+- **Hybrid PQC (AND)**: combines a classical primitive with a PQC primitive (e.g., [[term:x-wing]]) so attackers must break *both*.
+- **Dual-wrap (OR)**: stores the same CEK wrapped under hybrid *and* classical-only slots; attackers break only the weakest slot.
 
 ```json title="bad/envelope.json"
 {
@@ -143,8 +123,6 @@ suite -> pki_trust: "発行者・信頼検証"
   ]
 }
 ```
-
-#### After：単一ハイブリッドプロファイル固定＋ダウングレード拒否
 
 ```json title="good/envelope.json"
 {
@@ -157,24 +135,18 @@ suite -> pki_trust: "発行者・信頼検証"
 }
 ```
 
-では旧クライアントとの互換性はどう扱えばよいのでしょうか。答えは、「**1 つのエンベロープの中に弱い鎖を混ぜる」のではなく、「期限付きの別バージョンプロトコルとして分離し、移行完了日に旧バージョンを停止する**」ことです。こうすれば、新バージョンで保存されたデータは最初から 100% ハイブリッド PQC で守られ、旧データもサンセット計画に沿って段階的に再暗号化できます。また、ワイヤフォーマット上でアルゴリズム識別子を明示的にピン留めし、未知・非推奨の識別子が送られてきたときに古典方式へ黙ってフォールバックせず、必ず**フェイルクローズで拒否**します。
+Handle old clients using **time-bounded separate protocol versions** retired on a deadline—never by sneaking a weak slot into new envelopes. Reject unknown or deprecated algorithm identifiers fail-closed. Where commercial HSMs, FIPS 140-3 modules, or SDKs lag on hybrid PQC, (1) build the agility abstraction and variable-length self-describing envelopes everywhere now, and (2) apply hybrid PQC to supported TLS and Tier 1/[[term:hndl]] layers while tracking remaining gaps with expiring [[term:waiver]]s.
 
-なお現実の導入では、商用 HSM・FIPS 140-3 認証モジュール・主要言語の標準 SDK の一部はハイブリッド PQC への対応途上です。したがって現場の優先順位は、**(1) まず本章の暗号アジリティー（プロファイル ID・抽象化層・後述 6.5 節の可変長自己記述エンベロープ）を全システムに構築して差し替え可能な器を揃える**、**(2) ハイブリッド PQC は対応済みの TLS 層や Tier 1・長期保管データ（[[term:hndl]] 対象）から優先適用し、基盤未対応領域は期限付き [[term:waiver]] と移行計画で管理する**、という順序が最も現実的です。
+### Principle 3: Separate Signature Integrity From PKI Trust in Types
 
-### 原則 3：署名整合性検証と PKI 信頼検証の型レベル分離
-
-第 6.1 節の事故シナリオで見たとおり、「署名が改ざんされていないこと」と「その署名者を信じてよいこと」を単一の `bool` に押し込むと、呼び出し側や AI エージェントが検証範囲を取り違えます。
-
-#### Before：意味が混線する単一の真偽値 API
+Never return a lone `bool`:
 
 ```rust title="bad/verify.rs"
-// NG: 改ざん有無・期限切れ・失効・自己署名信頼の区別がすべて消える
+// BAD: collapses tampering, expiry, revocation, and trust anchor into one boolean
 pub fn verify_document(doc: &[u8], sig: &[u8]) -> bool {
     check_signature(doc, sig)
 }
 ```
-
-#### After：整合性と PKI 信頼判定を別型として強制
 
 ```rust title="good/verify.rs"
 pub enum SignatureIntegrity {
@@ -195,87 +167,78 @@ pub struct VerificationReport {
     pub trust: TrustVerdict,
 }
 
-/// Sans-IO 検証器: 呼び出し側が両フィールドを明示確認しないと「信頼済み」にできない
+/// Sans-IO verifier forcing callers to evaluate both integrity and trust explicitly
 pub fn verify_document(doc: &[u8], sig: &[u8], now_unix: u64) -> VerificationReport {
     let _ = (doc, sig, now_unix);
-    todo!("整合性検証と PKI パス・失効・トラストアンカー検証を独立に計算して返す")
+    todo!("Compute cryptographic integrity and PKI path/revocation/anchor trust independently")
 }
 ```
 
-この構造にすれば、公的 CA や EU [[term:lotl]] などの信頼アンカー検証が抜けたまま「検証成功」とみなすバグを、コンパイラと網羅的 `match` が構造的に弾いてくれます。
+### Principle 4: Algorithmic Diversity & Fixed `key_ops`
 
-### 原則 4：多数学基盤（Algorithmic Diversity）と鍵用途分離
+Unlike classical RSA/ECDSA, **no single PQC algorithm wins everywhere**—and more standards are coming:
 
-古典暗号の時代は「とりあえず RSA か ECDSA を使えば大半の用途を賄える」という単純な図式が成り立ちました。ところが **耐量子暗号（[[term:pqc]]）の世界には、1 種類ですべてをこなせる万能アルゴリズムは存在しません**。鍵サイズ・署名サイズ・処理速度・実装難度・依拠する数学的仮定の得手不得手がアルゴリズムごとに極端に異なるうえ、**今後も新しい標準が追加され続けます**。
-
-| アルゴリズム / 標準動向 | 数学基盤 | 得手（強み） | 不得手（制約・注意点） | 主な適用先 |
+| Algorithm / Standardization | Math Basis | Strengths | Trade-Offs / Limits | Primary Fit |
 | --- | --- | --- | --- | --- |
-| **ML-KEM（FIPS 203）** | 構造化格子 | 高速・バランス良好（鍵・暗号文 約 1 KB） | 格子仮定への集中リスク | TLS 1.3・汎用鍵交換の主力 |
-| **[HQC]{.index term="HQC (符号ベース KEM)" sort="hqc"}**（2025 年 3 月選定・標準化中） | 符号ベース | 格子と独立した数学的保険（バックアップ KEM） | ML-KEM より鍵・暗号文サイズが大きい | 格子危殆化時の切替先・高保証環境 |
-| **ML-DSA（FIPS 204）** | 構造化格子 | 署名・検証とも高速 | 署名が数 KB（約 2.4〜4.6 KB） | 汎用認証・コード署名・証明書 |
-| **SLH-DSA（FIPS 205）** | ハッシュベース（ステートレス） | ハッシュ安全性のみに依拠し信頼が極めて堅牢 | 署名が非常に大きく（約 8〜50 KB）署名生成も遅い | ルート CA・長期アーカイブ（B-LTA）・ファームウェア検証 |
-| **[FN-DSA]{.index term="FN-DSA (FIPS 206 策定中)" sort="fn-dsa"}**（Falcon 由来・FIPS 206 策定中） | NTRU 格子 | 署名が小さく帯域制約に有利 | 浮動小数点・サイドチャネル実装難度が高く、固定小数点化の見直しが継続 | DNSSEC・JWT・帯域制約経路（標準化後） |
-| **NIST 追加署名 On-Ramp**（2026 年 5 月 第 3 ラウンド 9 候補） | 多変数・同種写像・MPC-in-the-Head 等 | 非格子や超小型署名の開拓（MAYO / UOV / SQIsign / FAEST 等） | 複数年の安全性評価途上（実運用標準はまだ先） | 将来の追加選択肢（標準が増え続ける前提） |
+| **ML-KEM (FIPS 203)** | Structured lattice | Fast, balanced (~1 KB key/ciphertext) | Lattice concentration risk | TLS 1.3 & general key exchange |
+| **[HQC]{.index term="HQC (code-based KEM)" sort="hqc"}** (selected Mar 2025; standardizing) | Code-based | Independent backup KEM to lattices | Larger keys/ciphertexts than ML-KEM | Lattice fallback & high assurance |
+| **ML-DSA (FIPS 204)** | Structured lattice | Fast sign & verify | Multi-KB signatures (~2.4–4.6 KB) | General auth, code signing, certs |
+| **SLH-DSA (FIPS 205)** | Stateless hash-based | Minimal hash-only trust assumption | Very large signatures (~8–50 KB), slower sign | Root CAs, B-LTA archives, firmware |
+| **[FN-DSA]{.index term="FN-DSA (draft FIPS 206)" sort="fn-dsa"}** (Falcon; drafting FIPS 206) | NTRU lattice | Compact signatures for tight bandwidth | Hard floating-point/side-channel impl; fixed-point work ongoing | DNSSEC, JWT, bandwidth-limited links |
+| **NIST Additional Signatures On-Ramp** (Round 3, 9 candidates, May 2026) | Multivariate, isogeny, MPC-in-the-Head, etc. | Non-lattice diversity & tiny signatures (MAYO/UOV/SQIsign/FAEST) | Years of evaluation remain | Future additions (expect ongoing growth) |
 
-さらに **[NIST IR 8547]{.index term="NIST IR 8547 (古典暗号廃止ロードマップ)" sort="nist ir 8547"}**（2026 年 10 月確定）では、古典的な公開鍵暗号（RSA / ECDSA / EdDSA）を 2030 年に非推奨、2035 年に禁止するロードマップが示されました。ここで肝に銘じるべきは、**「ML-KEM / ML-DSA へ 1 回だけ移行して終わりではない」** という現実です。用途ごとに適切なアルゴリズムを使い分け、将来 HQC や FN-DSA、追加署名標準が確定した際にもプロトコルや DB スキーマを壊さず差し替えられるよう、可変長・自己記述フォーマットを永続的な設計前提として維持します。同時に、1 つの鍵を「暗号化にも署名にも鍵ラップにも使う」と暗号学的な相互干渉や誤用事故の原因になるため、**`key_ops`（鍵用途）を鍵ごとに厳格に固定**します。
+**[NIST IR 8547]{.index term="NIST IR 8547 (classical deprecation roadmap)" sort="nist ir 8547"}** (finalized Oct 2026) deprecates classical public-key crypto (RSA/ECDSA/EdDSA) in 2030 and disallows it in 2035. Treat PQC migration **not as a one-time jump to ML-KEM/ML-DSA, but as permanent readiness for evolving, purpose-matched suites.** Always lock `key_ops` per key so signing and encryption keys never cross roles.
 
-## 6.5 「互換性のため触れない」を打破する — 非可逆ハッシュ・固定長スキーマ・長期データの暗号アジリティー
+## 6.5 Breaking the "Untouchable for Compatibility" Barrier on Legacy Data
 
-暗号の現場で最も根深い負債は、実は「新しい PQC をどう導入するか」ではなく、**長年「後方互換性のため触れない」と放置されてきたレガシーなデータ構造**にあります。古い MD5 や SHA-1 で保存されたパスワードハッシュ、64 バイト固定長で定義された署名カラム、検索の都合で裸の SHA-256 に縛られた API キー、すでに署名者が退社して再署名できない長期保管の契約書や監査ログチェーン——これらは業務コードからアルゴリズム名を抜くだけでは解決しません。本章のここからは、こうした「触れない」と思い込まれがちな 4 領域を **データ構造の工夫で安全に切り替え可能にする実践パターン** を解説します。
+The nastiest crypto debt hides in data structures teams fear touching: MD5/SHA-1 password hashes, `CHAR(64)` signature columns, bare SHA-256 search keys, and un-re-signable archived contracts.
 
-### 1. 非可逆パスワードハッシュの無停止移行：オフライン二重ラップ＋ログイン時レイジー昇格
+### 1. Zero-Downtime Migration of Irreversible Password Hashes
 
-レガシーシステムで最もよく聞く言い訳が、「パスワードは MD5 / SHA-1 で非可逆ハッシュ化されていて平文が分からないから、全ユーザーに強制リセットさせない限り移行できない」というものです。ところが現実には、強制リセットを実施せず「次回ログインしたユーザーから順番に Argon2id へ変換する」だけの素朴な[レイジー昇格]{.index term="レイジー昇格" sort="れいじーしょうかく"}では、**休眠アカウントや年 1 回しかログインしない利用者（実務では全体の 40〜70% に達することも珍しくありません）の旧ハッシュが何年も DB に生で残り続けます**。1 度の [SQL インジェクション]{.index term="SQL インジェクション (SQLi)" sort="sql injection"}やバックアップ流出で、その休眠層が総当たり攻撃の餌食になるのです。
+Simple [lazy upgrades]{.index term="lazy upgrade" sort="lazy upgrade"} leave **40–70% of dormant accounts sitting on raw MD5/SHA-1 indefinitely.** Break the deadlock with a **three-stage migration** on self-describing variable-length `TEXT` columns:
 
-この膠着状態を破る王道が、**自己記述フォーマットへの移行** と **3 段階の無停止移行（オフライン二重ラップ → ログイン時昇格 → 休眠サンセット）** です。
-
-```d2 alt="旧SHA-1固定長ハッシュをまず可変長自己記述フォーマットへ移し、全行へオフラインでArgon2id二重ラップとKMS Pepperを適用して生ハッシュを即座に消滅させ、ログイン成功時に平文から直接純粋なArgon2idへ昇格し、最後に休眠アカウントを期限付きリセットでサンセットして旧検証コードを削除する3段階移行図" caption="図 6.2 非可逆パスワードハッシュの 3 段階無停止移行（オフライン二重ラップ → ログイン時昇格 → 休眠サンセット）"
+```d2 alt="Three-stage password hash migration: raw SHA-1 CHAR(40) wrapped offline in Argon2id(sha1) with KMS pepper eliminating raw hashes immediately, transparent login-time upgrade to pure v2:argon2id, and dormant-account sunset with forced reset and legacy branch deletion" caption="Figure 6.2 Three-stage zero-downtime migration of irreversible password hashes"
 direction: down
 
-s0: "現状: 旧ハッシュ\nCHAR(40) 生 SHA-1\n休眠層が露出継続"
-s1: "段階 A: オフライン二重ラップ\nTEXT 自己記述形式へ変換\n全行 Argon2id(sha1) + Pepper"
-s2: "段階 B: ログイン時レイジー昇格\n検証成功時に平文から直接\nv2:argon2id へ原子的更新"
-s3: "段階 C: 休眠サンセット\n移行期限後は再設定 / Passkey 必須\n旧 SHA-1 検証コードを削除"
+s0: "Before: Legacy Hash\nCHAR(40) raw SHA-1\nDormant accounts exposed"
+s1: "Stage A: Offline Double-Wrap\nVariable TEXT self-describing\nArgon2id(sha1) + KMS pepper"
+s2: "Stage B: Lazy Upgrade on Login\nVerify, then atomically rewrite\nas pure v2:argon2id"
+s3: "Stage C: Dormant Sunset\nReset / Passkey after deadline\nDelete legacy SHA-1 branch"
 
-s0 -> s1: "全行一括変換\n（平文不要）"
-s1 -> s2: "通常ログイン時\n（ユーザー無影響）"
-s2 -> s3: "期限到達後\n（例: 12〜18か月）"
+s0 -> s1: "Batch convert\n(no plaintext needed)"
+s1 -> s2: "Normal login\n(zero user impact)"
+s2 -> s3: "Deadline reached\n(e.g., 12–18 months)"
 ```
 
-1. **自己記述・可変長フォーマットへの移行**: `CHAR(40)` や `CHAR(64)` のような固定長カラムに生ダイジェストだけを詰める設計をやめ、可変長 `TEXT` カラムにバージョンとアルゴリズム・コストパラメータを自己記述する形式（PHC 文字列 `$argon2id$v=19$m=65536,t=3,p=1$...` や、二重ラップ識別子 `v1:argon2id_over_sha1$...`）を採用します。これで「どの行がどの世代のハッシュか」を行単位で厳密に区別できます。
-2. **段階 A — 全行オフライン一括再ハッシュラップ（Offline Re-hash Wrapping）**: 平文パスワードを知らなくても、既存の SHA-1 文字列を入力として `Argon2id(salt_new, legacy_sha1_hex)` を計算すれば、**アクティブ・休眠を問わず全行を一気に重い KDF で包み直せます**。さらに [[term:cloud-kms]] 管理の **Pepper**（サーバ秘密鍵）による [[term:aead]] エンベロープで外層を包んでおけば、万一 DB ダンプだけが流出しても、KMS 権限を持たない攻撃者はオフライン総当たりすらできません。これにより「段階 A 完了時点で、生 SHA-1 はストレージから 100% 消滅」します。
-3. **段階 B — ログイン時の透明なレイジー昇格（Transparent Lazy Upgrade）**: ユーザーがログインし、レコードが `v1:argon2id_over_sha1` だった場合だけ、入力パスワードから旧 SHA-1 を算出したうえで `Argon2id` の定数時間検証を行います。一致したら、同じトランザクションで入力平文から直接 `v2:argon2id`（純粋な現行 [[term:kdf]]）を再計算して DB を原子的に上書きし、あわせて Passkeys 登録へ誘導します。
-4. **段階 C — 休眠アカウントのサンセットと旧検証コードの完全削除**: 二重ラップがあれば移行期間中の耐性は大幅に高まりますが、コードベースに旧 SHA-1 計算経路が永久に残ると保守負債と誤用リスクが消えません。移行期限（例：12〜18 か月）を定め、期限後も `v1` のまま残っている[休眠アカウント]{.index term="休眠アカウントのサンセット" sort="きゅうみんあかうんと"}は本人確認付きパスワード再設定または Passkey 再登録へ切り替え、**旧 SHA-1 分岐コードをリポジトリから完全に削除**します。
-
-#### Before：固定長・無バージョン・平文比較の旧検証コード
+1. **Stage A — Offline re-hash wrapping**: compute `Argon2id(new_salt, legacy_sha1_hex)` across *every* row without needing plaintext, wrapped in a [[term:cloud-kms]] **pepper** [[term:aead]] envelope. Raw SHA-1 disappears immediately—even for dormant users.
+2. **Stage B — Transparent login-time upgrade**: on valid login, compute pure `v2:argon2id` from the plaintext password and overwrite atomically (nudging Passkey enrollment).
+3. **Stage C — Dormant sunset**: after 12–18 months, require reset/Passkey for remaining `v1` accounts and **delete the legacy SHA-1 code path completely.**
 
 ```ts title="bad/legacy_password_check.ts"
 import { createHash } from "node:crypto";
 
-// NG: どのハッシュ世代か識別できず、定数時間比較も移行経路もない
+// BAD: unversioned, non-constant-time, no migration path
 export function verifyPassword(inputPassword: string, storedHex: string): boolean {
   const digest = createHash("sha1").update(inputPassword, "utf8").digest("hex");
   return digest === storedHex;
 }
 ```
 
-#### After：自己記述バージョン判定・二重ラップ検証・透明昇格・未知方式のフェイルクローズ
-
 ```ts title="good/agile_password_verifier.ts"
 import { createHash } from "node:crypto";
 
 export interface Argon2Service {
-  hash(secret: string): Promise<string>; // PHC 形式 "$argon2id$..." を返す
-  verify(phcHash: string, secret: string): Promise<boolean>; // 内部で定数時間比較
+  hash(secret: string): Promise<string>; // Returns PHC string "$argon2id$..."
+  verify(phcHash: string, secret: string): Promise<boolean>; // Constant-time internally
 }
 
 export interface VerifyOutcome {
   ok: boolean;
-  upgradedRecord?: string; // 存在する場合、呼び出し側が原子的に DB 更新
-  requireReset?: boolean;  // 休眠サンセット対象または廃止済み方式
+  upgradedRecord?: string;
+  requireReset?: boolean;
 }
 
-/** 段階 A 済みの v1 ラップと現行 v2 を安全に検証し、成功時は v2 へ昇格 */
+/** Safely verifies Stage-A v1 wraps and current v2 records, upgrading atomically on login */
 export async function verifyAndUpgradePassword(
   inputPassword: string,
   storedRecord: string,
@@ -284,150 +247,116 @@ export async function verifyAndUpgradePassword(
 ): Promise<VerifyOutcome> {
   if (storedRecord.startsWith("v2:argon2id$")) {
     const phc = storedRecord.slice("v2:argon2id$".length);
-    const ok = await kdf.verify(phc, inputPassword);
-    return { ok };
+    return { ok: await kdf.verify(phc, inputPassword) };
   }
 
   if (storedRecord.startsWith("v1:argon2id_over_sha1$")) {
     if (legacySunsetReached) {
-      // 段階 C: 期限到達後は旧検証経路を使わず再設定 / Passkey へ誘導
       return { ok: false, requireReset: true };
     }
     const phc = storedRecord.slice("v1:argon2id_over_sha1$".length);
     const legacyDigest = createHash("sha1").update(inputPassword, "utf8").digest("hex");
-    const ok = await kdf.verify(phc, legacyDigest);
-    if (!ok) {
+    if (!(await kdf.verify(phc, legacyDigest))) {
       return { ok: false };
     }
-    // 段階 B: 平文が手元にある瞬間に純粋な v2:argon2id へ透明昇格
     const newPhc = await kdf.hash(inputPassword);
     return { ok: true, upgradedRecord: `v2:argon2id$${newPhc}` };
   }
 
-  // 未登録・生の旧ハッシュ等は例外なくフェイルクローズ
+  // Unknown or raw legacy formats always fail closed
   return { ok: false, requireReset: true };
 }
 ```
 
-### 2. 固定長スキーマ・プロトコルの罠を脱する：自己記述・可変長エンベロープ
+### 2. Escaping Fixed-Width Schemas & Wire Formats
 
-暗号移行をもう 1 つ強力に阻害するのが、**DB スキーマや通信プロトコルに焼き付いた固定長前提**です。「SHA-256 だから `CHAR(64)`」「Ed25519 署名だから `BINARY(64)`」「公開鍵は 32 バイト固定長ヘッダ」といった設計は、アルゴリズムを切り替えた瞬間にデータ移行とバイナリ互換性破壊を引き起こします。特に耐量子暗号（[[term:pqc]]）では、下表のとおり桁違いのサイズ増大が発生します。
+Fixed columns (`CHAR(40)`, `CHAR(64)`, `BINARY(64)`) explode when PQC sizes arrive:
 
-| 用途 | 従来の方式と代表サイズ | 現行・次世代（PQC 含む）と代表サイズ | 固定長設計が招く障害 |
+| Artifact | Classical Size | Modern / PQC Size | Failure Mode |
 | --- | --- | --- | --- |
-| **パスワードハッシュ** | SHA-1: 20 B（hex 40 文字） | Argon2id PHC 文字列: 約 100〜160 B | `CHAR(40)` / `CHAR(64)` に入らず移行不能 |
-| **ダイジェスト** | SHA-256: 32 B（hex 64 文字） | SHA-384: 48 B（hex 96 文字） | 固定長カラム・固定オフセット解析が破損 |
-| **[[term:kem]] 公開鍵 / 暗号文** | X25519: 各 32 B | [[term:x-wing]]: 1,216 B / 1,120 B | 固定長バイナリ電文や DB 制約を超過 |
-| **電子署名** | Ed25519: 64 B | ML-DSA-65: 3,309 B / SLH-DSA: 7,856 B+ | `BINARY(64)`・HTTP ヘッダ・JWT Cookie 上限超過 |
+| Password hash | SHA-1: 20 B (40 hex) | Argon2id PHC: ~100–160 B | Overflows `CHAR(40)`/`CHAR(64)` |
+| Digest | SHA-256: 32 B (64 hex) | SHA-384: 48 B (96 hex) | Breaks fixed offsets/columns |
+| [[term:kem]] key / ciphertext | X25519: 32 B each | [[term:x-wing]]: 1,216 B / 1,120 B | Breaks fixed binary frames |
+| Signature | Ed25519: 64 B | ML-DSA-65: 3,309 B / SLH-DSA: 7,856 B+ | Overflows `BINARY(64)`, cookies, headers |
 
-解決策は極めて明快です。暗号成果物を格納するスキーマ・ワイヤ形式では、**固定長カラムや暗黙のバイトオフセットを全面廃止し、上限付きの可変長型（`TEXT` / `BYTEA` / `BLOB`）と自己記述エンベロープ**を採用します。たとえば `{ "v": 2, "profile_id": "aead-doc-active", "kid": "kek-2027-q1", "nonce": "...", "ct": "..." }` のようにバージョン・プロファイル ID・鍵 ID・ペイロードを明示的に分離して CBOR や JSON で保持すれば、暗号方式も鍵長もアプリケーション層で安全に切り替えられます。また、4 KB 制限のある Cookie や URL・QR コードのような **サイズ制約の強い経路には巨大な署名や鍵を直接載せず、不透明な参照 ID やハッシュポインタだけを運ぶ設計**（[[term:bff]] 等）にします。
+Store cryptographic artifacts in **bounded variable-length columns (`TEXT`/`BYTEA`/`BLOB`) using self-describing envelopes** (`{ "v": 2, "profile_id": "...", "kid": "...", "nonce": "...", "ct": "..." }`). On size-constrained transports (4 KB cookies, URLs, QR codes), pass only opaque references (e.g., [[term:bff]] session IDs).
 
-### 3. 検索用ハッシュ・API キー・ブラインドインデックスの無停止切替
+### 3. Search Hashes, API Keys, and Blind Indexes
 
-「暗号化やハッシュ自体は変えたいが、`WHERE api_key_hash = ?` や `WHERE email_index = ?` の完全一致検索が壊れるからアルゴリズムを変えられない」という相談も実務では定番です。決定的ハッシュをそのまま主検索キーにしていると、ハッシュ方式を変えた瞬間に既存データと照合できなくなるからです。
+- **API keys / webhook tokens**: format as `sk_live_<key_id>_<secret>`. Index/lookup by the non-secret public `key_id`, and verify `<secret>` via self-describing variable-length hashes/KDFs.
+- **Versioned [[term:blind-index]]**: store `(alg_v, kid, tag)` instead of a bare digest. Dual-write `v1` + `v2`, backfill `v2` from [[term:aead]]-encrypted originals, flip reads to `v2`, then drop `v1` and old key `k1`.
 
-これには次の 2 つのデータ構造パターンが有効です。
+### 4. Un-Re-Signable Archives & Audit Logs: Outer Re-Sealing
 
-1. **公開プレフィックス＋自己記述検証（API キー／Webhook トークン）**: トークンを `sk_live_<key_id>_<secret>` のように構造化し、DB インデックスと検索（`WHERE key_id = ?`）には秘密情報を含まない公開 `key_id` だけを使います。実際の秘密部 `<secret>` の照合には自己記述・可変長ハッシュ（または Argon2id / バージョン付き HMAC）を用いれば、検索性能を保ったままオフライン再ハッシュラップやアルゴリズム刷新が自在に行えます。
-2. **バージョン付き [[term:blind-index]] とデュアルライト／デュアルルックアップ窓**: 暗号化済み個人情報（メールアドレス等）を完全一致検索するために HMAC 等の[ブラインドインデックス]{.index term="ブラインドインデックス" sort="ぶらいんどいんでっくす"}を使う場合は、単独カラムへ裸のタグを置くのではなく **`(alg_v, kid, tag)` のバージョン付き構造**（別テーブルまたは複数インデックス列）として持ちます。移行時は **(a)** 新規・更新データに `v1` と `v2` を両方書き込むデュアルライトを開始し、**(b)** バックグラウンドジョブで [[term:aead]] 暗号化済みの原本を復号して全行分の `v2` インデックスを埋め戻し（Backfill）、**(c)** 検索クエリを `v2` のみに切り替え、**(d)** 最後に `v1` 列と旧鍵 `k1` を破棄します。
+For historical signed contracts or immutable audit-log chains that cannot be re-signed, apply **outer re-sealing and archive timestamps (RFC 4998 ERS / ETSI CAdES·PAdES·XAdES B-LTA)**: preserve the original bytes, old signature, certificates, and OCSP/CRL evidence completely untouched inside, and seal their Merkle root externally with a stronger hash plus a PQC archive timestamp ([ML-DSA]{.index term="ML-DSA (FIPS 204)" sort="ml-dsa"} / [SLH-DSA]{.index term="SLH-DSA (FIPS 205)" sort="slh-dsa"}) *before* the inner primitive weakens.
 
-### 4. 再署名できない長期データ・監査ログ：アーカイブタイムスタンプと外層再封印（Re-sealing）
-
-最後に、**「そもそも原本を書き換えたり再署名したりできない」** 領域——たとえば過去に取引先が電子署名した契約書 PDF や、法務・監査要件で改ざん不能に保持しているハッシュチェーン型の監査ログ——はどうすれば暗号アジリティーを確保できるでしょうか。元の署名者の秘密鍵はすでに失効・破棄されていたり、相手企業へ再署名を依頼できなかったりするため、暗号文やパスワードのような上書き移行はできません。
-
-ここで使うのが、**外層再封印（Re-sealing）とアーカイブタイムスタンプ（IETF RFC 4998 ERS / ETSI CAdES・PAdES・XAdES B-LTA）** です。元の文書・旧アルゴリズムの署名値・証明書・失効確認証跡（OCSP/CRL）を **1 バイトも改変せず内側に保存**したまま、旧アルゴリズム（例：SHA-256 や RSA-2048）が危殆化する**前**の時点で、より強固な外層ハッシュ（SHA-384 / SHA3-256 等）で束ねた Merkle ツリー・ルートを計算し、最新の耐量子署名付きアーカイブタイムスタンプ（[ML-DSA]{.index term="ML-DSA (FIPS 204)" sort="ml-dsa"} / [SLH-DSA]{.index term="SLH-DSA (FIPS 205)" sort="slh-dsa"}）で外側から再封印します。
-
-この構造により、数十年後の検証者は「今日時点では旧 SHA-256 や RSA は弱くなっているが、**それが危殆化する前にこの文書と正当な署名が確実に存在し、以後 1 ビットも改ざんされていない**」ことを暗号学的に証明できます。単一の巨大な監査ログチェーンでも、一定期間ごとに新ハッシュ＋耐量子署名による外部アンカー（チェックポイント）を積む設計にしておけば、過去ログを書き換えずに長期の真正性を維持できます。
-
-| 「互換性のため触れない」領域 | 移行を阻む典型的な構造 | 暗号アジリティーを確保するデータ構造 | 無停止移行の王道パターン |
+| "Untouchable" Area | Blocking Structure | Agile Structure | Zero-Downtime Pattern |
 | --- | --- | --- | --- |
-| **非可逆パスワードハッシュ** | `CHAR(40)` 生 MD5/SHA-1・休眠層放置 | 可変長 `TEXT`＋自己記述バージョン（`v1:argon2id_over_sha1` 等） | オフライン二重ラップ＋Pepper → ログイン時昇格 → 休眠サンセット |
-| **固定長カラム・電文** | `CHAR(64)`・`BINARY(64)`・Cookie 直載せ | 上限付き可変長 `BYTEA`/`TEXT`＋自己記述エンベロープ | 参照 ID 分離（BFF）＋バージョン別プロトコル切替 |
-| **検索用ハッシュ・索引** | 裸ダイジェストの直接 `WHERE` 検索 | 公開 `key_id` プレフィックス／`(alg_v, kid, tag)` | デュアルライト＋バックフィル＋読取切替＋旧鍵破棄 |
-| **長期署名・監査ログ** | 再署名不可の原本・旧ハッシュチェーン | 内層原本＋証跡バンドル＋Merkle ルート | RFC 4998 / B-LTA 外層再封印・定期 PQC アンカー |
+| Irreversible password hashes | `CHAR(40)` raw MD5/SHA-1 | Variable `TEXT` self-describing | Offline double-wrap + pepper → login upgrade → sunset |
+| Fixed-width columns/frames | `CHAR(64)`, `BINARY(64)`, cookies | Bounded `BYTEA`/`TEXT` envelope | Reference IDs (BFF) + versioned protocol swap |
+| Search hashes / indexes | Bare digest in `WHERE` | Public `key_id` / `(alg_v, kid, tag)` | Dual-write → backfill → read flip → drop old |
+| Long-lived signatures / logs | Un-re-signable bytes | Inner bundle + Merkle root | RFC 4998 / B-LTA outer re-sealing & PQC anchors |
 
-## 6.6 ゼロダウンタイム移行、CBOM 3 段階サンセットと緊急切替訓練
+## 6.6 Zero-Downtime Rollout, Three-Stage CBOM Sunset, and Drills
 
-暗号の移行を「サービスを夜間全停止して一斉に書き換える大手術」にしないためには、**新旧デュアル検証ウィンドウ**と **CycloneDX 1.6 [[term:cbom]] による継続的な台帳管理**を組み合わせます。
-
-```d2 alt="鍵生成と用途固定から現行プロファイル運用、新規生成は新プロファイルのみで検証側が新旧を受け入れるゼロダウンタイム移行を経て、CBOMドリフトゲート連動の3段階サンセット（警告・CI新規遮断・実行拒否と鍵廃棄）へ進み、緊急切替訓練が切替時間を実測するライフサイクル図" caption="図 6.3 ゼロダウンタイムローテーションと CBOM 3 段階サンセット"
+```d2 alt="Crypto lifecycle from key generation with fixed key_ops through active profile tracked by CycloneDX 1.6 CBOM, zero-downtime dual-verify migration, three-stage sunsetting (warn, block new, deny and shred), and periodic crypto-agility drills" caption="Figure 6.3 Zero-downtime rotation and three-stage CBOM sunset"
 direction: down
 
-k1: "1. 生成・用途固定\nKMS / HSM 内部生成・key_ops 固定"
-k2: "2. 現行プロファイル運用\nCBOM 台帳登録済・単一現行鍵で生成"
-cbom: "CycloneDX 1.6 CBOM 台帳\nCI ドリフト検知で未登録暗号を遮断" { shape: cylinder }
-k3: "3. ゼロダウンタイム移行\n新規生成＝新プロファイルのみ\n検証側＝新旧デュアル受入"
-k4: "4. 3 段階サンセット\n①警告 → ②CI 新規遮断\n③実行拒否・鍵破棄証跡"
-drill: "緊急切替訓練（年次 / 半期）\n再暗号化・再署名時間を実測"
+k1: "1. Generate & Lock key_ops\nInside KMS / HSM"
+k2: "2. Active Profile Operation\nRegistered in CBOM"
+cbom: "CycloneDX 1.6 CBOM\nCI drift gate blocks unregistered crypto" { shape: cylinder }
+k3: "3. Zero-Downtime Migration\nGenerate = new profile only\nVerify = dual-accept old & new"
+k4: "4. Three-Stage Sunset\n1) Warn  2) Block New in CI\n3) Runtime Deny & Shred Evidence"
+drill: "Crypto-Agility Drill\n(Annual / Semi-Annual)\nMeasure real swap time"
 
 k1 -> k2 -> k3 -> k4
-cbom -> k2: "利用箇所を可視化"
-cbom -> k4: "移行期限を追跡"
-drill -> k3: "手順と所要時間を検証"
+cbom -> k2: "Inventory usage"
+cbom -> k4: "Track deadlines"
+drill -> k3: "Validate runbook"
 ```
 
-### CBOM 3 段階サンセットの具体的な運用設計
-
-「古い暗号を来月までに全部消してください」と号令をかけても、稼働中の本番システムでは必ず業務影響が出ます。現実的な移行は、CycloneDX 1.6 [[term:cbom]] の台帳と連動した **3 段階サンセット** で段階的に締め上げます。
-
-| 段階 | 状態 | 暗号演算の挙動 | CI 検証器の挙動 |
+| Stage | Status | Runtime Behavior | CI Verifier Behavior |
 | --- | --- | --- | --- |
-| **段階 1：非推奨警告（Warn）** | 移行開始〜計画期間 | 新規・既存とも動作可（ただし利用メトリクスを計数） | 新規利用を警告出力。`target-migration-date` を CBOM に登録 |
-| **段階 2：新規生成遮断（Block New）** | 移行後半 | **新規暗号化・新規署名は新プロファイルのみ**。検証・復号のみ旧方式を受け入れる | PR で旧プロファイル参照や未登録暗号が増えたら **CI を赤くしてマージ阻止** |
-| **段階 3：完全廃止（Deny & Shred）** | サンセット期限到達 | 実行時にも旧識別子をフェイルクローズで拒否（残存データは再暗号化完了後） | 例外がない限り CI・実行時ともに遮断。旧鍵を KMS/HSM で破棄し証跡記録 |
+| **Stage 1: Warn** | Migration kickoff | Old & new both allowed (usage metered) | Warn on new usage; record `target-migration-date` |
+| **Stage 2: Block New** | Late migration | **New writes = new profile only**; reads accept old & new | Fail PRs adding deprecated or unregistered crypto |
+| **Stage 3: Deny & Shred** | Sunset reached | Reject old IDs fail-closed (after re-encryption completes) | Block in CI & runtime; destroy old key with audit trail |
 
-### CBOM の正しい作り方と「ソースコード静的スキャンだけ」の盲点
+### Building Accurate CBOMs — Why Source Scanning Alone Fails
 
-[[term:cbom]] の導入現場で最も起きやすい失敗が、**「アプリケーションのソースコードに静的スキャナを 1 回かけただけで、暗号台帳が網羅できたと思い込む」** アンチパターンです。現実のシステムでは、重要な暗号処理の多くがアプリソースの外側に隠れており、次の 4 領域はソースコードスキャンを簡単に素通りします。
+A frequent **[[term:cbom]] anti-pattern** is running a single static source scanner and declaring victory. Four massive crypto layers sit *outside* application source: (1) dynamically linked OS libraries (OpenSSL/BoringSSL/system TLS policies), (2) transitive native FFI/feature-flagged dependencies, (3) infrastructure configs (ALB/Nginx/Envoy ciphers, Cloud KMS/HSM keys, IdP JWT algorithms), and (4) runtime negotiated cipher suites. Build your CycloneDX 1.6 CBOM via **three-layer synthesis**: **(1) build-time source & dependency analysis + (2) IaC/proxy/KMS config inspection + (3) runtime TLS/cert scanning ([[term:asm-cspm]])** (see also Chapter 8.5 for SBOM/CBOM anti-patterns).
 
-1. **動的リンクされた OS 暗号ライブラリとシステムポリシー**: コンテナやホスト OS 内の OpenSSL / BoringSSL / libgcrypt や FIPS モード・システム TLS ポリシーは、アプリのコード検索には出てきません。
-2. **推移的依存の奥にあるネイティブ実装**: C/C++/Rust FFI やコンパイル時 feature フラグで切り替わる暗号実装は、単純な文字列・AST スキャンでは見落とされます。
-3. **インフラ・外部マネージド設定層**: ALB / Nginx / Envoy の TLS 暗号スイート、クラウド KMS / HSM（PKCS#11）の鍵種別、外部 IdP の JWT 署名アルゴリズムは業務コードの外にあります。
-4. **実行時の動的ネゴシエーション**: 実際に使われる暗号スイートや証明書アルゴリズムは、設定と対向クライアントの交渉によって実行時に初めて確定します。
+### Three Common Practical Questions
 
-したがって、信頼できる CycloneDX 1.6 [[term:cbom]] を作るには、**(1) ソース＋依存グラフのビルド時解析**、**(2) IaC・リバースプロキシ・KMS / HSM 設定の静的検査**、**(3) 実行時 TLS・証明書スキャン（[[term:asm-cspm]]）** の **3 層合成** で台帳を組み立て、CI ドリフトゲートへ接続します（[[term:sbom]] も含めた運用上のアンチパターンは第 8 章 8.5 節で整理します）。
+1. **Will larger PQC keys/signatures hurt performance?** For typical web APIs and document signing, [ML-KEM]{.index term="ML-KEM (FIPS 203)" sort="ml-kem"} (~1 KB) and ML-DSA (a few KB) fit comfortably within TLS 1.3 and TCP initial windows. Isolate constrained surfaces (cookies, QR codes, IoT) via opaque reference IDs instead of skipping PQC globally.
+2. **What if our HSM/KMS lacks PQC support today?** Abstract via profile IDs, inventory everything in CBOM, enable hybrid TLS 1.3 first, and track remaining HSM gaps via expiring [[term:waiver]]s so swapping is painless once vendors ship support.
+3. **Will re-encrypting existing data require downtime or huge bills?** Use **lazy re-encryption on read** for hot data and low-priority background jobs for cold data over self-describing [[term:aead]] envelopes.
 
-### 実務で必ず聞かれる 3 つの疑問と現実的な答え
+### Blocking Legacy Crypto AI Loves to Emit
 
-**疑問 1：ハイブリッド PQC にすると鍵や署名のサイズが大きくなって性能や通信に影響しないか？**
-たしかに古典楕円曲線暗号（数十バイト）と比べると、[ML-KEM]{.index term="ML-KEM (FIPS 203)" sort="ml-kem"} の公開鍵・暗号文は約 1 KB 前後、ML-DSA の署名は数 KB 規模になります。しかし現代の Web API やクラウド間通信、数 MB の文書署名においては、TCP 初期ウィンドウや TLS 1.3 の範囲内で十分収まるケースが大半です。問題になりやすいのは、Cookie や URL クエリ、QR コード、極めて帯域の狭い IoT 機器、あるいは 1 つの証明書チェーンに複数署名を積む場合です。実測ベンチマークを取り、「サイズ制約のある箇所だけ別設計（不透明セッション ID 参照や [BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} 終端）にする」のが正解であり、それを理由にシステム全体の PQC 化を見送る必要はありません。
-
-**疑問 2：既存の HSM やクラウド KMS がまだ PQC アルゴリズムに未対応だったら？**
-この状況は過渡期にはごく一般的です。だからこそ第 6.4 節の「統一暗号プロバイダ層」が効きます。今すぐ HSM を全交換できなくても、(1) **業務コードから具体アルゴリズム名を追い出してプロファイル ID 経由にする**、(2) **[[term:cbom]] 台帳で全利用箇所を把握する**、(3) **外部通信（TLS 1.3 ハイブリッド KEM）のように対応が済んでいる層から先行適用する**、(4) **長期保管データで既存基盤が対応する範囲を先にハイブリッド化する**、という 4 手を打つだけで、クラウド事業者の HSM 対応完了と同時にスムーズに切り替えられます。
-
-**疑問 3：既存データをすべて再暗号化するとダウンタイムや巨額コストがかからないか？**
-一括バッチで全件を同時に書き換える必要はありません。第 6.5 節で見た自己記述 [[term:aead]] エンベロープ（`{ v, profile_id, kid, nonce, ct }`）を前提に、**Lazy Re-encryption（アクセス時再暗号化）** とバックグラウンドの低優先度ジョブを組み合わせます。読み取り時に旧プロファイルで復号されたデータだけを、同じトランザクションや非同期キューで新プロファイルへ静かに書き戻し、一定期間アクセスされないコールドデータだけを夜間バッチで段階処理すれば、サービス無停止かつ平坦な負荷で移行を終えられます。
-
-### AI が生成しがちな「古い暗号コード」を検証器で止める
-
-LLM の学習データには、RSA-2048、SHA-1、AES-CBC、ECB、`Math.random()` を使った古い暗号コードが大量に含まれています。チャットで「最新で安全に書いて」と頼むだけでは混入を防ぎ切れません。だからこそ、[[term:verifier-loop]] に次の 4 つの検証器を必ず置きます。
-
-| 検証器（CI ゲート / 訓練） | 検出する欠陥 | 挙動 |
+| Verifier / Drill | Defect Caught | Action |
 | --- | --- | --- |
-| **CBOM ドリフトゲート** | 未登録の暗号アルゴリズム・新規暗号実装ファイルの追加 | 段階 1 は警告、段階 2 以降は CI を赤くしてマージ阻止 |
-| **併存ラップ拒否テスト** | エンベロープ内に古典単独 KEM とハイブリッド KEM が混在 | 単体／結合テストで即失敗（例外なし） |
-| **ダウングレード負例テスト** | 未知・廃止予定アルゴリズム識別子を送った際に受理・フォールバック | 必ずエラー拒否することを検証 |
-| **緊急切替訓練（Crypto-Agility Drill）** | 実際には切替手順が動かない・再暗号化が間に合わない | 所要時間を実測し、手順書と自動化を修正 |
+| **CBOM drift gate** | Unregistered or deprecated crypto added | Warn (Stage 1) / fail PR (Stage 2+) |
+| **Dual-wrap rejection test** | Classical-only + hybrid KEM sharing one envelope | Fail CI unconditionally |
+| **Downgrade negative test** | Accepting/falling back on unknown or deprecated alg ID | Must fail closed |
+| **Crypto-Agility Drill** | Broken swap procedure or missed SLA | Measure real re-encrypt/re-sign duration |
 
-なお、外部取引先との制約などで廃止予定アルゴリズムを一時的に残さざるを得ない場合は、無期限放置せず第 1 章の **[[term:waiver]]**（代替策・承認者・失効期限）を CI 台帳へ記録し、期限到来時に自動でビルドが止まる仕組みにしておきます。
+## 6.7 Design Review & Vendor Acceptance Checklist
 
-## 6.7 事業者向け設計レビュー・受入チェックリスト
+- [ ] Is **[[term:aead]]** used with unique nonces and AD binding (tenant/doc/profile), **[[term:kdf]]** (Argon2id/HKDF) for passwords/key derivation, and **[[term:csprng]]** for all secrets?
+- [ ] Are **[[term:hndl]]** and **[[term:tnfl]]** prioritized by data lifetime, with zero algorithm names, key sizes, or OIDs hardcoded in business logic?
+- [ ] Is hybrid PQC prioritized for Tier 1 / [[term:hndl]] / TLS (tracking HSM/SDK gaps with expiring [[term:waiver]]s), with tests banning **dual-wrap** and **silent downgrade**?
+- [ ] Do signature verification APIs separate **`SignatureIntegrity`** from **`TrustVerdict`** in types?
+- [ ] Are legacy "untouchable" areas covered by **variable-length self-describing envelopes**, **3-stage password hash migration**, **public `key_id` / versioned [[term:blind-index]]**, and **RFC 4998 / B-LTA outer re-sealing**?
+- [ ] Is a **3-layer synthesized CycloneDX 1.6 [[term:cbom]]** wired into CI drift gates, 3-stage sunsetting, annual agility drills, and multi-algorithm PQC extensibility?
 
-- [ ] 共通鍵暗号に **[[term:aead]]** が使われ、Nonce 非再利用設計と AD（テナント・文書 ID 等）の束縛があるか。パスワード／鍵導出には **[[term:kdf]]**（Argon2id / HKDF）、乱数には **[[term:csprng]]** だけを使っているか。
-- [ ] **[[term:hndl]]** と **[[term:tnfl]]** の優先順位が機密保持期間に基づいて整理され、業務コードに暗号アルゴリズム名・鍵長・OID がハードコードされていないか。
-- [ ] 長期保管データ（[[term:hndl]] 対象・Tier 1）や対応済み TLS・鍵交換でハイブリッド PQC が優先適用され（HSM / FIPS / SDK 未対応領域は暗号アジリティー確保＋期限付き [[term:waiver]] で移行計画を管理し）、**古典単独 KEM との同一エンベロープ併存ラップ禁止**と**ダウングレード拒否**が負例テストで証明されているか。
-- [ ] 署名検証 API が**暗号学的整合性**（`SignatureIntegrity`）と **PKI 信頼判定**（`TrustVerdict`）を別の型／フィールドで返しているか。
-- [ ] 「互換性のため触れない」レガシーデータに対し、**自己記述・可変長フォーマット**（非固定長スキーマ）、**非可逆ハッシュの 3 段階移行**（オフライン二重ラップ → ログイン時昇格 → 休眠サンセット）、**公開プレフィックス／バージョン付き [[term:blind-index]]**、および**長期データの外層再封印（RFC 4998 / B-LTA）** が設計されているか。
-- [ ] 3 層合成（ソース／依存＋IaC・KMS・TLS 設定＋実行時観測）による CycloneDX 1.6 **[[term:cbom]]** が CI ドリフトゲートと連動し、3 段階サンセット・緊急切替訓練・期限付き **[[term:waiver]]**、および複数 PQC アルゴリズムの用途別選定と将来追加への拡張性が確保されているか。
-
-:::{tip} 設計演習 6.1：ハイブリッド移行の「弱い鎖」を見つける
-ある電子契約サービスが、「(1) 契約書 PDF を AES-CBC で暗号化し、ランダム IV なしで固定キーを使う、(2) 暗号鍵 CEK をハイブリッド PQC 方式と既存 RSA 方式の 2 通りのスロットで包んで DB に保存、(3) 検証関数が `is_valid: boolean` を返す、(4) 将来のアルゴリズム変更時はコード内 grep で置換する、(5) 既存 50 万件のユーザーテーブルに固定長 `CHAR(40)` で保存された旧 SHA-1 パスワードハッシュが『互換性のため触れない』として放置されている」という設計書を出してきました。本章の知識に照らして、**なぜこの設計が危険か**を 5 点指摘し、ゼロダウンタイムで移行できる代替設計を提案してください。
+:::{tip} Design Exercise 6.1: Spot Five Weak Links in a Hybrid Migration
+An e-contract vendor proposes: "(1) Encrypt PDFs with AES-CBC and a fixed key without random IV. (2) Store each CEK wrapped twice—hybrid PQC and legacy RSA. (3) Return `is_valid: boolean` from verification. (4) Swap future algorithms via grep-and-replace. (5) Leave 500k legacy `CHAR(40)` SHA-1 password hashes untouched 'for compatibility.'" Explain **five concrete risks** and design a zero-downtime replacement.
 :::
 
-## 6.8 参考文献・関連標準
+## 6.8 References & Primary Standards
 
-- NIST FIPS 203（ML-KEM）・FIPS 204（ML-DSA）・FIPS 205（SLH-DSA）・HQC（選定済 KEM）・FN-DSA（FIPS 206 策定中）・NISTIR 8610（追加署名第 3 ラウンド）・NIST IR 8547（古典公開鍵暗号の 2030/2035 移行指針）・NIST SP 800-63B（認証子・パスワード保護と移行）
-- IETF `draft-connolly-cfrg-xwing-kem`（[X-Wing]{.index term="X-Wing ハイブリッド KEM" sort="x-wing"} ハイブリッド耐量子 KEM）・RFC 9106（Argon2id）・RFC 5869（[HKDF]{.index term="HKDF" sort="hkdf"}）・RFC 4998（ERS: Evidence Record Syntax）
-- ETSI CAdES / PAdES / XAdES B-LTA（長期署名・アーカイブタイムスタンプ）・PHC String Format Specification
-- CycloneDX 1.6 Specification（[CBOM]{.index term="CBOM (CycloneDX 1.6)" sort="cbom"}: Cryptography Bill of Materials）
-- EU eIDAS / LOTL（List of Trusted Lists）・本書の付録 D.2（推奨暗号・PQC 基準値）
+- NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), HQC (selected KEM), FN-DSA (draft FIPS 206), NISTIR 8610 (Additional Signatures Round 3), NIST IR 8547 (Transition to Post-Quantum Cryptography Standards), NIST SP 800-63B
+- IETF `draft-connolly-cfrg-xwing-kem` ([X-Wing]{.index term="X-Wing hybrid KEM" sort="x-wing"}), RFC 9106 (Argon2id), RFC 5869 ([HKDF]{.index term="HKDF" sort="hkdf"}), RFC 4998 (ERS)
+- ETSI CAdES / PAdES / XAdES B-LTA & PHC String Format Specification
+- CycloneDX 1.6 Specification ([CBOM]{.index term="CBOM (CycloneDX 1.6)" sort="cbom"})
+- EU eIDAS / LOTL & Appendix D.2 (Recommended Crypto & PQC Baselines)

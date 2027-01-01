@@ -1,212 +1,191 @@
 ---
-title: 第11章 総合ケーススタディ、アーキテクチャ判断（ADR）とガバナンス
-description: 第 0〜10 章の全要素を統合した次世代文書検証・暗号化共有・AI 監査プラットフォームの一気通貫設計、全体 DFD（Zone A〜E）、全レイヤー×決定的検証器の統合マップ、6 大トレードオフと実戦 ADR 記述例、Waiver 組織運用と国内外基準（デジタル庁 DS・NIST SSDF/SLSA・EU CRA/GDPR）対応マップを解説する。
-lang: ja
+title: Chapter 11. End-to-End Case Study, Architecture Decisions (ADR), and Governance
+description: Integrating Chapters 0–10 into one complete document-verification, E2EE-sharing, and AI-audit platform; Zones A–E DFD; full layer-by-verifier matrix; six architectural trade-offs and a real ADR example; waiver governance, Security FinOps (six cost domains & Denial of Wallet), international standards mapping, capstone exercise, and afterword.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第11章 総合ケーススタディ、アーキテクチャ判断（ADR）とガバナンス
+# Chapter 11. End-to-End Case Study, Architecture Decisions (ADR), and Governance
 
 :::lead
-第 0 章から第 10 章まで、要件・データ・トークン・クラウド・実装・暗号・テスト・サプライチェーン・AI 統治・本番運用のすべてを一本の流れで学んできました。最終章では、公文書・機密文書の検証と暗号化共有、AI 監査を行う次世代プラットフォームを題材に、**すべての知識を一気通貫で 1 つのシステムへ統合し、現実のトレードオフを [[term:adr]] と組織ガバナンスとして定着させる方法**を総仕上げとして確認します。
+Across Chapters 0 through 10, we built a complete arc from requirements and data through tokens, cloud, coding, cryptography, testing, supply chains, AI governance, and production resilience. This final chapter weaves every piece into **one coherent platform design—and shows how to anchor real trade-offs inside [[term:adr]] records, Security FinOps, and lasting organizational habits.**
 :::
 
-## 11.1 要件定義と適合ティアの割り当て（過剰設計を避け、急所に集中する）
+## 11.1 Requirements & Conformance Tiers
 
-これから設計するのは、自治体・企業間で公文書および機密文書を扱う次世代プラットフォームです。事業要件は次の 4 つに整理されます。
+Our target system is a next-generation platform handling official and confidential documents across enterprises and public-sector partners:
+1. Open public XML/PDF documents and **verify structure & digital signatures safely**.
+2. Share confidential documents **end-to-end encrypted** across tenants with verifiable expiry and deletion.
+3. Run **AI audit agents ([[term:mcp]]) and internal [[term:rag]]** across documents, configs, and PRs.
+4. Publish documentation, specs, and verifiable release artifacts continuously.
 
-1. 利用者が公的 XML / PDF 文書を開き、構造と電子署名を**安全に閲覧・検証**できる。
-2. 特定の相手やテナント間で機密文書を**暗号化して共有**し、期限到来や削除要求で確実に消去できる。
-3. 文書や設定・PR の監査に **AI エージェント（[[term:mcp]]）および社内 [[term:rag]]** を活用する。
-4. 公開ポータル、仕様書、技術文書、配布成果物を継続的にビルド・配信する。
+Assign **Tier 1 / 2 / 3** per component (Chapter 1):
 
-まず第 1 章の原則に従い、システム全体を「一律の最大統制」にせず、扱うデータ機密性と公開面に応じてコンポーネントごとに **Tier 1 / 2 / 3** を切り分けます。
-
-| コンポーネント | 役割 | 適合ティア | 根拠と重点統制 |
+| Component | Role | Tier | Key Controls |
 | --- | --- | --- | --- |
-| 認証・BFF・トークン基盤（Passkey / [[term:oidc]]） | 本人確認・`__Host-` Cookie・[[term:dpop]]・[[term:token-exchange]] | **Tier 1** | 全社認証の根幹。[[term:zsp-jit]]・[[term:break-glass]]・負例認可マトリクス |
-| E2EE 暗号化配送リレー・共有 API | 暗号文の中継・TTL 保管・削除・RLS 隔離 | **Tier 1** | 機密データ経由点。ハイブリッド [[term:pqc]]・[[term:crypto-shredding]]・[[term:kill-switch]] |
-| AI 監査ゲートウェイ / MCP / RAG 基盤 | 隔離ワークスペース・検索前 ACL・文書 Lint | **Tier 1** | 非実行 IR・最小権限スキーマ・[[term:tool-poisoning]] 対策・Passkey [[term:hitl]] |
-| 監査ログ・不変バックアップ基盤 | WORM 証跡保全・Sigma 検知・復旧 | **Tier 1** | 別クラウドアカウント・別 KMS 鍵・定期リストア訓練 |
-| 文書パーサ / 署名検証コア（Rust + Wasm） | PDF / XML / 署名検証・[[term:cdr]] | **Tier 2** | `#![forbid(unsafe_code)]`・[[term:sans-io]]・5 項目上限・[[term:fuzzing]]・再現可能ビルド |
-| 公開ポータル・説明書・静的サイト | 静的 HTML / PDF / EPUB 配信 | **Tier 3** | [[term:strict-csp]]・HSTS `preload`・SHA-384 [[term:sri]]・CI 40 桁 SHA 固定 |
+| Auth, BFF & Token Stack (Passkeys / [[term:oidc]]) | Identity, `__Host-` cookie, [[term:dpop]], [[term:token-exchange]] | **Tier 1** | [[term:zsp-jit]], [[term:break-glass]], negative authz matrix |
+| E2EE Relay & Sharing API | Ciphertext relay, TTL storage, erasure, RLS | **Tier 1** | Hybrid [[term:pqc]], [[term:crypto-shredding]], [[term:kill-switch]] |
+| AI Audit Gateway / MCP / RAG | Isolated workspace, pre-retrieval ACL, doc lint | **Tier 1** | Non-exec IR, minimal schema, [[term:tool-poisoning]], Passkey [[term:hitl]] |
+| Audit Logs & Immutable Backups | WORM evidence, Sigma, recovery | **Tier 1** | Separate account, separate KMS key, restore drills |
+| Document Parser / Signature Core (Rust + Wasm) | PDF/XML/signature verification, [[term:cdr]] | **Tier 2** | `#![forbid(unsafe_code)]`, [[term:sans-io]], 5 caps, [[term:fuzzing]], reproducible build |
+| Public Portal & Static Docs | Static HTML/PDF/EPUB delivery | **Tier 3** | [[term:strict-csp]], HSTS `preload`, SHA-384 [[term:sri]], 40-char SHA CI |
 
-## 11.2 全体 DFD と信頼境界・データ・トークン・クラウド・運用の統合設計
+## 11.2 Full-System DFD Across Trust Boundaries (Zones A–E)
 
-コンポーネントを並べるだけでは全体像は見えません。点線の[信頼境界]{.index term="信頼境界" sort="しんらいきょうかい"}（Zone A〜E）を引いて、「**何が端末から出ないか**」「**どの境界でどのトークンとどの検証器が働くか**」を 1 枚の [DFD]{.index term="DFD (データフロー図)" sort="dfd"} に落とします。
-
-```d2 alt="端末内Wasmで文書検証とCDRを完結するZone A、BFFとPasskeyとDPoPとCSPを強制するZone B、Private VPCとmTLSとToken ExchangeとRLSとPQC暗号化リレーとEgress制御を備えたZone C、隔離AIとRAGとCIと独立SLSA L3 ObserverのZone D、別アカウントのWORM監査ログと不変バックアップのZone Eを結ぶ総合アーキテクチャ図" caption="図 11.1 次世代文書検証・暗号化共有・AI 監査プラットフォームの全体信頼境界"
+```d2 alt="End-to-end architecture across five dashed trust zones: Zone A browser Wasm viewer and static portal, Zone B API GW/BFF edge, Zone C internal auth/token-exchange and RLS/PQC relay, Zone D isolated AI/RAG/MCP and CI/SLSA L3 observer, and Zone E separate-account WORM logs and immutable backups" caption="Figure 11.1 Complete trust boundaries of the document-verification, E2EE-sharing, and AI-audit platform"
 direction: down
 
-z_client: "Zone A: 端末・ブラウザ（非信頼）" {
+z_client: "Zone A: Device & Browser (Untrusted)" {
   style.stroke-dash: 4
-  viewer: "Wasm 文書ビューア (Tier 2)\nゼロアップロード検証・CDR\nStrict-CSP + Trusted Types + SRI"
-  portal: "静的ポータル (Tier 3)\nHSTS preload / security.txt"
+  viewer: "Wasm Doc Viewer (Tier 2)\nZero-upload verify & CDR\nStrict-CSP + Trusted Types + SRI"
+  portal: "Static Portal (Tier 3)\nHSTS preload / security.txt"
 }
 
-z_edge: "Zone B: 公開エッジ / BFF 境界 (Tier 1)" {
+z_edge: "Zone B: Public Edge / BFF (Tier 1)" {
   style.stroke-dash: 4
-  gw: "API GW / BFF\n__Host- Cookie + CSRF / DPoP\nレート制限・契約スキーマ・冪等性"
+  gw: "API GW / BFF\n__Host- cookie + CSRF / DPoP\nRate limits, schemas & idempotency"
 }
 
-z_core: "Zone C: 内部実行・データ境界 (Tier 1)" {
+z_core: "Zone C: Internal Core & Data (Tier 1)" {
   style.stroke-dash: 4
-  auth: "認可・トークン交換\nRFC 8693 Downscoping / ZSP\n原子的述語 + VerifiedActor"
-  relay: "E2EE リレー / DB (RLS)\nWorkload Identity・Egress 許可リスト\nハイブリッド PQC・DEK 破棄" { shape: cylinder }
+  auth: "AuthZ & Token Exchange\nRFC 8693 downscoping / ZSP\nAtomic predicates + VerifiedActor"
+  relay: "E2EE Relay / DB (RLS)\nWorkload Identity & egress allowlist\nHybrid PQC & DEK destruction" { shape: cylinder }
 }
 
-z_ai: "Zone D: 隔離 AI / CI・供給網 (Tier 1-2)" {
+z_ai: "Zone D: Isolated AI & Supply Chain (Tier 1–2)" {
   style.stroke-dash: 4
-  mcp: "AI 監査 & RAG\nAGENTS.md・検索前 ACL\n読取専用 MCP・隔離ワークスペース"
-  ci: "CI / SLSA L3 Observer\n40桁 SHA・OIDC・再現可能ビルド\nSBOM / CBOM / VEX・PQC 署名"
+  mcp: "AI Audit & RAG\nAGENTS.md & pre-retrieval ACL\nRead-only MCP & isolated workspace"
+  ci: "CI / SLSA L3 Observer\n40-char SHA, OIDC, repro build\nSBOM / CBOM / VEX & PQC sign"
 }
 
-z_ops: "Zone E: 独立監査・復旧境界 (別アカウント)" {
+z_ops: "Zone E: Independent Audit & Recovery (Separate Account)" {
   style.stroke-dash: 4
-  worm: "WORM 監査ログ / Sigma\n不変バックアップ（別 KMS 鍵）\nKill Switch・FEEL 修復ループ" { shape: cylinder }
+  worm: "WORM Audit Logs / Sigma\nImmutable backups (separate KMS)\nKill Switch & FEEL loop" { shape: cylinder }
 }
 
-z_client.viewer -> z_edge.gw: "暗号文 + Cookie / DPoP"
-z_edge.gw -> z_core.auth: "厳格検証済トークン"
-z_core.auth -> z_core.relay: "Token Exchange 後"
-z_ai.mcp -> z_ai.ci: "パッチ + Red-Green テスト"
-z_ai.ci -> z_edge.gw: "Passkey HITL 後に配備"
-z_core.relay -> z_ops.worm: "書込専用・相関 ID"
+z_client.viewer -> z_edge.gw: "Ciphertext + Cookie / DPoP"
+z_edge.gw -> z_core.auth: "Strictly verified token"
+z_core.auth -> z_core.relay: "Post-Token-Exchange"
+z_ai.mcp -> z_ai.ci: "Patch + Red–Green test"
+z_ai.ci -> z_edge.gw: "Deploy after Passkey HITL"
+z_core.relay -> z_ops.worm: "Write-only + correlation ID"
 ```
 
-このアーキテクチャの最大の美しさは、**単一障害点が存在しないこと**です。悪意ある PDF が持ち込まれても Zone A の権限ゼロ Wasm 内で処理が完結します。万一フロントエンドの周辺スクリプトが侵害されても、[BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} の `HttpOnly` Cookie・[Strict-CSP]{.index term="Strict-CSP" sort="strict-csp"}・[Trusted Types]{.index term="Trusted Types" sort="trusted types"} が防ぎ、非ブラウザ経路でトークンが漏れても [DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"} / 短寿命 / [Token Exchange]{.index term="Token Exchange (RFC 8693)" sort="token exchange"} が横展開を食い止めます。万一アプリ層に `WHERE tenant_id` 漏れが残っても、Zone C の `FORCE ROW LEVEL SECURITY` と別アカウント [Egress 制御]{.index term="Egress 制御" sort="egress"}が被害を閉じ込めます。そしてすべての操作証跡と復旧用バックアップは Zone E へ隔離されています。
+There is **no single point of failure**: malicious PDFs stay inside zero-capability Wasm (Zone A); XSS or widget compromises hit [BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} `HttpOnly` cookies, [Strict-CSP]{.index term="Strict-CSP" sort="strict-csp"}, and [Trusted Types]{.index term="Trusted Types" sort="trusted types"} (Zone B); leaked tokens hit [DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"} and [Token Exchange]{.index term="Token Exchange (RFC 8693)" sort="token exchange"}, while missed `WHERE` clauses hit `FORCE RLS` and [egress control]{.index term="egress control" sort="egress control"} (Zone C); evidence and recovery stay isolated in Zone E.
 
-## 11.3 第 1〜10 章の全レイヤー × 決定的検証器 統合マップ
+## 11.3 Integrated Layer × Deterministic Verifier Matrix
 
-設計書が「絵に描いた餅」にならないよう、各章で学んだ構造パターンを「**目視ではなく自動で赤くする検証器**」と 1 対 1 で対応させます。
-
-| 章 | 採用する設計パターン | 自動的に赤くする決定的検証器 |
+| Chapter | Core Pattern | Automated Verifier That Fails Loudly |
 | --- | --- | --- |
-| 第 1 章 脅威モデル | 適合ティア、テキスト管理 DFD、[[term:shared-responsibility]]、[[term:waiver]] | DFD 更新レビュー、期限切れ Waiver の CI 自動失敗 |
-| 第 2 章 データ・多テナント | Zero-Upload、[[term:tlp]]＋TTL、[[term:crypto-shredding]]、`FORCE RLS`＋`SET LOCAL` | 未分類保存/AI 送信拒否テスト、非特権ロール RLS 負例テスト |
-| 第 3 章 認証・トークン・認可 | Passkeys、BFF＋`__Host-` Cookie、厳格 JWT、[[term:dpop]]、[[term:token-exchange]]、原子的述語 | `alg:none`/別 `aud`/`typ`/DPoP 欠落・他テナントの**負例認可マトリクス** |
-| 第 4 章 クラウド・秘密 | [[term:egress-control]]、[[term:workload-identity]]、[[term:secret-manager]]、硬化コンテナ | [[term:iac]] Policy-as-Code（OPA/Checkov）、[[term:asm-cspm]] ドリフト検知 |
-| 第 5 章 Web・API・実装 | 命令分離（`ORDER BY` 許可リスト）、CORS/CSRF/CSP/SRI、SSRF/DNS Rebinding、Rust [[term:sans-io]] | ESLint 禁止ルール、Clippy `deny(unwrap_used)`、5 項目上限・SSRF/ReDoS テスト |
-| 第 6 章 暗号・PQC | [[term:aead]]＋AD 束縛、Argon2id/HKDF、プロファイル抽象化、併存ラップ禁止、型分離 | CycloneDX [[term:cbom]] ドリフトゲート、併存ラップ/ダウングレード負例テスト |
-| 第 7 章 検証工学 | 3 層 CI ピラミッド、[[term:fuzzing]]、[[term:property-based-testing]]、[[term:contract-testing]]、DI | `cargo-fuzz`・`fast-check`、`CODEOWNERS`、抑制属性差分検査、Red-Green |
-| 第 8 章 サプライチェーン | 40 桁 SHA、`persist-credentials: false`、更新クールダウン、[[term:slsa]] L3、VEX | Gitleaks、zizmor、`cargo deny`、`gh attestation verify`、PQC 署名検証 |
-| 第 9 章 AI・Agent 統治 | `AGENTS.md`、隔離環境、検索前 ACL [[term:rag]]、読取専用 [[term:mcp]]、[[term:aibom]] | MCP 定義ハッシュ固定、RAG 負例 ACL テスト、プロンプト注入回帰テスト |
-| 第 10 章 観測・修復・DR | WORM 構造化ログ、[[term:sigma]]、自動ロールバック、[[term:kill-switch]]、不変バックアップ | Sigma ルール CI テスト、負例 [[term:smoke-test]]、`--verify-decisions-json` |
+| Ch. 1 Threat Model | Tiers, Git DFDs, [[term:shared-responsibility]], [[term:waiver]] | DFD PR review; auto-failing expired waivers |
+| Ch. 2 Data & Tenants | Zero-Upload, [[term:tlp]]+TTL, [[term:crypto-shredding]], `FORCE RLS`+`SET LOCAL` | Unclassified save/AI block tests; unprivileged RLS negative tests |
+| Ch. 3 Auth & Tokens | Passkeys, BFF+`__Host-`, strict JWT, [[term:dpop]], [[term:token-exchange]], atomic SQL | **Negative authz matrix** (`alg:none`/wrong `aud`/`typ`/DPoP/cross-tenant) |
+| Ch. 4 Cloud & Secrets | [[term:egress-control]], [[term:workload-identity]], [[term:secret-manager]], hardened containers | [[term:iac]] Policy-as-Code (OPA/Checkov), [[term:asm-cspm]] drift |
+| Ch. 5 Web, API & Code | Data/cmd separation, CORS/CSRF/CSP/SRI, SSRF/DNS rebinding, [[term:sans-io]] | ESLint bans, Clippy `deny(unwrap_used)`, 5 caps, SSRF/ReDoS tests |
+| Ch. 6 Crypto & PQC | [[term:aead]]+AD, Argon2id/HKDF, profile IDs, no dual-wrap, typed verdicts | 3-layer [[term:cbom]] drift gate; dual-wrap/downgrade negative tests |
+| Ch. 7 Verification | 3-tier pyramid, [[term:fuzzing]], [[term:property-based-testing]], [[term:contract-testing]], DI | `cargo-fuzz`, `fast-check`, `CODEOWNERS`, suppression/sorry diff scans |
+| Ch. 8 Supply Chain | 40-char SHA, `persist-credentials: false`, cooldown, [[term:slsa]] L3, VEX | Gitleaks, zizmor, `cargo deny`, `gh attestation verify`, PQC sig check |
+| Ch. 9 AI & Agents | `AGENTS.md`, isolation, pre-retrieval [[term:rag]], narrow [[term:mcp]], [[term:aibom]] | MCP hash pins, RAG ACL negative tests, prompt-injection regressions |
+| Ch. 10 Ops & DR | WORM logs, [[term:sigma]], auto-rollback, [[term:kill-switch]], immutable backups | Sigma CI tests, negative [[term:smoke-test]], `--verify-decisions-json` |
 
-## 11.4 実務アーキテクトの 6 大トレードオフ判断と ADR の書き方
+## 11.4 Six Architectural Trade-Offs and a Real ADR Example
 
-教科書どおりにすべての理想を同時に押し込めようとすると、開発も事業も止まります。実務のアーキテクトが価値を発揮するのは、**相反する要求の間で現実的な落とし所を決め、なぜそうしたかを記録（[[term:adr]]）として組織に残すとき**です。
-
-| トレードオフ | 安全側（選択肢 A） | 利便・速度・コスト側（選択肢 B） | 推奨される落とし所 |
+| Trade-Off | Security-First (Option A) | Speed / Cost / UX (Option B) | Recommended Sweet Spot |
 | --- | --- | --- | --- |
-| **1. 処理配置** | 端末内 Wasm 完結（Zero-Upload） | サーバ集中処理（共同編集・検索） | 検証・閲覧・単体変換はローカル完結、共有・承認が必要なものだけ E2EE リレーへ |
-| **2. SPA トークン** | BFF＋`__Host-` Cookie（JS 非保持） | SPA から直接 OAuth Bearer | Web/SPA は **BFF＋Cookie** を第一選択、ネイティブ/CLI/外部 API は **DPoP** |
-| **3. テナント分離** | Silo 型（顧客別 DB/アカウント） | Pool 型（共有 DB＋RLS） | 標準プランは **Pool＋FORCE RLS＋別 DEK**、高保証/規制顧客のみ Silo 型 |
-| **4. PQC 互換性** | ハイブリッド PQC 強制・古典拒否 | 同一封筒で古典単独を併存ラップ | 併存ラップは禁止し、**期限付きの別バージョンプロトコル**で段階移行 |
-| **5. 開発速度 vs 検証** | 全テスト・フルファズを毎 PR 実行 | チェックを緩めて高速マージ | **3 層ピラミッド**（PR＝秒単位、結合＝数分、長時間ファズ＝夜間） |
-| **6. 障害時の挙動** | 常にフェイルクローズ（拒否） | 利便性のため Fail-Open | 認証・認可・署名検証は**常にフェイルクローズ**。可用性は冗長化で担保 |
+| **1. Placement** | Local Wasm (Zero-Upload) | Central server (collab/search) | Verify/view locally; relay only shared docs E2EE |
+| **2. SPA Tokens** | BFF + `__Host-` cookie | Direct SPA Bearer token | **BFF + cookie** for browsers; **DPoP** for native/CLI/APIs |
+| **3. Multi-Tenancy** | Silo (per-tenant DB/account) | Pool (shared DB + RLS) | **Pool + FORCE RLS + per-tenant DEK** default; Silo for Tier 1 |
+| **4. PQC Compat** | Hybrid PQC only | Dual-wrap hybrid + classical | Ban dual-wrap; use **time-boxed separate protocol version** |
+| **5. Speed vs. Rigor** | Full fuzzing on every PR | Weak checks for fast merges | **3-tier pyramid** (seconds / minutes / nightly) |
+| **6. Failure Mode** | Always fail-closed | Fail-open for availability | Auth/authz/crypto **always fail-closed**; buy uptime via redundancy |
 
-### 実戦 ADR 記述例（なぜ「その案」を捨てたのかを残す）
-
-コードには「今どう動いているか」しか残らず、半年後のメンバーや AI エージェントには「なぜ昔、別の案をわざと却下したのか」が伝わりません。次のように 1 ページで [[term:adr]] を残しておけば、AI が「せっかく排除した `localStorage`＋万能 [JWT]{.index term="JWT" sort="jwt"} を良かれと思って再提案する」事故まで防げます。
+Code records *what* runs—only **[[term:adr]]** records prevent future teammates and AI agents from re-introducing a rejected flaw like `localStorage` [JWTs]{.index term="JWT" sort="jwt"}:
 
 ```markdown title="docs/adr/0007-bff-session-and-token-exchange.md"
-# ADR-0007: Web/SPA は BFF + __Host- Cookie、サービス間は Token Exchange を採用
+# ADR-0007: Adopt BFF + __Host- Cookies for Web/SPA and Token Exchange Between Services
 
 - **Status**: Accepted (2027-01-01)
 - **Review By**: 2028-01-01
 
-## Context（背景・制約）
-React SPA と 4 つの内部マイクロサービス（文書・請求・承認・AI 連携）の認証設計が必要。
-過去プロジェクトでは localStorage 保存の 7 日間有効 Bearer JWT を使い回し、
-ログ流出と下流丸投げ（Confused Deputy）のリスクがレビューで指摘された。
+## Context
+We need auth across a React SPA and four internal microservices (Docs, Billing, Approvals, AI).
+Prior prototypes reused a 7-day Bearer JWT in localStorage, exposing logs and Confused Deputy paths.
 
-## Options Considered（検討した選択肢）
-1. **SPA 直接 OAuth + DPoP**: ブラウザにトークンを持たずに済まないが、BFF 層が不要。
-   ただしアクティブ XSS 時は WebCrypto 鍵での代理署名を完全には防げない。
-2. **BFF + HttpOnly/__Host- Cookie + RFC 8693 Token Exchange（採用）**:
-   ブラウザから OAuth トークンを排除し、下流 API ごとに `aud` / `scope` / TTL を縮小。
-   BFF の運用コンポーネントが 1 つ増え、CSRF 防御（SameSite + Origin + Sec-Fetch-Site）が必要。
+## Options Considered
+1. **Direct SPA OAuth + DPoP**: Avoids a BFF layer, yet cannot fully stop live in-tab XSS signing.
+2. **BFF + HttpOnly/__Host- Cookie + RFC 8693 Token Exchange (Chosen)**:
+   Eliminates browser-held OAuth tokens and downscopes `aud`/`scope`/TTL per service.
+   Adds one BFF tier and requires CSRF defenses (SameSite + Origin + Sec-Fetch-Site).
 
-## Decision（決定と理由）
-選択肢 2 を採用する。Web UI ではトークン非保持の攻撃面縮小効果が運用コストを上回るため。
-CLI / モバイルアプリ向け API のみ別経路で DPoP (RFC 9449) を強制する。
+## Decision
+Select Option 2. Removing tokens from browser JS outweighs operating one extra BFF service.
+Native CLI/mobile APIs enforce DPoP (RFC 9449) separately.
 
-## Deterministic Verifiers（答え合わせ手段）
-- `tests/auth/cookie-flags.test.ts`: `HttpOnly` / `Secure` / `SameSite=Lax` / `__Host-` 必須検証
-- `tests/auth/negative-matrix.test.ts`: 別 `aud` / `typ !== "at+jwt"` / 下流生トークン転送の拒否検証
-- `tests/auth/csrf.test.ts`: 不正 `Origin` / `Sec-Fetch-Site: cross-site` の POST 拒否検証
+## Deterministic Verifiers
+- `tests/auth/cookie-flags.test.ts`: asserts `HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-`
+- `tests/auth/negative-matrix.test.ts`: rejects wrong `aud`, `typ !== "at+jwt"`, and raw forwarding
+- `tests/auth/csrf.test.ts`: rejects cross-site / bad-`Origin` POSTs
 
-## Consequences（トレードオフ・残余リスク）
-- BFF のセッションストア冗長化と障害監視が必要になる。
-- 同一オリジン配置（Reverse Proxy）により CORS の複雑さは完全に排除できる。
+## Consequences
+- Requires redundant BFF session storage and monitoring.
+- Same-origin reverse-proxy layout removes CORS complexity entirely.
 ```
 
-## 11.5 例外（Waiver）・継続レビュー・国内外基準対応マップの組織定着
+## 11.5 Waivers, International Standards, Security FinOps, and Continuity
 
-技術的な仕組みをどれほど揃えても、組織の中で「例外を握り潰す文化」や「事故が起きたら犯人探しをする文化」が残っていては、システムは数か月で腐敗します。次の 3 つの習慣を日常の開発リズムへ溶け込ませます。
+Build three organizational habits so rigor endures past launch:
+1. **Transparent expiring [[term:waiver]] tracking**: review new [waivers]{.index term="waiver" sort="waiver"} and renewals quarterly; never hide debt behind muted alerts.
+2. **Blameless postmortems feeding the verifier loop**: after every incident, ask *"why didn't our [[term:verifier-loop]] turn red?"* and add at least one [regression test]{.index term="regression test" sort="regression test"}, static rule, or [Sigma]{.index term="Sigma detection rules" sort="sigma"} detection.
+3. **Clean alignment with international frameworks**:
 
-1. **透明で期限付きの [[term:waiver]] 運用**: 「違反ゼロを無理に装う」のをやめ、避けられない暫定例外は代替緩和策・承認者・失効期限付きで Git 管理します。四半期レビューでは「新規 [Waiver]{.index term="Waiver (期限付き例外承認)" sort="waiver"} 件数」と「期限延長回数」を可視化し、慢性化している負債を解消します。
-2. **非難のないポストモーテム（Blameless Postmortem）と検証器への還元**: 障害やセキュリティ指摘が出たとき、「誰が気をつけなかったか」を問うのではなく、「**なぜ現在の [[term:verifier-loop]] ではこの欠陥を事前に赤くできなかったか**」を問い、必ず 1 つ以上の[回帰テスト]{.index term="回帰テスト" sort="かいきてすと"}・静的解析ルール・[Sigma]{.index term="Sigma 検知ルール" sort="sigma"} 検知ルールを追加して閉じます。
-3. **国内外の規制・基準との自然な接続**: 本書の設計をそのまま実装・証跡化すると、主要フレームワークへも無理なく対応できます。
-
-| 国内外の基準・規制 | 主な要求領域 | 本書での対応章・成果物 |
+| Framework / Regulation | Primary Domain | Mapped Chapters & Artifacts |
 | --- | --- | --- |
-| **デジタル庁 DS シリーズ**（DS-210 / 211 / 511 / 512 等） | ゼロトラスト・端末健全性、[[term:crsa]]（[[term:asm-cspm]]）、[[term:ial-aal-fal]] | 第 1 章・第 3 章・第 4 章・第 10 章 |
-| **NIST SSDF / SLSA v1.1** | セキュア開発工程、独立 Observer 来歴、自動検査ゲート | 第 5 章・第 7 章・第 8 章（[[term:in-toto]]） |
-| **OWASP ASVS / API / Agentic Top 10** | Web/API/トークン/認可、自律エージェント 5 層防御 | 第 3 章・第 5 章・第 9 章 |
-| **EU CRA / GDPR** | データ最小化・削除権、[[term:sbom]]/[[term:vex]]、24h/72h 報告・PSIRT | 第 2 章・第 8 章・第 10 章 |
+| **NIST SP 800-207 / CISA ZTMM & Secure by Design / NIST SP 800-63-4** | Zero Trust, [[term:device-posture]], [[term:ctem]] ([[term:asm-cspm]]), [[term:ial-aal-fal]] | Ch. 1, 3, 4 & 10 |
+| **NIST SSDF (SP 800-218) & SLSA v1.1** | Secure SDLC, independent observer provenance, CI gates | Ch. 5, 7 & 8 ([[term:in-toto]]) |
+| **OWASP ASVS / API / Agentic Top 10** | Web, API, token, authz & 5-layer agent defense | Ch. 3, 5 & 9 |
+| **EU CRA & GDPR** | Data minimization, erasure, [[term:sbom]]/[[term:vex]], 24h/72h PSIRT reporting | Ch. 2, 8 & 10 |
 
-### セキュリティの FinOps（Security FinOps）と Denial of Wallet 防御
+### Security FinOps and Denial of Wallet (EDoS) Defense
 
-どれほど技術的に正しいセキュリティ設計であっても、クラウドや AI の従量課金が青天井になれば、実務では次の 3 つの形でシステムが破綻します。第 1 に **経済的持続性の喪失**（ログ・KMS・高額モデル課金が膨らみ、財務や経営判断で統制自体が止められる）。第 2 に **[Denial of Wallet]{.index term="Denial of Wallet (EDoS)" sort="denial of wallet"}（EDoS）攻撃**（高価な LLM 推論・PDF 変換・SMS 認証・Egress 転送を大量誘発され、課金枠を枯渇させられる）。第 3 に **コスト異常という検知シグナルの見落とし** です。
+Unbounded metered cloud and AI spend destroys security programs in three ways: **budget cuts that shut controls off**, **[Denial of Wallet]{.index term="Denial of Wallet (EDoS)" sort="denial of wallet"} (EDoS) attacks**, and **missed billing-spike compromise signals.** Manage security costs intentionally across six domains under **[Security FinOps]{.index term="Security FinOps" sort="security finops"}**:
 
-そこで本書で学んだ各層の統制を、**[Security FinOps]{.index term="Security FinOps" sort="security finops"}**（安全性を落とさず継続運用するためのコスト統治）として次の 6 大領域で横断管理します。
-
-| コスト領域（関連章） | 放置時の請求爆発パターン | 堅牢性を落とさない FinOps 現実解 |
+| Cost Domain (Chapters) | Runaway Failure Mode | Resilient FinOps Solution |
 | --- | --- | --- |
-| **LLM・サイバー特化モデル（第 9 章）** | 全 PR の構文・Lint・軽微レビューまで高額モデルで回し、リトライ上限もない | 0 円の決定的検証器ファースト、4 層モデル階層化（Plan / Execute 分離）、3〜5 回リトライ遮断、Tier 1・[[term:bod-26-04]] 最優先時のイベント駆動投入 |
-| **監査ログ・WORM・SIEM（第 10 章）** | アプリのデバッグログや全 HTTP ヘッダまでそのまま長期 SIEM / WORM へ流す | 短期デバッグログと許可リスト監査証跡のストリーム分離、ストレージ階層化（Lifecycle / Cold）＋必要時のオンデマンド検索 |
-| **KMS・HSM・暗号学的消去（第 2・6 章）** | レコード毎・リクエスト毎に KMS API を直接叩き、課金とスロットリング上限に当たる | テナント単位エンベロープ暗号 ＋ 短 TTL の DEK メモリキャッシュ（Data Key Caching）で KMS 呼出を大幅に圧縮 |
-| **Egress・NAT・Private Endpoint（第 4 章）** | イメージ pull や同一リージョン通信が NAT Gateway を経由し処理課金が膨らむ | 同一リージョン内の Gateway Endpoint（無料）優先、依存キャッシュ／レジストリミラー化、Private Endpoint の集約設計 |
-| **CI/CD・ファジング・隔離実行（第 4・7・8 章）** | 全 PR で長時間ファジングや高価な MicroVM / TEE を常時稼働させる | 3 層検証ピラミッド（長時間ファズ・ミューテーションテストは夜間／Tier 1 コア限定）、Ephemeral / Spot 隔離ランナー活用 |
-| **[[term:denial-of-wallet]] 防御（第 5・9・10 章）** | 攻撃者が高額 API（LLM・変換・SMS）を連打して予算を枯渇させる | テナント別・API 別・PR 別のハード予算上限、コスト異常スパイク検知 → **[[term:kill-switch]]** 自動連動 |
+| **LLM & cyber models (Ch. 9)** | Frontier models check syntax/lints with unlimited retries | Zero-token verifiers first; 4-tier Plan/Execute split; 3–5 retry cap; event-driven P0/Tier 1 runs |
+| **Audit logs, WORM & SIEM (Ch. 10)** | Dumping verbose debug logs and headers into long-term SIEM | Split short debug vs. allowlisted WORM streams; lifecycle cold storage |
+| **KMS, HSM & shredding (Ch. 2, 6)** | Per-row/per-request KMS API calls causing cost & throttling | Per-tenant envelope encryption + short-TTL Data Key caching |
+| **Egress, NAT & endpoints (Ch. 4)** | Image pulls & intra-region calls paying NAT processing fees | Gateway endpoints, registry caches/mirrors, consolidated Private Endpoints |
+| **CI, fuzzing & sandboxes (Ch. 4, 7, 8)** | Heavy fuzzing & MicroVMs/TEEs on every PR | 3-tier pyramid (nightly/Tier 1 core for heavy tools); ephemeral/spot runners |
+| **[[term:denial-of-wallet]] (Ch. 5, 9, 10)** | Attackers flood expensive LLM/PDF/SMS routes | Per-tenant/API/PR hard caps + billing-spike alerts tied to **[[term:kill-switch]]** |
 
-重要な副産物として、**クラウドや AI の課金異常スパイクは強力な早期侵害検知シグナル** にもなります。想定外の Egress 転送量急増（大量データ持ち出し）、API / トークン消費急増（鍵漏えい・エージェント暴走）、計算資源の急増（不正マイニング）は、第 10 章のセキュリティ監視（[[term:sigma]]・アラート・Kill Switch）と同じダッシュボード上で日次監視し、「なぜこの統制コストを払うのか／どこを圧縮するか」の判断は [[term:adr]] に残して組織で共有します。
+Treat sudden billing spikes (egress surge, token burn, compute spike) as **first-class intrusion signals** alongside [[term:sigma]] alerts, and document security-vs-cost trade-offs in [[term:adr]] records.
 
-なお、本章のガバナンスや第 10 章の 72 時間緊急修正（[[term:bod-26-04]]）・第 6 章の暗号サンセットは、自社内製チームだけの話ではありません。外部事業者へ委託する発注者であっても、第 1 章 1.5 節で示した **発注者による検証器付きリポジトリとクラウドの直接所有・緊急脆弱性修正の事前契約枠・引継ぎ時のテストおよび復旧検収** を契約へ落とし込んでおけば、保守事業者のスキルや組織分断に縛られず継続的セキュア開発を回し続けられます。
+Everything here applies equally to **buyers outsourcing delivery**: retain direct ownership of the verified Git repository, CI gates, and cloud accounts, pre-fund emergency remediation SLAs, and gate handovers on live tests and restores (Chapter 1.5).
 
-## 11.6 総合演習（Capstone Exercise）
+## 11.6 Capstone Exercise
 
-:::{tip} 総合演習 11.1：自システムの「1 枚セキュア設計書＋ADR 1 本」を仕上げる
-現在担当している（または想定する）システムを 1 つ選び、次の 4 点を A4・1〜2 枚で仕上げてみてください。これがそのまま事業者向け設計審査・受入評価の土台になります。
-
-1. **適合ティア割り当て**: 全コンポーネントを Tier 1 / 2 / 3 に分け、「重点的に適用する統制」と「あえて適用しない統制」を書く。
-2. **信頼境界入り DFD（Zone A〜E 相当）**: 非信頼入力・認証/BFF 境界・データ/クラウド境界・外部 AI/CI 境界・独立監査/復旧境界を点線で示し、矢印ごとに [[term:tlp]] 分類・トークン種別・検証方式を書く。
-3. **検証器マトリクス（最低 7 行）**: AI や人間がやりがちなミス（万能 Bearer、動的 SQL、`unwrap()`、併存ラップ、Egress 全許可、[RAG]{.index term="RAG (検索拡張生成)" sort="rag"} ACL 漏れ、テスト弱体化など）に対し、**目視ではなく自動で赤くする検証器**を 1 対 1 で書く。
-4. **[[term:adr]] 1 本**: 本章の 6 大トレードオフのうち自システムで最も悩ましい 1 つを選び、第 11.4 節の形式で決定理由・検証器・見直し期限を記録する。
+:::{tip} Capstone Exercise 11.1: Produce a One-Page Secure Design & ADR
+Pick a real or planned system and deliver 1–2 pages covering: **(1) Tier 1/2/3 assignment** (both applied and excluded controls); **(2) Zones A–E DFD** marking [[term:tlp]] labels, tokens, and boundary checks; **(3) a 7+ row verifier matrix** mapping common AI/human mistakes to automated checks; and **(4) one [[term:adr]]** documenting your toughest trade-off, verifiers, and review date.
 :::
 
-## 11.7 おわりに — 堅牢なソフトウェアを「プロセス」として作り続けるために
+## 11.7 Afterword — Keeping Resilient Software Alive as a Process
 
-本書では、「PoC / [Vibe Coding]{.index term="Vibe Coding" sort="vibe coding"} の成果物をどうすれば本番で回り続ける堅牢なシステムへ引き上げられるか」という出発点から、要件・契約・データ・トークン・クラウド・実装・暗号・テストと形式検証・供給網・AI 統治・リスクベース運用・FinOps・[ADR]{.index term="ADR (Architecture Decision Record)" sort="adr"} までの全体像を一本の体系としてまとめました。
+We started this book with one urgent question: *how do we turn [vibe-coded]{.index term="vibe coding" sort="vibe coding"} prototypes into resilient software that teams can actually operate and defend?* From requirements and contracts through data, tokens, cloud, coding, cryptography, testing and formal methods, supply chains, AI governance, risk-based operations, FinOps, and [ADRs]{.index term="ADR (Architecture Decision Record)" sort="adr"}, the answer never changed: **close the loop with conventions and deterministic verifiers.**
 
-ここで少しだけ、本書そのものがどのように作られたかという舞台裏を明かしておきます。本書は、**Gemini 4 Neon** によるオーケストレーションを通じて、構成設計・執筆・図表作成・組版・検証までを一貫して構築しました。ただし、その中身は机上の空論ではなく、`sorane-dev` リポジトリ群での実開発・運用を通じて積み上げてきたノウハウを土台としています。さらに本書自身のビルドパイプラインも、`sorane-mark` / `sorane-typeset` による決定論的組版、アクセシビリティ・構文の静的監査（SARIF ゼロ）、第 10 章 FEEL 決定表のビルド時形式検証、全ページ欠字監査、SLSA Build L3 来歴検証、配備後スモークテストという **閉ループ** を何度も回しながら磨き上げました。「AI を使って作る以上、まず教科書自身を閉ループで検証し続ける」――その実践の記録でもあります。
+A short note on how this book itself was built: it was orchestrated end to end with **Gemini 4 Neon**—spanning architecture, drafting, diagrams, typesetting, and verification—grounded in real engineering lessons from the `sorane-dev` repositories. Even the book's own build pipeline practices what it preaches: deterministic `sorane-mark` / `sorane-typeset` builds, zero-warning SARIF accessibility checks, build-time formal verification of Chapter 10's FEEL decision table, zero-missing-glyph PDF audits, SLSA Build L3 provenance, and post-deploy smoke tests.
 
-執筆を進めるなかで改めて痛感したのは、**「AI は最新の知識を驚くほど広く持っているが、頼む側に『引き出し』がなければ、それを適切に引き出す指示ができない」** という現実です。最新の標準や RFC、クラウド設計、暗号アルゴリズムを AI は知っています。それでも、こちらから問いを投げない限り、現場で本当に機能する設計や落とし穴がすべて自発的に出てくるわけではありません。
+Writing it reinforced one humbling lesson: **AI already holds astonishingly broad, up-to-date knowledge—yet without the requester's own mental models and experience, you cannot ask the questions that surface what truly matters in production.** The chapters practitioners value most—two-stage migration of "untouchable" legacy password hashes, pragmatic fallbacks where Workload Identity isn't available, why putting `CODEOWNERS` over all of `/tests/` stalls delivery, CISA BOD 26-04 and Security FinOps, source-scan blind spots in CBOMs and PQC algorithm trade-offs, outsourcing Dev/Ops handover traps, and the honest limits of formal verification like Lean 4—emerged only when human operators articulated real friction and pressed back.
 
-実際、本書で最も実務家の血肉になる章節の多く――たとえば「互換性の名のもとに触れないレガシーパスワードハッシュの二段階移行」「Workload Identity が使えないオンプレ・国産 IaaS の現実解」「`tests/` 全体へ人間承認を掛けて日常開発が詰まる罠」「BOD 26-04 のリスクベース優先順位と Security FinOps」「ソーススキャンだけの CBOM の盲点と PQC アルゴリズムの得手不得手」「日本の SI 構造における開発と運用保守の分離」「形式検証（Lean 4 等）の限界」――は、すべて **頼む側（人間）が現場の違和感や歴史的制約を言語化し、適切な問いをぶつけた瞬間に初めて立ち上がりました**。
+Left to default settings, AI drifts toward clean greenfield ideals. Real architecture holds the ideal firm *while* offering honest compensating controls and staged migrations. That is why strengthening your own drawers—on trust boundaries, operating costs, cryptography, and organizational reality—matters more than ever as models advance.
 
-AI は放っておくと最新クラウドの理想論へ偏りやすい一方で、現場を本当に動かすのは「理想を降ろさずに補償統制と段階移行を併記する誠実さ」であり、「知っている」ことと「検証器で強制できる」ことのあいだの溝を埋める設計力です。AI がどれほど進化しても、いや進化するからこそ、アーキテクトや発注者自身が信頼境界・運用コスト・組織の現実についての「引き出し」を磨き続ける価値は、むしろ高まり続けています。
+Securing AI-driven development is not a one-time checklist; it is a **long-haul campaign** as attack automation, models, cryptographic standards, and procurement practices all keep shifting. What endures is never a magic prompt trick—it is the eye for trust boundaries, separating data from instructions, minimizing tokens and privileges, and engineering deterministic verifiers that keep probabilistic tools honest. May this book serve as a steady companion as you build and operate resilient systems by process rather than luck.
 
-AI 駆動開発のセキュリティは、一度ルールを定めて終わる短期戦ではありません。攻撃手法も、モデルの能力も、暗号標準も、契約や調達の慣行も動き続ける **長丁場の戦い** になります。それでも、これからの時代に社会や事業を支えるシステムを守り抜くことを考えれば、避けて通ることはできない道です。私たちが磨くべきものは特定のプロンプトの言い回しではなく、**信頼境界を見抜く目、データと命令を分離する設計力、トークンや権限を最小に絞る規律、そして確率的な生成を囲い込む決定的な検証器（Verifier）を設計する力**です。本書が、皆さんの現場で「人の注意力に頼らず、プロセスとして堅牢なソフトウェアを作り、運用し続ける」ための頼れる伴走者となれば幸いです。
+## 11.8 References & Primary Standards
 
-## 11.8 参考文献・関連標準
-
-- Architecture Decision Records（ADR: https://adr.github.io/）
-- デジタル庁 DS シリーズ（DS-210 / DS-211 / DS-511 / DS-512 等）
-- NIST SSDF（SP 800-218）・[SLSA]{.index term="SLSA v1.1" sort="slsa"} v1.1・OWASP ASVS / API / Agentic Top 10
-- EU CRA / GDPR・本書の付録 A〜E（チェックリスト・演習解答・テンプレート・推奨パラメータ基準・用語集）
-- FinOps Foundation Framework（クラウド・AI 運用コスト統治）
+- Architecture Decision Records (ADR: https://adr.github.io/)
+- NIST SP 800-207, SP 800-63-4, SP 800-218 (SSDF), CISA Zero Trust Maturity Model & Secure by Design
+- [SLSA]{.index term="SLSA v1.1" sort="slsa"} v1.1, OWASP ASVS / API / Agentic Top 10
+- EU CRA & GDPR; Appendices A–E (Checklists, Exercise Solutions, Templates, Baselines & Glossary)
+- FinOps Foundation Framework

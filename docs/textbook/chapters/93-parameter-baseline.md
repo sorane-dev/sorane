@@ -1,59 +1,59 @@
 ---
-title: 付録 D 推奨技術パラメータ基準シート
-description: 本書単体で設計・レビュー・受入基準を引けるようにするための、認証・トークン・暗号・TLS・耐量子暗号（PQC）・境界上限・サプライチェーン・インシデント対応の推奨パラメータ基準値一覧。
-lang: ja
+title: Appendix D. Recommended Technical Parameter Baselines
+description: Self-contained baseline parameters for authentication TTLs, cryptography/TLS/PQC suites, parser bounds, supply-chain cooldowns, RBVM/BOD 26-04 SLAs, WORM retention, and waiver expirations.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 付録 D 推奨技術パラメータ基準シート
+# Appendix D. Recommended Technical Parameter Baselines
 
 :::lead
-本付録は、本書の各章で扱った設計原理を実際の設計書・設定ファイル・受入試験へ落とし込む際の**具体的な推奨パラメータ基準値**をまとめたものです。個別の法令要件・契約条件・適合ティア（第 1 章）に応じて厳格側または合理的な範囲で調整し、変更理由は必ず [[term:adr]] に記録してください。各基準値は暗号や脅威の動向に合わせて変化するため、実務では各標準化団体（NIST・IETF・OWASP 等）の最新動向も併せて定期的に見直してください。
+Concrete starting values for translating Chapters 1–11 into specs, configs, and acceptance tests. Adjust stricter or proportionally for your Conformance Tier and regulatory requirements, recording deviations in an [[term:adr]]. Review periodically against NIST, IETF, and OWASP updates.
 :::
 
-## D.1 認証・セッション・トークン基準値（第 3 章連動）
+## D.1 Authentication, Sessions & Tokens (Ch. 3)
 
-| 項目 | 推奨基準値（Tier 1 中心） | 備考・設計の根拠 |
+| Parameter | Baseline (Tier 1 Focus) | Notes / Rationale |
 | --- | --- | --- |
-| **アクセストークン有効期限（TTL）** | **5〜15 分** | ステートレス JWT でも失効遅延の窓を最小化。長寿命 Bearer 禁止 |
-| **リフレッシュトークン（一般業務）** | **アイドル 1〜7 日 / 絶対上限 30 日** | ローテーション必須。再利用検知時はトークン系譜全体を即時失効 |
-| **Web セッション Cookie（BFF）** | **アイドル 15〜60 分 / 絶対上限 8〜24 時間** | `HttpOnly`・`Secure`・`SameSite=Lax`（管理系 `Strict`）・`__Host-` 必須 |
-| **ステップアップ再認証の有効窓** | **5〜10 分以内** | 特権操作・鍵操作・アカウント回復・本番承認（[[term:hitl]]） |
-| **JIT 特権セッション（[[term:zsp-jit]]）** | **1〜4 時間** | チケット・理由・承認者紐付け。期限到来で自動失効 |
-| **[[term:break-glass]] 監査期限** | **利用時即時アラート / 24 時間以内に事後監査** | 監査後に必ず資格情報をローテーション |
-| **JWT クロックスキュー許容** | **30 秒以下** | `iss` / `aud` / `exp` / `nbf` / `typ: "at+jwt"` / `algorithms` 許可リスト必須 |
+| **Access token TTL** | **5–15 min** | Minimizes revocation window even on stateless JWTs; bans long-lived bearer tokens |
+| **Refresh token (standard)** | **1–7 days idle / 30 days max** | Rotation mandatory; reuse revokes entire token family |
+| **Web session cookie (BFF)** | **15–60 min idle / 8–24 h max** | `HttpOnly`, `Secure`, `SameSite=Lax` (`Strict` admin), `__Host-` required |
+| **Step-up re-auth window** | **5–10 min** | Privileged ops, keys, recovery, Passkey [[term:hitl]] approvals |
+| **JIT privileged session ([[term:zsp-jit]])** | **1–4 h** | Linked to ticket, reason, and approver; auto-expires |
+| **[[term:break-glass]] review** | **Instant alert / audit ≤ 24 h** | Rotate credentials after every use |
+| **JWT clock skew** | **≤ 30 s** | Enforce `iss`, `aud`, `exp`, `nbf`, `typ: "at+jwt"`, `algorithms` allowlist |
 
-## D.2 暗号・TLS・耐量子暗号（PQC）基準値（第 6 章連動）
+## D.2 Cryptography, TLS & Post-Quantum Baselines (Ch. 6)
 
-| 項目 | 推奨基準値 | 備考・非推奨（廃止対象） |
+| Parameter | Baseline | Notes / Prohibited Legacy |
 | --- | --- | --- |
-| **通信経路暗号化（TLS）** | **TLS 1.3**（ハイブリッド KEM 例：X25519MLKEM768） | TLS 1.0/1.1 禁止。TLS 1.2 は互換上やむを得ない期限付き例外のみ |
-| **共通鍵暗号（保存・エンベロープ）** | **[[term:aead]]**：AES-256-GCM / ChaCha20-Poly1305 / XChaCha20-Poly1305 | ECB・無認証 CBC・同一鍵 Nonce 再利用は全面禁止。AD に文脈束縛 |
-| **パスワード保護（[[term:kdf]]）** | **Argon2id**（推奨：Passkeys 優先で非保持化） | SHA-256 / MD5 / SHA-1 単体ハッシュは禁止 |
-| **鍵導出・拡張（[[term:kdf]]）** | **HKDF-SHA-256 / HKDF-SHA-384** | `info` パラメータに用途・バージョンを含めてドメイン分離 |
-| **ハッシュ・完全性検査（[[term:sri]] 等）** | **SHA-256 / SHA-384 / SHA3-256** | MD5・SHA-1 の新規利用は禁止 |
-| **ハイブリッド PQC 鍵カプセル化** | **[[term:x-wing]]**（ML-KEM-768 + X25519）等（FIPS 203 準拠）。将来の非格子バックアップとして **HQC**（標準化中）への切替余地を維持 | 古典単独 KEM との同一エンベロープ併存ラップ（OR 条件）禁止 |
-| **耐量子電子署名・リリース署名** | 用途別に使い分け：**ML-DSA**（FIPS 204：汎用）／**SLH-DSA**（FIPS 205：ルート・長期アーカイブ）。**FN-DSA**（FIPS 206 策定中）や将来の追加署名標準に備え可変長設計 | NIST IR 8547（古典公開鍵 2030 年非推奨・2035 年廃止）に整合し、1 回移行で終わらない暗号アジリティーを維持 |
-| **乱数生成（[[term:csprng]]）** | OS 提供 CSPRNG（`getrandom` / Web Crypto / `crypto.randomBytes`） | `Math.random()` や現在時刻シードは全面禁止 |
-| **暗号台帳形式** | **CycloneDX 1.6 [[term:cbom]]**（ソース／依存＋IaC/KMS/TLS 設定＋実行時観測の **3 層合成**） | ソース静的スキャンのみへの依存を排し、CI ドリフト検知と `target-migration-date` 管理で運用 |
-| **レガシー非可逆ハッシュ・長期データ移行** | **自己記述・可変長形式（PHC / バージョン付きエンベロープ）＋全件オフライン再ハッシュラップ＋ログイン時昇格＋外層再封印（B-LTA / RFC 4998）** | 固定長 `CHAR(40)` / `CHAR(64)` 保存、休眠アカウントの旧ハッシュ放置、無期限の旧検証コード残留を禁止 |
+| **Transport (TLS)** | **TLS 1.3** (hybrid KEM e.g., X25519MLKEM768) | Ban TLS 1.0/1.1; TLS 1.2 only as expiring exception |
+| **Symmetric (at rest / envelope)** | **[[term:aead]]**: AES-256-GCM / ChaCha20-Poly1305 / XChaCha20-Poly1305 | Ban ECB, unauth CBC, nonce reuse; bind context AD |
+| **Password protection ([[term:kdf]])** | **Argon2id** (prefer Passkeys) | Ban bare SHA-256 / MD5 / SHA-1 |
+| **Key derivation ([[term:kdf]])** | **HKDF-SHA-256 / HKDF-SHA-384** | Domain-separate via `info` label |
+| **Hashes / integrity ([[term:sri]])** | **SHA-256 / SHA-384 / SHA3-256** | Ban new MD5 / SHA-1 |
+| **Hybrid PQC KEM** | **[[term:x-wing]]** (ML-KEM-768 + X25519, FIPS 203); keep upgrade path for **HQC** | Ban classical + hybrid dual-wrap in same envelope |
+| **PQC signatures** | **ML-DSA** (FIPS 204 general) / **SLH-DSA** (FIPS 205 root/B-LTA); variable-length readiness for **FN-DSA** (FIPS 206 draft) & future standards | Aligns with NIST IR 8547 (2030 deprecated / 2035 disallowed) |
+| **Randomness ([[term:csprng]])** | OS CSPRNG (`getrandom` / Web Crypto / `crypto.randomBytes`) | Ban `Math.random()` and timestamp seeds |
+| **Crypto inventory** | **CycloneDX 1.6 [[term:cbom]]** (**3-layer synthesis**: source/deps + IaC/KMS/TLS + runtime) | Wired to CI drift gates and `target-migration-date` |
+| **Legacy hashes & long-term data** | **Self-describing variable format + offline double-wrap + login upgrade + outer re-sealing (RFC 4998 / B-LTA)** | Ban `CHAR(40)`/`CHAR(64)`, dormant raw hashes, permanent legacy branches |
 
-## D.3 境界上限・サプライチェーン・運用目標基準値（第 5・7・8・10 章連動）
+## D.3 Parser Bounds, Supply Chain & Operations (Ch. 5, 7, 8 & 10)
 
-| 項目 | 推奨基準値 | 備考・設計の根拠 |
+| Parameter | Baseline | Notes / Rationale |
 | --- | --- | --- |
-| **非信頼入力サイズ上限** | **用途別に明示**（例：JSON API 1 MiB、文書 16 MiB） | 超過時はパニックせず `413` / `Err(InputTooLarge)` で拒否 |
-| **ネスト深度上限** | **64〜128 段階以下** | 超過時は即座に `Err(NestingTooDeep)` で停止 |
-| **展開後サイズ比（ZIP 等）** | **最大 10〜50 倍 / 絶対上限明示** | 圧縮爆弾（ZIP Bomb）によるメモリ・ディスク枯渇防止 |
-| **依存更新クールダウン期間** | **公開後 3〜7 日**（緊急 CVE 修正を除く） | 侵害リリースがコミュニティで検知・撤回される前に踏まないため |
-| **配備後エラー率・スモーク監視** | **公開後 30 分間** | 負例認証プローブ（`401`/`404`）と CSP/HSTS ヘッダ検証を必須化 |
-| **重大インシデント・悪用脆弱性対応** | **積極悪用時は 24 時間以内の早期通知・暫定封じ込め** | EU CRA の 24 時間早期警告・72 時間評価報告・[[term:vex]] 更新と整合 |
-| **リスクベース脆弱性修正 SLA（[[term:bod-26-04]] / [[term:ssvc]] 準拠目安）** | **公開×KEV×完全制御：3 日以内＋[[term:forensic-triage]] ／ 高優先：14 日 ／ 計画：60 日 ／ 非到達・低リスク：次回更改** | [[term:cvss]] 単独ではなく外部露出・[[term:kev]]・攻撃自動化・[[term:epss]]・[[term:vex]] 到達性で優先順位と緩和策（露出遮断・仮想パッチ）を判断 |
-| **[[term:worm]] 監査ログ保持期間** | **Tier 1：最低 1〜7 年**（法令・契約に従う） | 本番とは別アカウントへ書込専用転送。PII・トークン文字列非格納 |
-| **例外（[[term:waiver]]）有効期間** | **原則 30〜90 日**（無期限例外は禁止） | 期限到来時に CI を自動で赤くして再評価を強制 |
+| **Untrusted input size cap** | Explicit per route (e.g., 1 MiB JSON, 16 MiB doc) | Return `413` / `Err(InputTooLarge)` without panic |
+| **Nesting depth cap** | **64–128 levels** | Return `Err(NestingTooDeep)` |
+| **Expanded size ratio (ZIP, etc.)** | **10–50× max + hard byte cap** | Stops compression bombs |
+| **Dependency cooldown** | **3–7 days** (excl. urgent CVEs) | Avoids early poisoned releases |
+| **Post-deploy smoke watch** | **30 minutes** | Negative probes (`401`/`404`) + CSP/HSTS headers |
+| **Active-exploit / major incident** | **≤ 24 h early warning & containment** | Aligns with EU CRA 24h/72h/[[term:vex]] timelines |
+| **RBVM patch SLA ([[term:bod-26-04]] / [[term:ssvc]])** | **Exposed×KEV×Total: ≤ 3 d + [[term:forensic-triage]] · P1: ≤ 14 d · P2: ≤ 60 d · Non-reachable/low: next refresh** | Combine exposure, [[term:kev]], automation, [[term:epss]], and [[term:vex]]—never raw [[term:cvss]] alone |
+| **[[term:worm]] audit retention** | **Tier 1: 1–7 years minimum** (per law/contract) | Separate-account write-only; zero PII/secrets |
+| **[[term:waiver]] lifetime** | **30–90 days typical** (no perpetual waivers) | Auto-fails CI upon expiration |
 
-:::{note} 本基準シートの使い方
-本付録の数値は「すべてのシステムに一律強制する硬直した法律」ではなく、設計の出発点となる健全なベースラインです。たとえば Tier 3 の静的サイトにはトークン TTL や PQC KEM の項目は不要ですし、逆に金融・医療・公的認証基盤ではさらに厳しい基準値や法令要件が適用されます。各値は定期的に見直し、改訂理由を [[term:adr]] に残して運用してください。
+:::{note} Using These Baselines
+Treat this table as a healthy starting point rather than rigid dogma: static Tier 3 sites skip token TTLs and PQC KEMs, while financial, healthcare, or regulated public platforms enforce stricter statutory thresholds.
 :::

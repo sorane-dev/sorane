@@ -1,4 +1,4 @@
-/* O'Reilly-grade A5 Technical Book stylesheet (DADS v2.1 palette) for SORANE-SEC-BOOK */
+/* O'Reilly-grade A5 Technical Book stylesheet (DADS v2.1 palette) for SORANE-SEC-BOOK (English Edition) */
 :root {
   --dads-blue-900: #0017c1;
   --dads-blue-1000: #00118f;
@@ -29,10 +29,10 @@
   /* Spread running headers & outer-edge page numbers */
   @page :left {
     @top-left {
-      content: "AI駆動型セキュア設計・開発";
-      font-size: 7.1pt;
+      content: "AI-Driven Secure-by-Design Architecture & Engineering";
+      font-size: 6.9pt;
       color: #595959;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
     }
     @top-right { content: none; }
     @bottom-left {
@@ -48,9 +48,9 @@
     @top-left { content: none; }
     @top-right {
       content: string(chapter-title);
-      font-size: 7.1pt;
+      font-size: 6.9pt;
       color: #595959;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.015em;
     }
     @bottom-left { content: none; }
     @bottom-right {
@@ -132,21 +132,22 @@
     column-count: 2;
     column-gap: 12pt;
     font-size: 7.4pt;
-    line-height: 1.5;
+    line-height: 1.46;
   }
 }
 
 body {
   font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
   color: var(--dads-gray-900);
-  font-size: 9.2pt;
-  line-height: 1.7;
+  font-size: 9.1pt;
+  line-height: 1.56;
   text-align: justify;
+  hyphens: auto;
   orphans: 2;
   widows: 2;
 }
 
-/* ===== Commercial O'Reilly-grade full-bleed A5 Cover ===== */
+/* ===== Commercial O'Reilly-grade full-bleed A5 Cover (English) ===== */
 [role="doc-cover"],
 .sorane-page-cover {
   page: cover;
@@ -164,17 +165,17 @@ body {
   border-bottom: 5mm solid var(--dads-navy);
 }
 
-/* Top deep-navy signature bar (full-bleed edge-to-edge) */
+/* Top deep-navy signature bar (full-bleed edge-to-edge, single crisp line) */
 [role="doc-cover"] > p:first-child {
   display: block;
   background-color: var(--dads-navy);
   background-image: linear-gradient(135deg, #061229 0%, #00118f 65%, #0017c1 100%);
   color: #ffffff;
-  font-size: 10.8pt;
+  font-size: 8.8pt;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.015em;
   text-align: center;
-  padding: 6.5mm 0 6mm 0;
+  padding: 5.8mm 0 5.4mm 0;
   margin: 0;
 }
 
@@ -188,42 +189,43 @@ body {
 
 [role="doc-cover"] img {
   display: block;
-  margin: 16mm auto 14mm auto;
-  max-width: 100mm;
-  max-height: 94mm;
+  margin: 14mm auto 11mm auto;
+  max-width: 96mm;
+  max-height: 90mm;
   width: auto;
   height: auto;
   object-fit: contain;
 }
 
-/* Full-bleed Sorane Cobalt gradient title banner (positioned in lower third) */
+/* Full-bleed Sorane Cobalt gradient title banner (2 crisp lines, positioned in lower third) */
 [role="doc-cover"] h1 {
   string-set: none;
   display: block;
   background-color: var(--dads-blue-900);
   background-image: linear-gradient(135deg, #00118f 0%, #0017c1 62%, #1746e0 100%);
   color: #ffffff;
-  font-size: 24pt;
+  font-size: 19.5pt;
   font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: 0.01em;
+  line-height: 1.22;
+  letter-spacing: 0.005em;
   border: none;
-  padding: 10mm 12mm 9.5mm 12mm;
-  margin: 16mm 0 0 0;
+  padding: 8mm 11mm 8mm 11mm;
+  margin: 10mm 0 0 0;
   text-align: left;
+  hyphens: none;
 }
 
-/* English subtitle right beneath banner (flush edge-to-edge) */
+/* Subtitle right beneath banner (flush edge-to-edge, single crisp line) */
 [role="doc-cover"] > h1 + p {
   display: block;
   background-color: #f4f7ff;
   border-bottom: 1.2pt solid var(--dads-blue-200);
   color: var(--dads-blue-1000);
-  font-size: 10.6pt;
+  font-size: 8.7pt;
   font-weight: 700;
-  letter-spacing: 0.015em;
-  padding: 4.5mm 0 4.5mm 0;
-  text-indent: 12mm;
+  letter-spacing: 0.008em;
+  padding: 4.2mm 0 4.2mm 0;
+  text-indent: 11mm;
   margin: 0;
   text-align: left;
 }
@@ -248,7 +250,7 @@ body {
   text-align: center;
 }
 
-/* ===== Formal Monochrome Title Page (扉) ===== */
+/* ===== Formal Monochrome Title Page ===== */
 .sorane-page-titlepage {
   page: titlepage;
   break-before: page;
@@ -256,6 +258,7 @@ body {
   page-break-after: always;
   text-align: center;
   padding-top: 28mm;
+  hyphens: none;
 }
 
 .sorane-page-titlepage > p:first-child {
@@ -269,197 +272,95 @@ body {
 
 .sorane-page-titlepage h1 {
   string-set: none;
-  font-size: 18pt;
-  line-height: 1.4;
+  font-size: 16.2pt;
+  line-height: 1.32;
   color: var(--dads-gray-900);
   border-top: 1.8pt solid var(--dads-gray-900);
   border-bottom: 1.8pt solid var(--dads-gray-900);
   padding: 8mm 2mm;
   margin: 0 0 6mm 0;
   text-align: center;
+  hyphens: none;
 }
 
 .sorane-page-titlepage > h1 + p {
-  font-size: 8.6pt;
-  color: var(--dads-gray-700);
-  letter-spacing: 0.04em;
-  margin: 0 0 18mm 0;
-  text-align: center;
-}
-
-.sorane-page-titlepage > h1 + p + p {
   font-size: 8.8pt;
-  line-height: 1.75;
   color: var(--dads-gray-700);
-  margin: 0 6mm 24mm 6mm;
-  text-align: justify;
+  letter-spacing: 0.02em;
+  margin: 0 0 16mm 0;
+  text-align: center;
 }
 
-.sorane-page-titlepage > h1 + p + p + p {
-  font-size: 9pt;
-  font-weight: 600;
-  color: var(--dads-gray-900);
-  margin: 0 0 3mm 0;
+.sorane-page-titlepage p {
+  font-size: 8.8pt;
+  line-height: 1.6;
+  color: var(--dads-gray-700);
   text-align: center;
+  margin: 0 6mm 8mm 6mm;
+  hyphens: none;
 }
 
 .sorane-page-titlepage > p:last-child {
+  margin-top: 26mm;
   font-size: 7.8pt;
   color: var(--dads-gray-500);
-  margin: 0;
-  text-align: center;
+  letter-spacing: 0.04em;
 }
 
-/* ===== Back-Matter Colophon (奥付) ===== */
-[role="doc-colophon"],
+/* ===== Colophon ===== */
 .sorane-page-colophon {
   page: colophon;
   break-before: page;
+  font-size: 8.2pt;
+  line-height: 1.55;
+  color: var(--dads-gray-900);
   text-align: left;
-  padding-top: 26mm;
 }
 
-[role="doc-colophon"] h1 {
+.sorane-page-colophon h1 {
   string-set: none;
-  border-left: none;
-  border-bottom: 1.5pt solid var(--dads-gray-900);
-  padding-left: 0;
+  font-size: 11.5pt;
+  border-bottom: 1.2pt solid var(--dads-gray-900);
   padding-bottom: 3pt;
   margin-bottom: 8pt;
-  font-size: 12pt;
   color: var(--dads-gray-900);
 }
 
-[role="doc-colophon"] table {
-  margin-top: 10pt;
-  margin-bottom: 10pt;
+.sorane-page-colophon table {
   font-size: 7.8pt;
+  margin-block: 8pt;
 }
 
-[role="doc-colophon"] > p:last-of-type {
-  font-size: 7.6pt;
-  line-height: 1.6;
-  color: var(--dads-gray-700);
-  border-top: 0.75pt solid var(--dads-gray-200);
-  padding-top: 6pt;
-  margin-top: 10pt;
-  text-align: left;
-}
-
-/* ===== Table of Contents (目次) ===== */
-nav[role="doc-toc"] {
-  text-align: left;
-}
-
-nav[role="doc-toc"] h1 {
-  string-set: none;
-  margin-bottom: 10pt;
-}
-
-nav[role="doc-toc"] ol.sorane-toc-list {
-  list-style: none;
-  padding-left: 0;
-  margin: 0;
-}
-
-nav[role="doc-toc"] li.toc-level-1 {
-  margin-top: 6pt;
-  margin-bottom: 1.5pt;
-  font-weight: 700;
-  font-size: 8.6pt;
-  line-height: 1.45;
-  color: var(--dads-blue-1000);
-}
-
-nav[role="doc-toc"] li.toc-level-1 > a {
-  color: var(--dads-blue-1000);
-  text-decoration: none;
-}
-
-nav[role="doc-toc"] li.toc-level-1 > ol {
-  list-style: none;
-  padding-left: 11pt;
-  margin-top: 1.5pt;
-  margin-bottom: 3pt;
-}
-
-nav[role="doc-toc"] li.toc-level-2 {
-  font-weight: 400;
-  font-size: 7.7pt;
-  line-height: 1.42;
-  margin-bottom: 1pt;
-}
-
-nav[role="doc-toc"] li.toc-level-2 > a {
-  color: var(--dads-gray-900);
-  text-decoration: none;
-}
-
-/* ===== O'Reilly 2-Column Index (索引) ===== */
-.sorane-index {
-  text-align: left;
-  margin-top: 6pt;
-}
-
-.sorane-index-list {
-  column-count: 2;
-  column-gap: 12pt;
-  list-style: none;
-  padding-left: 0;
-  margin: 0;
-  font-size: 7.5pt;
-  line-height: 1.5;
-}
-
-.sorane-index-entry {
-  margin-bottom: 2.2pt;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-
-.sorane-index-term-label {
-  font-weight: 600;
-  color: var(--dads-gray-900);
-  margin-right: 3pt;
-}
-
-.sorane-index-sublist {
-  list-style: none;
-  padding-left: 9pt;
-  margin: 1pt 0 2pt 0;
-}
-
-.sorane-index-sub-label {
-  color: var(--dads-gray-700);
-  margin-right: 3pt;
-}
-
-/* ===== Body headings tuned for A5 measure (122mm) ===== */
+/* ===== Chapter headings ===== */
 h1 {
   font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
-  font-weight: 700;
-  color: var(--dads-blue-1000);
-  border-bottom: 2.5pt solid var(--dads-blue-900);
-  padding-bottom: 5pt;
+  font-weight: 800;
+  color: var(--dads-gray-900);
+  font-size: 15.2pt;
+  line-height: 1.28;
   margin-top: 0;
   margin-bottom: 10pt;
-  font-size: 15pt;
-  line-height: 1.32;
+  padding-bottom: 5pt;
+  border-bottom: 2pt solid var(--dads-blue-900);
   text-align: left;
-  string-set: chapter-title content(text);
+  hyphens: none;
+  string-set: chapter-title content();
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 h2 {
   font-family: "Noto Sans", "Noto Sans CJK JP", sans-serif;
   font-weight: 700;
   color: var(--dads-blue-1000);
-  border-left: 3.5pt solid var(--dads-blue-900);
-  padding-left: 6.5pt;
   margin-top: 14pt;
-  margin-bottom: 6pt;
-  font-size: 11.4pt;
-  line-height: 1.38;
+  margin-bottom: 5pt;
+  font-size: 11.2pt;
+  line-height: 1.32;
+  padding-bottom: 2pt;
+  border-bottom: 0.75pt solid var(--dads-blue-200);
   text-align: left;
+  hyphens: none;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -470,15 +371,15 @@ h3 {
   color: var(--dads-gray-900);
   margin-top: 10pt;
   margin-bottom: 4pt;
-  font-size: 9.8pt;
-  line-height: 1.4;
+  font-size: 9.7pt;
+  line-height: 1.36;
   text-align: left;
   break-after: avoid;
   page-break-after: avoid;
 }
 
 p, ul, ol {
-  margin-block: 5pt;
+  margin-block: 4.8pt;
 }
 
 li {
@@ -494,7 +395,7 @@ code, pre, kbd, samp {
 }
 
 code {
-  font-size: 8.1pt;
+  font-size: 8.0pt;
   background: var(--dads-gray-50);
   border-radius: 2px;
   padding: 0.4pt 2pt;
@@ -504,8 +405,8 @@ code {
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 7.4pt;
-  line-height: 1.38;
+  font-size: 7.3pt;
+  line-height: 1.36;
   margin-block: 7pt;
   table-layout: auto;
   text-align: left;
@@ -545,10 +446,10 @@ tbody tr:nth-child(even) td {
   padding: 7.5pt 10pt;
   border-radius: 3px;
   color: var(--dads-gray-900);
-  font-size: 8.9pt;
-  line-height: 1.6;
+  font-size: 8.8pt;
+  line-height: 1.5;
   margin-block: 6pt 10pt;
-  text-align: justify;
+  text-align: left;
 }
 
 /* O'Reilly-style book callouts */
@@ -558,10 +459,10 @@ aside.callout {
   border-left: 3.5pt solid var(--dads-blue-900);
   border-radius: 3px;
   padding: 7pt 9pt;
-  font-size: 8.4pt;
-  line-height: 1.56;
+  font-size: 8.3pt;
+  line-height: 1.48;
   margin-block: 8pt;
-  text-align: justify;
+  text-align: left;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -593,7 +494,7 @@ aside.callout.callout-warning {
 aside.callout .callout-title {
   font-weight: 700;
   color: var(--dads-gray-900);
-  font-size: 8.5pt;
+  font-size: 8.4pt;
   border-bottom: 1px solid var(--dads-gray-200);
   padding-bottom: 3pt;
   margin: 0 0 4.5pt 0;
@@ -669,8 +570,8 @@ pre.sorane-code {
   border: 1px solid var(--dads-blue-200);
   border-radius: 3px;
   padding: 5pt 6.5pt;
-  font-size: 7.1pt;
-  line-height: 1.44;
+  font-size: 7.0pt;
+  line-height: 1.42;
   color: var(--dads-gray-900);
   text-align: left;
   white-space: pre-wrap;

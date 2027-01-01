@@ -1,19 +1,19 @@
 ---
-title: 付録 C 明日から使える即戦力テンプレート集
-description: リポジトリ標準 AGENTS.md、SHA 固定 GitHub Actions セキュリティ CI、負例認可マトリクステスト、Rust Sans-IO＋境界付きパーサ＋fuzz ハーネス、ADR、CBOM/Waiver のコピペ可能な雛形集。
-lang: ja
+title: Appendix C. Ready-to-Use Templates
+description: Copy-paste starter templates for AGENTS.md, SHA-pinned GitHub Actions security CI, negative authorization matrix tests, Rust Sans-IO bounded parser + fuzz harness, ADR, and expiring Waiver YAML.
+lang: en
 author: Sorane Security Architecture Working Group
-date: "2026-12-31"
+date: "2027-01-01"
 status: published
 ---
 
-# 付録 C 明日から使える即戦力テンプレート集
+# Appendix C. Ready-to-Use Templates
 
 :::lead
-本付録は、第 1〜8 章で学んだ設計原則と [[term:verifier-loop]] を**今日からリポジトリへ導入するための最小テンプレート集**です。プロジェクト固有の要件や適合ティアに合わせて調整して利用してください。具体的な推奨パラメータの基準値は、付録 D（推奨技術パラメータ基準シート）を参照してください。
+Minimal copy-paste starters putting Chapters 1–10 and the [[term:verifier-loop]] into your repository today. Pair with Appendix D for concrete parameter baselines.
 :::
 
-## C.1 リポジトリ標準 `AGENTS.md` テンプレート
+## C.1 Repository Standard `AGENTS.md`
 
 ```markdown title="AGENTS.md"
 # Agent Engineering Contract
@@ -46,9 +46,9 @@ Stop and request Passkey-authenticated human review before modifying:
 - Cryptographic profiles, trust anchors, or CBOM files
 ```
 
-## C.2 最小権限・40 桁 SHA 固定 GitHub Actions セキュリティ CI
+## C.2 Minimal-Privilege, 40-Char SHA-Pinned Security CI (GitHub Actions)
 
-サードパーティ Action を導入する際は、必ず最新の 40 桁コミット SHA を取得してピン留めし、コメントにリリースバージョンを併記してください（下記 SHA は記述例のため、採用時は自社検証済みコミットに置換してください）。
+Replace example commit SHAs with verified commits for your organization when adopting:
 
 ```yaml title=".github/workflows/security-baseline.yml"
 name: Security Baseline
@@ -97,9 +97,7 @@ jobs:
           fi
 ```
 
-## C.3 負例認可マトリクス自動テスト雛形（TypeScript）
-
-「自分のデータが読める」テストだけでなく、「**権限のない主体が確実に拒否される**」表をそのままテストコードにします。
+## C.3 Negative Authorization Matrix Test Starter (TypeScript)
 
 ```ts title="tests/authz-matrix.test.ts"
 import assert from "node:assert/strict";
@@ -131,12 +129,12 @@ for (const row of MATRIX) {
 }
 
 async function invokeApiWithRole(_role: Role, _op: Op, _docId: string): Promise<{ status: number }> {
-  // 実装時はテスト用 DI 検証器を組み込んだアプリルータを呼び出す
+  // Wire to your app router configured with DI test verifiers
   throw new Error("wire to test app router");
 }
 ```
 
-## C.4 Rust Sans-IO ＋ 境界付きパーサ ＋ Fuzz ハーネス雛形
+## C.4 Rust Sans-IO Bounded Parser + Fuzz Harness
 
 ```rust title="crates/parser/src/lib.rs"
 #![forbid(unsafe_code)]
@@ -152,7 +150,7 @@ pub enum ParseError {
     InvalidUtf8,
 }
 
-/// 外部 I/O・時刻・乱数を持たない決定的な境界付きエントリポイント。
+/// Deterministic bounded entry point with zero external I/O, clocks, or RNG.
 pub fn parse_bounded(input: &[u8]) -> Result<usize, ParseError> {
     if input.len() > MAX_INPUT_BYTES {
         return Err(ParseError::InputTooLarge);
@@ -181,41 +179,39 @@ pub fn parse_bounded(input: &[u8]) -> Result<usize, ParseError> {
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
-    // どんなバイト列が入ってもパニックしないことを検証する
+    // Must never panic on any byte sequence
     let _ = my_parser::parse_bounded(data);
 });
 ```
 
-## C.5 セキュリティ ADR テンプレート
+## C.5 Security ADR Template
 
 ```markdown title="docs/adr/0001-decision-title.md"
-# ADR-0001: <設計判断のタイトル>
+# ADR-0001: <Decision Title>
 
 - **Status**: Proposed | Accepted | Superseded
 - **Date**: YYYY-MM-DD
 - **Conformance Tier**: Tier 1 | Tier 2 | Tier 3
-- **Review Date**: YYYY-MM-DD（期限付き見直し日）
+- **Review Date**: YYYY-MM-DD
 
-## Context（背景・制約）
-何が問題で、どの信頼境界・脅威（STRIDE / HNDL / ASI 等）に関係するか。
+## Context
+What problem, trust boundary, and threat (STRIDE / HNDL / ASI) drive this decision?
 
-## Options Considered（検討した選択肢）
-1. **Option A（安全側）**: 利点 / 欠点
-2. **Option B（利便・速度側）**: 利点 / 欠点
+## Options Considered
+1. **Option A (Security-First)**: pros / cons
+2. **Option B (Speed / Cost / UX)**: pros / cons
 
-## Decision（決定と理由）
-採用した選択肢と、他の案を却下した明確な理由。
+## Decision
+Selected option and clear rationale for rejecting alternatives.
 
-## Deterministic Verifiers（答え合わせ手段）
-この決定が将来の変更（人間・AI）で壊れないよう、どのテスト／静的検査で守るか。
+## Deterministic Verifiers
+Automated tests or static checks stopping future drift (human or AI).
 
-## Consequences（トレードオフ・残余リスク）
-受け入れた制約、例外（Waiver）の有無、将来の移行条件。
+## Consequences
+Accepted trade-offs, active waivers, and migration triggers.
 ```
 
-## C.6 期限付き例外（Waiver）YAML テンプレート
-
-修正不能な上流 CVE や移行期間中の廃止予定暗号アルゴリズムを管理する際の最小記録フォーマットです。**失効期限の超過を CI で失敗させる**ことで、例外の永久放置を防ぎます。
+## C.6 Expiring Waiver YAML Template
 
 ```yaml title=".security/waivers.yaml"
 waivers:
@@ -223,13 +219,13 @@ waivers:
     category: cbom-sunset # cbom-sunset | osv-cve | license
     target: "legacy-algo-or-GHSA-xxxx-xxxx-xxxx"
     component: "services/legacy-gateway"
-    reason: "旧取引先システム切替待ち（別バージョンプロトコルで隔離済み）"
-    mitigating_control: "エッジ WAF レート制限・監査ログ監視・新規利用 CI 遮断"
+    reason: "Waiting on partner cutover (isolated on separate versioned endpoint)."
+    mitigating_control: "Edge WAF rate limit, audit alerting, CI blocks new usage."
     approver: "security-owner@example.org"
     approved_at: "2026-12-31"
-    expires_at: "2027-03-31" # 90 日以内を推奨。超過時は CI を失敗させる
+    expires_at: "2027-03-31" # <= 90 days recommended; CI fails automatically when expired
 ```
 
-:::{tip} テンプレート運用のコツ
-これらのテンプレートは「一度コピーしたら終わり」ではなく、`AGENTS.md` と CI ゲートに結び付けて**常に赤くなるか試す**（ネガティブテストを一度わざと落として確認する）のが鉄則です。検証器が本当に機能していること自体を確かめてから、チームや事業者の標準テンプレートとして展開してください。
+:::{tip} Tip: Always Test Your Verifier Red First
+Intentionally break a negative test once after adopting each template to confirm your gate actually turns red before trusting it across teams.
 :::
