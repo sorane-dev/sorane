@@ -18,7 +18,7 @@ toc: false
 | 英題 | AI-Driven Secure-by-Design Architecture & Engineering |
 | 発行 | 2027 年 1 月 第 1 版 |
 | 編纂・発行 | {{doc_owner}} |
-| 公開 URL | https://sorane.dev/books/security/ |
+| 公開 URL | https://sorane.dev/books/security/ja/ |
 | 情報分類・利用区分 | FIRST TLP:CLEAR（公開・教育・実務利用可） |
 | 判型・組版 | A5 判（148mm × 210mm）・sorane-mark / sorane-typeset による決定論的組版（PDF/A-3b + PDF/UA-1・EPUB 3.3） |
 | ビルド識別 | {{build_date_jst}}（rev. {{build_commit}}） |

@@ -1,63 +1,63 @@
 ---
-title: 第2章 データライフサイクル、プライバシーとマルチテナント設計
-description: 過剰保管が招く被害拡大、「持たない設計」（Zero-Upload）の判断基準と限界、TLP 2.0 分類と TTL のコード強制、暗号学的消去（Crypto-Shredding）の現実的な落とし穴（検索・キャッシュ・監査ログ）、そしてマルチテナント分離（共有 DB＋RLS vs スキーマ分離 vs 物理分離）の設計選択を解説する。
-lang: ja
+title: Chapter 2. Data Lifecycle, Privacy, and Multi-Tenant Architecture
+description: How over-retention amplifies minor bugs into catastrophic breaches, when local-first (Zero-Upload) works and where its trade-offs lie, enforcing TLP 2.0 classification and TTL policies in code, practical realities of crypto-shredding (search indexes, caches, audit logs), and choosing between Pool+RLS, Bridge, and Silo multi-tenancy.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第2章 データライフサイクル、プライバシーとマルチテナント設計
+# Chapter 2. Data Lifecycle, Privacy, and Multi-Tenant Architecture
 
 :::lead
-どれだけ優れた認証やファイアウォールを築いても、「**あらゆる顧客の過去 5 年分のデータを、期限も分類もなく 1 か所に平文で貯め込んでいる**」構造では、たった 1 つのバグが事業存続を揺るがす全面流出に化けます。本章では、データを「持たない」判断から、分類・保存期限のコード強制、[[term:crypto-shredding]] の現実的な運用課題、そして[マルチテナント]{.index term="マルチテナント分離" sort="まるちてなんと"}分離の設計選択までを一気通貫で解きほぐします。
+Even the strongest authentication and firewalls cannot save a design that **dumps five years of unclassified customer plaintext into one shared bucket.** A single missing predicate turns a routine bug into an existential breach. This chapter walks end to end through not holding data at all, enforcing classification and retention in code, navigating the real-world traps of [[term:crypto-shredding]], and designing resilient [multi-tenant isolation]{.index term="multi-tenant isolation" sort="multi-tenant isolation"}.
 :::
 
-## 2.1 事故シナリオ：2 年間の「親切な機能追加」が全顧客流出の下地になるとき
+## 2.1 Incident Scenario: How Two Years of "Helpful" Features Primed a Total Breach
 
-ある B2B 向け業務 SaaS は、最初の顧客が 10 社ほどの時期に、ごくオーソドックスな構成でスタートしました。コストと運用のシンプルさを考えて単一の共有 PostgreSQL データベースを採用し、すべてのテーブルに `tenant_id` カラムを持たせてアプリケーション側の `WHERE tenant_id = ?` で分離する方式です。「クラウド DB のディスク暗号化もオンにしてあるし、小規模なうちはこれで十分だろう」と誰もが納得していました。
+A growing B2B SaaS started cleanly with ten customers and a pragmatic architecture: one shared PostgreSQL database, a `tenant_id` column on every table, and `WHERE tenant_id = ?` in application queries. "Cloud disk encryption is enabled and we're small—this is plenty," the team reasoned.
 
-そこから 2 年かけてサービスが順調に伸びるあいだに、顧客や営業チームの要望に応える形で、現場ではよくある改修が少しずつ積み重なっていきます。契約書や見積書を瞬時に探したいという要望を受けて全文検索（Elasticsearch）を導入し、原本テキストをそのまま同期するようにしました。障害復旧に備えて日次スナップショットの保持期間を 90 日間に延長し、外部キー参照を壊さずに解約処理を行うため、削除は `deleted_at` フラグを立てる論理削除に統一します。「将来、過去の傾向分析や AI 要約に使えるかもしれない」という期待もあり、解約済みテナントのデータも物理削除は先送りされていました。
+Over the next two years, reasonable customer and sales requests stacked up one small change at a time. To power instant search across contracts and quotes, the team synced full document plaintext into Elasticsearch. To guard against operational mistakes, daily backup retention grew to 90 days. To preserve foreign keys when customers churned, deletions switched to soft deletes (`deleted_at`). And hoping to train analytics or AI summarization later, the team postponed hard-deleting churned tenants' data indefinitely.
 
-事件が起きたのは、ある営業案件で急ぎ「見積書一覧の CSV エクスポート機能」を追加した直後でした。開発者が生成 AI に既存クエリを元に実装案を出させ、動作確認で自社テストアカウントの CSV が正しく落ちたのを見てそのままリリースしたのですが、サブクエリ内の `WHERE tenant_id = ?` が 1 箇所だけ抜け落ちており、他社の見積書まで出力できてしまう [[term:idor]] が混入していました。
+Then came a rushed feature: "Export quotes to CSV." A developer asked an AI assistant to scaffold the endpoint based on an existing query, verified that their own test account downloaded a valid CSV, and shipped it. Inside one subquery, `WHERE tenant_id = ?` was missing—a classic [[term:idor]] letting callers export other companies' quotes.
 
-この 1 行のミスを「1 件の不具合」ではなく「会社存続の危機」へと変えてしまったのは、それまでの 2 年間に積み上がったデータ設計でした。共有テーブルの単層防御（[[term:defense-in-depth]] なし）だったため全顧客が同じ影響範囲に入り、さらに無期限の保管・論理削除・全文検索への同期・長期バックアップが重なっていた結果、**すでに解約して「完全に消えたはず」だった過去 5 年分の顧客データ**までが流出・残留調査の対象になったのです。
+What escalated that one-line bug from an isolated defect into a company-threatening breach was the previous two years of data design. Because single-layer shared tables lacked [[term:defense-in-depth]], every active customer sat in the same blast radius. Worse, indefinite retention, soft deletes, search-index copies, and long-lived backups meant **five years of data belonging to churned customers who believed their records had been erased** were swept into the incident and disclosure scope.
 
-ここで見えてくるのは、データセキュリティが「ディスク暗号化をオンにするかどうか」の二択ではないということです。**データの発生から消滅までのライフサイクル全体で、「そもそも持たない」「混ぜない」「確実に消せる」構造を設計する**ことが不可欠です。
+Data security is never just a checkbox asking whether disk encryption is turned on. **Across birth, storage, replication, and destruction, your architecture must minimize, isolate, and verifiably erase data.**
 
-## 2.2 「持たない設計」のアーキテクチャ：データ最小化と Zero-Upload
+## 2.2 Local-First Design: Data Minimization and Zero-Upload
 
-第 1 章の憲章原則 1 で掲げたとおり、もっとも堅牢な防御は「**漏れて困るデータをサーバに送らない・持たない**」ことです。近年のブラウザ技術と WebAssembly（Wasm）の成熟により、以前は「サーバにアップロードして処理するしかなかった」作業の多くが、利用者の端末内で高速かつ安全に完結できるようになっています。
+As Chapter 1 emphasized, the strongest leak prevention is **never sending or persisting sensitive data on a server.** Modern browser capabilities and WebAssembly (Wasm) let endpoints execute work locally that previously demanded server uploads.
 
-典型的な好例が、公的 XML や PDF の構造チェック、電子署名のローカル検証、ファイルの変換・無害化、個人メモや秘密鍵の暗号化保管庫（[[term:owner-vault]]）などです。サーバ側が「受け取ったデータを一切保存しない」、あるいはそもそも「ブラウザからサーバへの通信自体を発生させない（Zero-Upload）」設計にできれば、サーバ侵害による漏えいリスク、個人情報保護法や GDPR 上の保管責任、そして削除要求への対応コストを一挙に圧縮できます。
+Great candidates include validating structured XML or PDF documents, verifying digital signatures locally, sanitizing/converting files, and encrypting personal vaults with keys derived from device-bound secrets ([[term:owner-vault]]). When a server stores zero payload—or better, the browser never transmits the file at all (Zero-Upload)—you dramatically shrink breach exposure, regulatory scope under GDPR/CCPA and sectoral privacy laws, and deletion-request overhead.
 
-### 正直なトレードオフ：いつでもローカル完結できるわけではない
+### Honest Trade-Offs: Local-First Cannot Solve Every Workflow
 
-もっとも、実務のアーキテクトに「全部ローカルに置いてください」と言うのは無責任です。Zero-Upload や端末内暗号化（E2EE）には、明確な制約とトレードオフが存在します。
+Telling every architect to "keep everything on the client" would be unrealistic. Zero-Upload and end-to-end encryption (E2EE) carry clear constraints:
 
-| 観点 | ローカル完結 / E2EE 設計 | サーバ集中保管設計 |
+| Dimension | Local-First / E2EE Design | Server-Centralized Storage |
 | --- | --- | --- |
-| **サーバ侵害時の被害** | 平文が存在しないため極めて小さい | 保管データ全体が危険に晒される |
-| **端末紛失・鍵忘れ時の復旧** | ユーザーが鍵を失うと**事業者も復旧不能**になりやすい | 管理者によるアカウント回復・再発行が容易 |
-| **横断検索・集計・AI 分析** | 端末内で復号できる範囲に限定される | 大規模な全文検索・BI・バッチ処理がしやすい |
-| **企業監査・eDiscovery** | 業務管理者が平文を監査できない構成になり得る | 権限管理のもとで監査ログ・証跡保全がしやすい |
+| **Impact of server compromise** | Minimal—no plaintext exists on the server | All stored customer data is exposed |
+| **Device loss / lost-key recovery** | If the user loses keys, **the provider often cannot recover data** | Admin recovery and re-issuance are straightforward |
+| **Cross-doc search, BI & AI analytics** | Limited to data decrypted on the local device | Easy to index, aggregate, and batch-process centrally |
+| **Enterprise audit & eDiscovery** | Admins may be unable to inspect plaintext contents | Controlled inspection and evidence preservation are simpler |
 
-現場で最も賢い落とし所は、**機能ごとに処理配置を切り分けること**です。たとえば「検証して閲覧するだけ」のワークフローは端末内 Wasm で完結させ、複数人での承認や長期保管が本当に必須なデータだけをサーバへ送る。さらにサーバへ送る場合も、「平文をそのまま DB に入れる」のではなく、次の節で解説する **TLP 分類・TTL・[[term:envelope-encryption]]・テナント分離** の 4 点セットを必ず強制します。
+The pragmatic sweet spot is **splitting placement by workflow.** Run inspect-and-view operations inside client-side Wasm with zero upload, and send to the server *only* data that genuinely requires multi-user workflows or long-term retention. Whatever does land on the server must carry four mandatory controls: **TLP classification, explicit retention policy, [[term:envelope-encryption]], and tenant isolation.**
 
-## 2.3 データ分類（TLP 2.0）と保存期限（TTL）をコードで強制する
+## 2.3 Enforcing TLP 2.0 Classification and Retention in Code
 
-多くの企業には立派な「情報セキュリティ管理規程（PDF）」があり、そこには「機密情報は限定共有として適切に取り扱うこと」と書かれています。ところが実際のコードベースを開くと、そのデータがどの機密区分なのか、いつ削除されるべきなのか、外部 LLM API に投げてよいのかという情報が、データベースのテーブルにも TypeScript の型にも一切表現されていません。これでは人間も AI エージェントも、悪気なく機密データをログに出力し、外部 AI に送信し、無期限に保存してしまいます。
+Many organizations maintain impressive PDF security policies declaring that "confidential data must be handled with restricted sharing." Open the codebase, however, and neither database columns nor application types know a value's sensitivity, deletion deadline, or whether it may be sent to an external LLM API. Unsurprisingly, humans and AI agents alike log sensitive payloads, send them to third-party APIs, and store them forever.
 
-そこで本書では、**[[term:tlp]]（TLP 2.0：`CLEAR` / `GREEN` / `AMBER` / `RED`）と保持ポリシー（期限付き TTL、または法令・契約根拠に基づく明示的な保持区分）を「データの作成時点で必須付与するメタデータ」** として扱います。ここでの鉄則は、「**未分類・保持方針未定のデータを保存しない（フェイルクローズ）**」です。分類ラベルや保持区分が付いていないデータは、外部 AI への送信も、永続ストレージへの保存も、自動的に拒否します。
+This book treats **[[term:tlp]] (TLP 2.0: `CLEAR` / `GREEN` / `AMBER` / `RED`) and retention policy (a hard TTL or an explicitly documented legal/contractual retention class)** as mandatory metadata attached at creation time. The rule is **fail-closed**: unclassified data or data lacking a retention policy cannot be written to persistent storage or transmitted to external AI APIs.
 
-次のコードは、TypeScript で外部 AI への送信ゲートを型と実行時チェックの両方で強制する簡単な例です。
+Here is how TypeScript can enforce an external AI egress gate with both static types and runtime checks:
 
 ```ts title="good/classified-egress.ts"
 export type TlpLevel = "CLEAR" | "GREEN" | "AMBER" | "RED";
 
 export interface ClassifiedPayload<T> {
   readonly tlp: TlpLevel;
-  readonly expiresAtUnix: number; // 一時データ・外部送信ペイロードでは TTL 明示を必須化
+  readonly expiresAtUnix: number; // Mandatory TTL on transient/outbound payloads
   readonly value: T;
 }
 
@@ -68,7 +68,7 @@ export class ClassificationPolicyError extends Error {
   }
 }
 
-/** 外部 LLM API へ送信できるのは TLP:CLEAR かつ有効期限内のデータのみ */
+/** Only TLP:CLEAR, unexpired payloads may cross to an external LLM API */
 export function assertExternalAiEgressAllowed<T>(
   payload: ClassifiedPayload<T>,
   nowUnix: number,
@@ -77,84 +77,86 @@ export function assertExternalAiEgressAllowed<T>(
     throw new ClassificationPolicyError("expired payload cannot be processed");
   }
   if (payload.tlp !== "CLEAR") {
-    // GREEN / AMBER / RED や未知の値はすべてフェイルクローズで拒否
+    // GREEN, AMBER, RED, and any unknown value fail closed
     throw new ClassificationPolicyError(`TLP:${payload.tlp} is blocked from external AI egress`);
   }
   return payload.value;
 }
 ```
 
-この構造が効く理由は、**AI エージェントや新任開発者が新しい外部 API 連携を追加しようとしたとき、素の `string` をそのまま渡せなくなる**点にあります。`assertExternalAiEgressAllowed` を通すことが送信クライアントの唯一の入口になっていれば、万一誤って `AMBER`（限定共有）の顧客データを渡すコードが書かれても、負例テストと実行時ゲートの両方で確実に遮断されます。また、構造化ログの出力層にも同じ仕組みを入れれば、`AMBER` / `RED` の本文が誤ってログ収集基盤へ流れ込む事故を構造的に防げます。
+Because `assertExternalAiEgressAllowed` is the single entry point to the outbound AI client, **neither a new hire nor an AI agent can accidentally pass a bare `string`.** Any accidental attempt to forward `AMBER` customer records fails both negative tests and runtime enforcement. Apply the exact same pattern to structured logging sinks so confidential bodies never slip into observability pipelines.
 
-なお、実務の基幹システムにおける会計伝票・契約台帳・取引マスタ等には、**法令・契約上の長期保持や、アカウント存続中は保持し続ける（短い固定 TTL を設定できない）データ**が必ず存在します。重要なのは「全テーブルに無理やり短い TTL を付けること」ではなく、「**放置された無管理データをなくすこと**」です。永続データでは `fixed_ttl`（期限付き削除）・`account_lifecycle`（解約・契約終了を起点に削除）・`statutory_hold`（根拠法令・見直し時期を明示した長期保持）のように保持区分を型や台帳で必須化し、外部送信する一時ペイロードのように短い寿命で扱うべき領域では上の例のように `expiresAtUnix` を強制する、と使い分けると現実の業務と無理なく両立できます。
+Real enterprise systems also hold accounting ledgers, contracts, and master records that cannot carry a short fixed TTL due to statutory mandates or active accounts. The goal is never forcing absurdly short TTLs onto every table—it is **eliminating unmanaged data sitting around forever.** Explicitly classify persistent records using retention categories such as `fixed_ttl` (time-bound expiry), `account_lifecycle` (deleted upon contract termination), or `statutory_hold` (documented legal basis and review date), while keeping strict `expiresAtUnix` enforcement on transient and outbound payloads.
 
-:::{note} 基礎補足: 「ディスク暗号化していれば安心」という大きな誤解
-クラウドのマネージド DB やストレージでは、たいてい「保存時暗号化（Encryption at Rest）」が標準で有効になっています。これを見て「暗号化済みだから安全だ」と考えてしまうエンジニアは少なくありません。
-しかしディスク暗号化が防げるのは、**データセンターから物理ディスクが盗まれた場合や廃棄媒体から復元される場合**だけです。アプリケーションが稼働している間、OS や DB エンジンは自動的に復号してアプリへ平文を返すため、**SQL インジェクション・[[term:idor]]・漏えいした管理者トークンといった現実の攻撃に対して、ディスク暗号化はほぼ無力**です。アプリ層での鍵分離・原子的認可・[データ最小化]{.index term="データ最小化" sort="でーたさいしょうか"}と組み合わせて初めて防御になります。
+:::{note} Background Note: The "Encryption at Rest Is Enough" Myth
+Cloud databases and object stores usually enable encryption at rest by default, tempting engineers to assume their data is "encrypted and safe."
+Disk encryption protects **only against physical theft of storage media or improper disposal.** While the application is running, the database transparently decrypts rows for authorized queries—offering virtually zero defense against **SQL injection, [[term:idor]], or stolen admin tokens.** Application-layer key separation, atomic authorization, and [data minimization]{.index term="data minimization" sort="data minimization"} are what stop real-world breaches.
 :::
 
-## 2.4 暗号学的消去（Crypto-Shredding）の現実解と落とし穴
+## 2.4 Practical Crypto-Shredding — And Its Three Real-World Traps
 
-顧客から「当社データを完全に消去してほしい」という要求が来たとき、あるいは保存期限（TTL）を迎えたとき、もっとも素朴な発想は `DELETE FROM docs WHERE tenant_id = ?` を実行することです。しかし本番システムのデータは、DB の本番テーブルだけにあるわけではありません。リードレプリカ、日次スナップショット、ポイントインタイムリカバリ（PITR）用 WAL ログ、オブジェクトストレージのバージョン履歴、アーカイブ済みのバックアップ——これらすべてから特定テナントの行だけを物理的に削り落とすのは、技術的にも運用の安全性としても極めて困難です。
+When a customer demands complete erasure—or when a record's TTL expires—the naive impulse is `DELETE FROM docs WHERE tenant_id = ?`. In production, however, copies scatter across read replicas, daily snapshots, PITR WAL archives, object-store version histories, and offline backups. Surgically purging one tenant's rows out of immutable historical snapshots is slow, risky, and often impractical.
 
-そこで有力な設計が、**[[term:envelope-encryption]]** と **[[term:crypto-shredding]]** の組み合わせです。仕組みは下図のように 2 層の鍵で構成されます。
+Pairing **[[term:envelope-encryption]]** with **[[term:crypto-shredding]]** solves that cleanly with two layers of keys:
 
-```d2 alt="データの発生時に収集要否を判定し、不要なものは端末内完結で非保存とし、保存が必要なものはTLP分類とTTLを設定し、テナント別のDEKで暗号化して期限到達や削除要求時にKMS/HSM上のDEK破棄による暗号学的消去を行うデータライフサイクル図" caption="図 2.1 データ最小化と暗号学的消去（Crypto-Shredding）のライフサイクル"
+```d2 alt="Data lifecycle diagram showing ingestion, local-first zero-upload option, mandatory TLP and TTL classification, per-tenant DEK envelope encryption inside KMS/HSM, and crypto-shredding via DEK destruction with WORM evidence" caption="Figure 2.1 Data minimization and crypto-shredding lifecycle"
 direction: right
 
-ingest: "データ発生・入力"
-local: "端末内処理（推奨）\nWasm / ブラウザ完結\nサーバ送信ゼロ"
-classify: "保存が必要な場合\n・TLP 2.0 ラベル必須\n・保存期限（TTL）必須\n・未分類は保存拒否"
-store: "テナント別 DEK 暗号化\n・DB / オブジェクト保存\n・バックアップも暗号文\n・KEK は KMS/HSM 保管" { shape: cylinder }
-shred: "暗号学的消去\n・DEK を KMS/HSM で破棄\n・バックアップ含め復元不能\n・消去証跡を WORM 記録"
+ingest: "Data Created / Ingested"
+local: "Local-First (Preferred)\nBrowser / Wasm only\nZero server upload"
+classify: "When Storage Is Required\n• TLP 2.0 label mandatory\n• Retention / TTL mandatory\n• Unclassified rejected"
+store: "Per-Tenant DEK Encryption\n• DB & object storage\n• Backups hold ciphertext only\n• KEK stays in KMS/HSM" { shape: cylinder }
+shred: "Crypto-Shredding\n• Destroy DEK in KMS/HSM\n• All backups unrecoverable\n• Log event to WORM audit"
 
-ingest -> local: "サーバ不要ならここ"
-ingest -> classify: "共有・永続化が必須"
-classify -> store: "最小限だけ保管"
-store -> shred: "TTL 到達 / 削除要求"
+ingest -> local: "No server needed"
+ingest -> classify: "Sharing / persistence required"
+classify -> store: "Store minimum"
+store -> shred: "TTL expired / erasure request"
 ```
 
-個別のデータ本体は、テナント（または利用者・文書単位）ごとに生成した専用の **DEK（データ暗号化鍵）** で暗号化します。そして、その DEK 自体は **[[term:cloud-kms]]** の外へ絶対に出ない **KEK（鍵暗号化鍵）** でラップ（暗号化）して管理します。こうしておけば、削除要求や TTL 到達時には、過去の無数のバックアップを掘り起こすことなく、**該当する DEK を KMS/HSM 上で安全に破棄（Destroy）するだけ**で、本番・レプリカ・過去バックアップのあらゆる複製が一瞬にして「数学的に復元不能なただの乱数」へと変わります。さらに「いつ・誰の承認で・どの鍵 ID を破棄したか」というメタデータだけを改ざん不能な監査ログに残せば、コンプライアンス上の消去証明もきわめて明快になります。
+Data payloads are encrypted using a dedicated **DEK (Data Encryption Key)** per tenant (or per sensitive scope). That DEK is itself wrapped by a **KEK (Key Encryption Key)** that never leaves **[[term:cloud-kms]]**. Upon erasure or TTL expiration, you do not dig through historical backups—you **securely destroy the DEK inside KMS/HSM**, instantaneously turning live tables, replicas, and every archived snapshot into mathematically unrecoverable ciphertext. Recording *who approved destroying which key ID and when* in a tamper-resistant audit log produces crisp compliance evidence.
 
-### 実務で必ずぶつかる 3 つの落とし穴
+### Three Traps Engineers Hit in Practice
 
-ところが実際に [[term:crypto-shredding]] を実装しようとすると、教科書的な綺麗な図には描かれていない現実的な問題が必ず出てきます。アーキテクトは最初からこの 3 つの答えを用意しておかなければなりません。
+Beautiful diagrams hide messy operational realities. Architects need concrete answers to three predictable traps up front:
 
-1. **全文検索インデックスと分析基盤（DWH）の盲点**: 本番 DB の本文を DEK で暗号化していても、検索しやすくするために OpenSearch や Elasticsearch へ平文を送り、集計のために BigQuery や Snowflake へそのままコピーしていれば、DEK を破棄しても検索エンジンと DWH に平文が丸ごと残ります。対策としては、**派生物（検索インデックス・キャッシュ・分析コピー）の寿命と削除経路を元データと明確に紐付ける**ことが必須です。テナント専用のインデックス／パーティションに分けて物理削除を自動連鎖させるか、検索に不要な機密フィールドを索引から最初から除外します。
-2. **Redis 等のインメモリキャッシュと TTL のズレ**: 復号済みの DEK や復号後の文書本文をキャッシュに長時間残しておくと、鍵を破棄した後もしばらく平文が読めてしまいます。キャッシュには短い TTL を強制し、鍵失効イベントを受けたら該当テナントのキャッシュキー名前空間（`tenant:{id}:*`）を一括パージする経路を設計します。
-3. **法的保持義務（Legal Hold）のある監査ログとの整合**: テナントが退会して DEK を破棄した後も、「誰がいつアクセスしたか」の監査証跡は法令や契約上数年間保持しなければならないことが一般的です。そのため、**監査ログには文書本文や氏名・メールアドレスといった機密ペイロードを絶対に書き込まず、不透明な識別子（内部 ID のハッシュや鍵 ID、操作種別、結果コード）だけを記録する**設計にしておきます。こうすれば、データ消去と監査保持義務が正面衝突しません。
+1. **Full-text search indexes and data warehouses (DWH).** Encrypting primary database columns with a DEK accomplishes nothing if plaintext gets replicated into OpenSearch, Elasticsearch, BigQuery, or Snowflake for fast search and analytics. **Bind the lifetime and deletion path of every derived copy to its source record**—isolate tenants into dedicated indexes/partitions for automated drop, or omit sensitive plaintext fields from search indexing altogether.
+2. **In-memory caches (Redis) lagging behind key destruction.** Caching decrypted DEKs or plaintext bodies lets deleted data remain readable until cache eviction. Enforce short cache TTLs and wire key-revocation events to purge the entire tenant namespace (`tenant:{id}:*`).
+3. **Legal holds on audit logs.** Even after a tenant churns and its DEK is destroyed, regulations and contracts typically require keeping access audit logs for years. **Never write document bodies, names, or emails into audit logs.** Record opaque identifiers (salted/hashed IDs, key IDs, action verbs, and result codes) so erasure requests and statutory audit retention never collide.
 
-さらに**鍵の粒度とコストの現実解**も押さえておきます。レコードや文書ごとに毎回 [[term:cloud-kms]] 上で専用の DEK を発行すると、数千万件規模では KMS の API 上限や保管コストに直面します。実務では、**Tier 1 機密やテナント解約時の即時消去が必要な領域はテナント単位 DEK（またはテナント KEK でラップしたエンベロープ鍵）で暗号学的消去を実現し**、既存の検索基盤や DWH にある通常業務データについては「**論理削除 ＋ 猶予期間後の定期物理パージ・インデックス再構築バッチ（消去完了 SLA ウィンドウを明文化）**」を組み合わせる設計が現実的です。採用した粒度と削除ウィンドウは [[term:adr]] に記録し、契約・プライバシーポリシーと齟齬がないようにします。
+**Key granularity and cost** also demand pragmatism. Issuing a separate Cloud KMS key for every single document across tens of millions of records quickly hits API quotas and budget ceilings. In practice, reserve **per-tenant DEKs (or envelope keys wrapped by a tenant KEK) for Tier 1 confidentiality and immediate crypto-shredding**, and pair legacy search/DWH data with **soft delete plus scheduled hard purge and index-rebuild batches carrying an explicit erasure SLA window.** Document your chosen granularity and SLA window in an [[term:adr]] so privacy notices stay truthful.
 
-## 2.5 マルチテナント分離の設計選択（共有 DB＋RLS vs スキーマ分離 vs 物理分離）
+## 2.5 Multi-Tenant Isolation: Pool+RLS vs. Bridge vs. Silo
 
-B2B SaaS や自治体向けプラットフォームを設計するとき、必ず問われるのが「顧客テナント同士をどのレベルで分離するか」です。分離の方式は大きく 3 段階あり、安全性・コスト・運用複雑性のあいだに明確なトレードオフがあります。
+B2B SaaS and platform teams always face a fundamental trade-off between **safety, cost, and operational complexity** when isolating customer tenants:
 
-| 方式 | 分離レベル | 利点 | 欠点・落とし穴 | 適しているケース |
+| Model | Isolation Level | Strengths | Weaknesses / Traps | Best Fit |
 | --- | --- | --- | --- | --- |
-| **Pool 型（共有 DB＋共有テーブル＋[[term:rls]]）** | 論理分離（行単位） | コストが最も安く、数千〜数万テナントにスケールしやすい。スキーマ変更が 1 回で済む | 1 箇所の権限設定ミスや接続プール汚染が全テナントへ波及し得る。ノイジーネイバー対策が必要 | 多数の小規模テナント、低単価 SaaS（ただし RLS とアプリ層認可の二重化必須） |
-| **Bridge 型（DB 共有＋テナント別スキーマ）** | 論理分離（スキーマ単位） | 検索パスやバックアップの切り分けが少ししやすい | テナント数が増えるとスキーマ変更・接続数・カタログ肥大化で運用が重くなる | 中規模（数十〜数百社）の法人 SaaS |
-| **Silo 型（テナント別 DB / 別アカウント）** | 物理・境界分離 | 1 テナントの障害・侵害が他社へ波及しない。DEK 分離・個別リージョン・個別復旧が明快 | コスト高。プロビジョニングとマイグレーションの完全自動化が必須 | 大手企業・官公庁・医療・金融などの Tier 1 顧客 |
+| **Pool (Shared DB + Shared Tables + [[term:rls]])** | Logical (row level) | Lowest cost; scales easily to thousands of tenants; single schema migration | A single misconfiguration or connection-pool leak can expose all tenants; noisy-neighbor risk | High-volume SMB SaaS (mandatory RLS + app-layer authz) |
+| **Bridge (Shared DB + Per-Tenant Schema)** | Logical (schema level) | Slightly cleaner boundaries for search path and selective restores | Schema migrations, connection counts, and catalog bloat grow painful at scale | Mid-size B2B SaaS (dozens to hundreds of tenants) |
+| **Silo (Per-Tenant DB / Account)** | Physical / boundary | Failure or breach in one tenant cannot spill into others; clean per-tenant keys and regions | Higher cost; demands fully automated provisioning and migrations | Enterprise, government, healthcare, and finance (Tier 1) |
 
-もっとも現実的なアーキテクチャは、これらを二択にせず**ハイブリッド**で設計することです。標準プランの顧客は Pool 型（ただし DB エンジンの **[[term:rls]]** とテナント別 DEK を組み合わせた堅牢な構成）で収容し、高い分離保証や独自リージョン・個別鍵を契約するエンタープライズ顧客や Tier 1 顧客だけを Silo 型（専用 DB / 専用クラウドプロジェクト）へ切り出します。
+The strongest real-world architecture is usually **hybrid**: serve standard tenants on Pool+RLS backed by per-tenant DEKs, and provision Silo environments (dedicated database or cloud project) for Tier 1 or regulated enterprise customers requiring hard physical separation, regional pinning, or customer-managed keys.
 
-### PostgreSQL RLS で必ず踏む「接続プール汚染」の罠
+### The Connection-Pool Contamination Trap in PostgreSQL RLS
 
-共有 DB 方式を採用するなら、アプリケーション側の `WHERE tenant_id = ?` だけを信じるのは危険すぎます。第 3 章で解説する[原子的認可述語]{.index term="原子的認可述語" sort="げんしてきにんかじゅつご"}に加えて、DB エンジン自身にも **[[term:rls]]（Row-Level Security）** を設定しておけば、仮に開発者や AI が新機能で `WHERE tenant_id = ?` を書き忘れても、DB が他テナントの行を物理的に返さなくなります。
+On a shared database, trusting application `WHERE tenant_id = ?` clauses alone is fragile. Adding database-level **[[term:rls]] (Row-Level Security)** alongside the atomic authorization predicates from Chapter 3 guarantees that even if a developer or AI omits `WHERE tenant_id = ?`, PostgreSQL refuses to return another tenant's rows.
 
-しかし、PostgreSQL の [RLS]{.index term="RLS (Row-Level Security)" sort="rls"} には実務で極めて多くのチームが踏み抜く **2 つの落とし穴**があります。1 つ目は、テーブル所有者や `SUPERUSER`・`BYPASSRLS` 権限を持つロールでアプリが接続してしまうと、**RLS ポリシーが丸ごと無視される**ことです。2 つ目は、PgBouncer などのコネクションプーリング環境で `SET app.tenant_id = ...`（セッションスコープ）を使ってしまうと、前のリクエストのテナント ID が次の別顧客のリクエストへ残留し、**他社のデータが見える大事故**が起きることです。
+Yet engineers routinely hit **two dangerous PostgreSQL RLS traps**:
+1. Connecting as the table owner, `SUPERUSER`, or a role with `BYPASSRLS` **silently bypasses every RLS policy.**
+2. Using session-scoped `SET app.tenant_id = ...` behind connection poolers like PgBouncer **leaks the previous customer's tenant ID into the next customer's pooled request.**
 
-次の SQL とトランザクションパターンは、これらの罠を構造的に潰した設計です。
+The setup below eliminates both traps structurally:
 
 ```sql title="good/rls-setup.sql"
--- 1. アプリ専用ロールは BYPASSRLS を絶対に持たない非特権ロールにする
+-- 1. Use a non-privileged runtime role without BYPASSRLS
 CREATE ROLE app_runtime NOINHERIT LOGIN PASSWORD '...';
 
--- 2. テーブルに RLS を有効化し、テーブル所有者に対しても強制する（FORCE）
+-- 2. Enable RLS AND force it even against the table owner
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE documents FORCE ROW LEVEL SECURITY;
 
--- 3. セッション設定が空・未設定のときにフェイルクローズで 0 行になるよう nullif を使う
+-- 3. Fail closed to 0 rows when app.tenant_id is empty or unset via NULLIF
 CREATE POLICY documents_tenant_isolation ON documents
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
@@ -162,37 +164,37 @@ CREATE POLICY documents_tenant_isolation ON documents
 GRANT SELECT, INSERT, UPDATE, DELETE ON documents TO app_runtime;
 ```
 
-そしてアプリケーション側のリクエスト処理では、**必ずトランザクション内で `SET LOCAL` を使う**（あるいは `set_config('app.tenant_id', $1, true)` の第 3 引数 `is_local = true` を指定する）ことで、トランザクション終了（コミットまたはロールバック）と同時に設定値が自動破棄されるようにします。
+Always set the tenant inside a transaction using `SET LOCAL` (or `set_config(..., true)` with `is_local = true`) so the setting vanishes automatically on commit or rollback:
 
 ```sql title="good/rls-tx.sql"
 BEGIN;
--- 第 3 引数 true = トランザクション限定（プール返却時に必ず消去される）
+-- Third argument true = transaction-local (cleared before returning to pool)
 SELECT set_config('app.tenant_id', $1, true);
 SELECT id, title, tlp_level FROM documents WHERE id = $2;
 COMMIT;
 ```
 
-ここで重要な「答え合わせ（検証器）」は、**テストスイートで `app_runtime` ロールを使って接続し、(a) `app.tenant_id` 未設定の状態で `SELECT` が必ず 0 行（または型変換エラーで拒否）になること、(b) テナント A の文脈からテナント B の `id` を指定して `SELECT` / `UPDATE` / `DELETE` が 0 行になること、(c) テナント A の文脈で `tenant_id = B` の行を `INSERT` すると `WITH CHECK` 違反で拒否されること**を毎回 CI で検証することです。`superuser` でテストを回していると RLS が素通りしていても気づけないため、テスト接続ロールを本番と同じ非特権ロールに揃える点が決定的に重要です。
+Your deterministic verifier must connect **as the unprivileged `app_runtime` role** in CI and prove three invariants: (a) querying with `app.tenant_id` unset returns zero rows (or raises a cast error), (b) querying/updating/deleting tenant B's ID under tenant A's context affects zero rows, and (c) inserting a row with `tenant_id = B` under tenant A's context fails the `WITH CHECK` policy. Running tests as `superuser` hides broken RLS completely.
 
-:::{note} 実務の現実解: PostgreSQL 以外の DB（MySQL / Oracle / NoSQL）での代替
-MySQL や一部の SQL Server / NoSQL 構成のように、PostgreSQL と同じ `FORCE RLS` ＋ `set_config(..., true)` がそのまま使えない環境は少なくありません。その場合は、(1) **業務コードから生クエリや素の DB クライアントを直接呼ぶことを ESLint / Semgrep で禁止し、`tenant_id` を型引数で必須化するリポジトリ層ラッパー経由に統一する**、(2) リスク・規制要件に応じて **Bridge（スキーマ／データベース分離）** または **NoSQL パーティションキー先頭固定（`TENANT#<id>#...`）** を併用する、(3) **第 3 章の負例認可マトリクス（他テナント ID 指定での参照・更新・削除拒否）を CI で毎回検証する**、の 3 点で同等の分離境界を作ります。
+:::{note} Operational Reality: Databases Without PostgreSQL-Style RLS
+Not every stack runs PostgreSQL. If you use MySQL, SQL Server, Oracle, or NoSQL stores without identical `FORCE RLS` + transaction-local variables, establish the same boundary with three controls: (1) **ban raw queries and unwrapped DB clients via ESLint/Semgrep**, funneling every call through a repository wrapper requiring a typed `tenant_id`; (2) adopt **Bridge (separate schemas/databases)** or **tenant-prefixed NoSQL partition keys (`TENANT#<id>#...`)** where risk justifies it; and (3) **run Chapter 3's negative authorization matrix against cross-tenant reads, updates, and deletes on every CI build.**
 :::
 
-## 2.6 事業者向け設計レビュー・受入チェックリスト
+## 2.6 Design Review & Vendor Acceptance Checklist
 
-- [ ] 端末内・ブラウザ内（Wasm 等）で完結できる機密処理が、不必要にサーバへアップロード・平文保存されていないか。
-- [ ] 保存するすべてのデータに **[[term:tlp]] 区分と保持ポリシー（必須 TTL、または法令・契約根拠に基づく明示的な保持区分）** が付与され、未分類データの永続化および外部 AI への送信がコードとテストで拒否されているか。
-- [ ] 削除要求や保持期限到達時に、**[[term:crypto-shredding]]**（Tier 1 機密・テナント別 DEK 破棄）または定期パージ・再構築（消去 SLA ウィンドウ明示）の経路が設計され、**検索インデックス・DWH・キャッシュ**に平文が残留しないか。
-- [ ] 監査ログに機密本文・PII・秘密値が混入せず、法的保持義務とデータ消去要求が両立しているか。
-- [ ] マルチテナント分離方式（Pool＋RLS / Bridge / Silo）の選択理由が [[term:adr]] に記録され、RLS 採用時は非特権ロール・`FORCE ROW LEVEL SECURITY`・`SET LOCAL` が負例テスト（**接続プール再利用含む**）で、非 PostgreSQL 採用時はテナント強制ラッパー／スキーマ分離と負例テストで検証されているか。
+- [ ] Is sensitive processing that can run locally (e.g., Wasm in browser) kept off the server instead of unnecessarily uploaded and stored?
+- [ ] Does every stored dataset carry a **[[term:tlp]] label and retention policy (hard TTL or documented statutory/account category)**, failing closed when unclassified data hits storage or external AI APIs?
+- [ ] On erasure or expiry, do **[[term:crypto-shredding]]** (for Tier 1 / per-tenant DEKs) or scheduled hard-purge batches with explicit SLA windows cover **search indexes, DWH copies, and caches** so plaintext does not linger?
+- [ ] Are audit logs stripped of document bodies, PII, and secrets so statutory log retention never conflicts with erasure obligations?
+- [ ] Is the multi-tenancy model (Pool+RLS / Bridge / Silo) documented in an [[term:adr]] and verified in CI using an unprivileged runtime role (including **pooled-connection reuse tests** for RLS, or mandatory tenant-scoped wrapper tests on non-PostgreSQL stacks)?
 
-:::{tip} 設計演習 2.1：解約・削除と全文検索・共有リンクの設計
-マルチテナントの契約書管理 SaaS で、AI が次の設計を提案しました。「(1) 契約書本文は共有 DB に平文保存（クラウドのディスク暗号化が有効なので安全）、(2) 全文検索のため Elasticsearch へ本文を同期、(3) 期限付き共有リンク `/share/:token` は `share_tokens` テーブルに平文トークンを保存して期限チェックは将来追加、(4) 解約時は `tenants.deleted = true` を立てるだけ」。本章の観点で**致命的な欠陥を 4 つ**指摘し、[[term:envelope-encryption]]・[[term:crypto-shredding]]・検索インデックス・ハッシュ化共有トークンを含む堅牢な設計へ組み直してください。
+:::{tip} Design Exercise 2.1: Fix a Flawed Contract-Management SaaS
+An AI assistant proposed this architecture for a multi-tenant contract SaaS: "(1) Store plaintext contracts in a shared DB—cloud disk encryption keeps them safe. (2) Sync full text to Elasticsearch for search. (3) Keep share links at `/share/:token` in plaintext inside `share_tokens`, adding expiry checks later. (4) On churn, simply set `tenants.deleted = true`." Identify **four critical flaws** using this chapter's principles, and redesign the flow with [[term:envelope-encryption]], [[term:crypto-shredding]], isolated search indexes, and hashed share tokens.
 :::
 
-## 2.7 参考文献・関連標準
+## 2.7 References & Primary Standards
 
-- NIST SP 800-88 Rev.1（Media Sanitization / Cryptographic Erasure）
-- NIST SP 800-57 Part 1 Rev.5（Recommendation for Key Management）
-- EU GDPR Article 5（Data Minimization）・Article 17（Right to Erasure）
-- PostgreSQL Documentation: Row Security Policies（RLS）
+- NIST SP 800-88 Rev.1 (Guidelines for Media Sanitization / Cryptographic Erasure)
+- NIST SP 800-57 Part 1 Rev.5 (Recommendation for Key Management)
+- EU GDPR Article 5 (Data Minimization) & Article 17 (Right to Erasure)
+- PostgreSQL Documentation: Row Security Policies (RLS)

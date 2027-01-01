@@ -1,16 +1,16 @@
 [spec-suite]
 id = "SORANE-SEC-BOOK"
-title = "AI駆動型セキュア設計・開発"
+title = "AI-Driven Secure-by-Design Architecture & Engineering"
 version = "1.0"
 status = "published"
-lang = "ja"
+lang = "en"
 author = "Sorane Security Architecture Working Group"
 size = "A5"
 margin = "16mm 13mm 17mm 13mm"
 writing_mode = "horizontal"
 spread = true
 toc = true
-toc_title = "目次"
+toc_title = "Table of Contents"
 pdf_standard = "pdf-a3b-ua1"
 cover_page = false
 shared_vars = ["vars.yaml"]
@@ -19,7 +19,7 @@ attachments = ["spec-ir.json:application/json:Security Textbook Specification IR
 
 [[spec-suite.components]]
 id = "front-matter"
-title = "表紙・扉"
+title = "Front Matter"
 root = "."
 chapters = [
   "chapters/00-cover.md",
@@ -28,7 +28,7 @@ chapters = [
 
 [[spec-suite.components]]
 id = "preface"
-title = "序章"
+title = "Preface"
 root = "."
 chapters = [
   "chapters/00-preface.md",
@@ -36,60 +36,10 @@ chapters = [
 
 [[spec-suite.components]]
 id = "part1-architecture"
-title = "第 I 部 要件・アーキテクチャ設計の基礎"
+title = "Part I: Requirements & Architecture Foundations"
 root = "."
 chapters = [
   "chapters/01-threat-modeling-and-governance.md",
   "chapters/02-data-lifecycle-and-multitenancy.md",
   "chapters/03-authn-sessions-tokens-and-authz.md",
-  "chapters/04-cloud-network-isolation-and-secrets.md",
-]
-
-[[spec-suite.components]]
-id = "part2-engineering"
-title = "第 II 部 実装・暗号・検証エンジニアリング"
-root = "."
-chapters = [
-  "chapters/05-web-api-and-secure-coding.md",
-  "chapters/06-crypto-agility-and-pqc.md",
-  "chapters/07-verification-fuzzing-and-zero-bypass.md",
-]
-
-[[spec-suite.components]]
-id = "part3-supply-chain-and-ai"
-title = "第 III 部 サプライチェーンと AI 時代の統治"
-root = "."
-chapters = [
-  "chapters/08-supply-chain-and-reproducible-builds.md",
-  "chapters/09-ai-dev-governance-and-agentic-security.md",
-]
-
-[[spec-suite.components]]
-id = "part4-operations-and-synthesis"
-title = "第 IV 部 本番運用・検知・レジリエンスと総合実践"
-root = "."
-chapters = [
-  "chapters/10-observability-detection-remediation-and-resilience.md",
-  "chapters/11-end-to-end-case-study-and-adr.md",
-]
-
-[[spec-suite.components]]
-id = "appendix"
-title = "付録"
-root = "."
-chapters = [
-  "chapters/90-vendor-review-checklist.md",
-  "chapters/91-exercise-solutions.md",
-  "chapters/92-ready-to-use-templates.md",
-  "chapters/93-parameter-baseline.md",
-  "chapters/94-glossary.md",
-]
-
-[[spec-suite.components]]
-id = "back-matter"
-title = "索引・奥付"
-root = "."
-chapters = [
-  "chapters/95-index.md",
-  "chapters/99-colophon.md",
 ]

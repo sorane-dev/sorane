@@ -3,21 +3,14 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-${REPO_ROOT}/dist/textbook}"
-BOOK_DIR="${REPO_ROOT}/docs/textbook"
-MANIFEST="${BOOK_DIR}/spec-suite.toml"
-CHAPTERS_DIR="${BOOK_DIR}/chapters"
-VARS_FILE="${BOOK_DIR}/vars.yaml"
-GLOSSARY_FILE="${BOOK_DIR}/glossary.yaml"
-LINT_OPTIONS_FILE="${OUT_DIR}/lint-options.json"
-BUILD_VARS_FILE="${OUT_DIR}/build-vars.yaml"
-BUILD_CONFIG_FILE="${OUT_DIR}/build-config.toml"
+BOOK_ROOT="${REPO_ROOT}/docs/textbook"
+ASSETS_DIR="${BOOK_ROOT}/assets"
 DADS_THEME="${REPO_ROOT}/../mark/assets/themes/dads.yaml"
 DADS_TOKENS="${REPO_ROOT}/docs/security/dads-tokens.css"
-PRINT_CSS="${BOOK_DIR}/textbook-print.css"
 
+DOC_LANG="${DOC_LANG:-all}"
 DOC_STATUS="${DOC_STATUS:-PUBLISHED}"
 DOC_REVISION="${DOC_REVISION:-1.0}"
-DOC_VERSION="${DOC_VERSION:-第1版}"
 DOC_CLASSIFICATION="${DOC_CLASSIFICATION:-TLP:CLEAR / PUBLIC}"
 TLP_BANNER="${TLP_BANNER:-TLP:CLEAR}"
 if [[ -z "${DOC_WATERMARK+x}" ]]; then
@@ -39,7 +32,6 @@ if git -C "${REPO_ROOT}" rev-parse --short HEAD >/dev/null 2>&1; then
 else
   BUILD_COMMIT="nogit"
 fi
-FOOTER_TEXT="SORANE-SEC-BOOK | ${DOC_VERSION} (${BUILD_DATE_JST})"
 
 if [[ -n "${SORANE_RENDER_BIN:-}" ]]; then
   RENDER_CMD=("${SORANE_RENDER_BIN}")
@@ -87,10 +79,46 @@ if [[ -f "${NOTO_DIR}/NotoSans-Regular.ttf" && -f "${NOTO_DIR}/NotoSans-Bold.ttf
 fi
 
 rm -rf "${OUT_DIR}"
-mkdir -p "${OUT_DIR}" "${OUT_DIR}/ai-markdown"
+mkdir -p "${OUT_DIR}"
 
-cat > "${BUILD_VARS_FILE}" <<YAML
-doc_version: "${DOC_VERSION}"
+build_edition() {
+  local lang="$1"
+  local target_out="$2"
+  local book_dir manifest chapters_dir vars_file glossary_file print_css
+  local lint_options_file build_vars_file build_config_file
+  local doc_title doc_version site_title site_summary footer_text feel_chapter
+
+  if [[ "${lang}" == "en" ]]; then
+    book_dir="${BOOK_ROOT}"
+    doc_title="AI-Driven Secure-by-Design Architecture & Engineering"
+    doc_version="${DOC_VERSION_EN:-${DOC_VERSION:-First Edition}}"
+    site_title="AI-Driven Secure-by-Design Architecture & Engineering (SORANE-SEC-BOOK)"
+    site_summary="Practical A5 technical book on AI-driven secure-by-design software engineering: bridging vibe-coded prototypes to operated production systems through conventions and deterministic verifiers."
+  elif [[ "${lang}" == "ja" ]]; then
+    book_dir="${BOOK_ROOT}/ja"
+    doc_title="AI駆動型セキュア設計・開発"
+    doc_version="${DOC_VERSION_JA:-${DOC_VERSION:-第1版}}"
+    site_title="AI駆動型セキュア設計・開発 (SORANE-SEC-BOOK)"
+    site_summary="AI駆動型セキュア設計・開発の実践書（確率的生成×決定的検証で PoC から本番運用へつなぐ技術書）。"
+  else
+    echo "error: unsupported edition language: ${lang}" >&2
+    exit 1
+  fi
+
+  manifest="${book_dir}/spec-suite.toml"
+  chapters_dir="${book_dir}/chapters"
+  vars_file="${book_dir}/vars.yaml"
+  glossary_file="${book_dir}/glossary.yaml"
+  print_css="${book_dir}/textbook-print.css"
+  lint_options_file="${target_out}/lint-options.json"
+  build_vars_file="${target_out}/build-vars.yaml"
+  build_config_file="${target_out}/build-config.toml"
+  footer_text="SORANE-SEC-BOOK | ${doc_version} (${BUILD_DATE_JST})"
+
+  mkdir -p "${target_out}" "${target_out}/ai-markdown"
+
+  cat > "${build_vars_file}" <<YAML
+doc_version: "${doc_version}"
 doc_revision: "${DOC_REVISION}"
 doc_status: "${DOC_STATUS}"
 doc_classification: "${DOC_CLASSIFICATION}"
@@ -100,32 +128,32 @@ build_date_jst: "${BUILD_DATE_JST}"
 build_commit: "${BUILD_COMMIT}"
 YAML
 
-{
-  echo "[standalone]"
-  echo "cover_page = false"
-  echo "header = \"SORANE-SEC-BOOK\""
-  echo "footer = \"${FOOTER_TEXT}\""
-  if [[ -n "${DOC_WATERMARK}" ]]; then
-    echo "watermark = \"${DOC_WATERMARK}\""
+  {
+    echo "[standalone]"
+    echo "cover_page = false"
+    echo "header = \"SORANE-SEC-BOOK\""
+    echo "footer = \"${footer_text}\""
+    if [[ -n "${DOC_WATERMARK}" ]]; then
+      echo "watermark = \"${DOC_WATERMARK}\""
+    fi
+  } > "${build_config_file}"
+
+  echo "[1/7] (${lang}) Building multi-chapter WebPub HTML + spec-ir.json (${DOC_STATUS}, built ${BUILD_TS_JST}, rev ${BUILD_COMMIT})..."
+  "${RENDER_CMD[@]}" --config "${build_config_file}" --spec-suite "${manifest}" \
+    --highlight \
+    --vars "${build_vars_file}" \
+    "${THEME_ARGS[@]}" \
+    --no-print-link-urls \
+    --out-dir "${target_out}"
+
+  if [[ -d "${ASSETS_DIR}" ]]; then
+    mkdir -p "${target_out}/assets" "${target_out}/front-matter/chapters/assets"
+    cp -f "${ASSETS_DIR}/"* "${target_out}/assets/"
+    cp -f "${ASSETS_DIR}/"* "${target_out}/front-matter/chapters/assets/"
   fi
-} > "${BUILD_CONFIG_FILE}"
 
-echo "[1/7] Building multi-chapter WebPub HTML + spec-ir.json (${DOC_STATUS}, built ${BUILD_TS_JST}, rev ${BUILD_COMMIT})..."
-"${RENDER_CMD[@]}" --config "${BUILD_CONFIG_FILE}" --spec-suite "${MANIFEST}" \
-  --highlight \
-  --vars "${BUILD_VARS_FILE}" \
-  "${THEME_ARGS[@]}" \
-  --no-print-link-urls \
-  --out-dir "${OUT_DIR}"
-
-if [[ -d "${BOOK_DIR}/assets" ]]; then
-  mkdir -p "${OUT_DIR}/assets" "${OUT_DIR}/front-matter/chapters/assets"
-  cp -f "${BOOK_DIR}/assets/"* "${OUT_DIR}/assets/"
-  cp -f "${BOOK_DIR}/assets/"* "${OUT_DIR}/front-matter/chapters/assets/"
-fi
-
-echo "[2/7] Generating glossary lint options..."
-python3 - "${GLOSSARY_FILE}" "${LINT_OPTIONS_FILE}" <<'PY'
+  echo "[2/7] (${lang}) Generating glossary lint options..."
+  python3 - "${glossary_file}" "${lint_options_file}" <<'PY'
 import json, re, sys
 glossary = {}
 cur = None
@@ -148,66 +176,88 @@ with open(sys.argv[2], "w", encoding="utf-8") as out:
     json.dump({"glossary": glossary}, out, ensure_ascii=False, indent=2)
 PY
 
-echo "[3/7] Exporting AI-ready Markdown and llms-full.txt..."
-"${RENDER_CMD[@]}" --no-config --ai-markdown --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" --out-dir "${OUT_DIR}/ai-markdown" "${CHAPTERS_DIR}"
-"${RENDER_CMD[@]}" --no-config --llms-full-txt \
-  --site-title "AI駆動型セキュア設計・開発 (SORANE-SEC-BOOK)" \
-  --site-summary "Living Textbook based on SORANE-SEC-GL: AI-Driven Secure-by-Design Architecture & Engineering (Probabilistic Generation x Deterministic Verification)." \
-  --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/llms-full.txt"
+  echo "[3/7] (${lang}) Exporting AI-ready Markdown and llms-full.txt..."
+  "${RENDER_CMD[@]}" --no-config --ai-markdown --options "${lint_options_file}" --vars "${vars_file}" --vars "${build_vars_file}" --out-dir "${target_out}/ai-markdown" "${chapters_dir}"
+  "${RENDER_CMD[@]}" --no-config --llms-full-txt \
+    --site-title "${site_title}" \
+    --site-summary "${site_summary}" \
+    --options "${lint_options_file}" --vars "${vars_file}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/llms-full.txt"
 
-echo "[4/7] Verifying FEEL decision table in chapter 10..."
-"${RENDER_CMD[@]}" --no-config --verify-decisions-json "${CHAPTERS_DIR}/10-observability-detection-remediation-and-resilience.md" > "${OUT_DIR}/decisions-verification.json"
-
-echo "[5/7] Running gov-accessible lint and generating SARIF 2.1.0 report..."
-"${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${LINT_OPTIONS_FILE}" --vars "${VARS_FILE}" --vars "${BUILD_VARS_FILE}" "${CHAPTERS_DIR}" > "${OUT_DIR}/lint.sarif"
-
-echo "[6/7] Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans CJK JP + DADS + ${DOC_STATUS}) via sorane-typeset..."
-"${TYPESET_CMD[@]}" \
-  --webpub \
-  "${FONT_ARGS[@]}" \
-  --page-size A5 \
-  --page-margin "16mm 13mm 17mm 13mm" \
-  --spread \
-  --extra-css "${PRINT_CSS}" \
-  --highlight \
-  --audit-glyphs \
-  --title "AI駆動型セキュア設計・開発" \
-  --author "Sorane Security Architecture Working Group" \
-  --lang ja \
-  --pdf-standard pdf-a3b-ua1 \
-  --attach "${OUT_DIR}/spec-ir.json:application/json:Security Textbook Specification IR" \
-  -o "${OUT_DIR}/sorane-security-textbook.pdf" \
-  "${OUT_DIR}"
-
-EPUB_COVER_ARGS=()
-if command -v pdftoppm >/dev/null 2>&1; then
-  if pdftoppm -png -r 200 -f 1 -l 1 -singlefile "${OUT_DIR}/sorane-security-textbook.pdf" "${OUT_DIR}/cover-epub" >/dev/null 2>&1 && [[ -f "${OUT_DIR}/cover-epub.png" ]]; then
-    EPUB_COVER_ARGS=(--cover "${OUT_DIR}/cover-epub.png")
+  feel_chapter="${chapters_dir}/10-observability-detection-remediation-and-resilience.md"
+  if [[ -f "${feel_chapter}" ]]; then
+    echo "[4/7] (${lang}) Verifying FEEL decision table in chapter 10..."
+    "${RENDER_CMD[@]}" --no-config --verify-decisions-json "${feel_chapter}" > "${target_out}/decisions-verification.json"
+  else
+    echo "[4/7] (${lang}) Skipping FEEL check (chapter 10 not yet present)"
   fi
-elif [[ -f "${BOOK_DIR}/assets/cover-owl.png" ]]; then
-  EPUB_COVER_ARGS=(--cover "${BOOK_DIR}/assets/cover-owl.png")
-fi
 
-echo "[7/7] Building deterministic EPUB 3.3 via sorane-typeset..."
-"${TYPESET_CMD[@]}" \
-  --webpub \
-  --extra-css "${PRINT_CSS}" \
-  --highlight \
-  --title "AI駆動型セキュア設計・開発" \
-  --author "Sorane Security Architecture Working Group" \
-  --publisher "SORANE BOOKS" \
-  --lang ja \
-  "${EPUB_COVER_ARGS[@]}" \
-  -o "${OUT_DIR}/sorane-security-textbook.epub" \
-  "${OUT_DIR}"
+  echo "[5/7] (${lang}) Running gov-accessible lint and generating SARIF 2.1.0 report..."
+  "${RENDER_CMD[@]}" --no-config --lint-sarif --lint-profile gov-accessible --deny-warnings --options "${lint_options_file}" --vars "${vars_file}" --vars "${build_vars_file}" "${chapters_dir}" > "${target_out}/lint.sarif"
 
-echo "Textbook built successfully in ${OUT_DIR}:"
-ls -lh \
-  "${OUT_DIR}/toc.html" \
-  "${OUT_DIR}/spec-ir.json" \
-  "${OUT_DIR}/llms.txt" \
-  "${OUT_DIR}/llms-full.txt" \
-  "${OUT_DIR}/decisions-verification.json" \
-  "${OUT_DIR}/lint.sarif" \
-  "${OUT_DIR}/sorane-security-textbook.pdf" \
-  "${OUT_DIR}/sorane-security-textbook.epub"
+  echo "[6/7] (${lang}) Building deterministic PDF/A-3b + PDF/UA-1 (Noto Sans + CJK JP + DADS + ${DOC_STATUS}) via sorane-typeset..."
+  "${TYPESET_CMD[@]}" \
+    --webpub \
+    "${FONT_ARGS[@]}" \
+    --page-size A5 \
+    --page-margin "16mm 13mm 17mm 13mm" \
+    --spread \
+    --extra-css "${print_css}" \
+    --highlight \
+    --audit-glyphs \
+    --title "${doc_title}" \
+    --author "Sorane Security Architecture Working Group" \
+    --lang "${lang}" \
+    --pdf-standard pdf-a3b-ua1 \
+    --attach "${target_out}/spec-ir.json:application/json:Security Textbook Specification IR" \
+    -o "${target_out}/sorane-security-textbook.pdf" \
+    "${target_out}"
+
+  local epub_cover_args=()
+  if command -v pdftoppm >/dev/null 2>&1; then
+    if pdftoppm -png -r 200 -f 1 -l 1 -singlefile "${target_out}/sorane-security-textbook.pdf" "${target_out}/cover-epub" >/dev/null 2>&1 && [[ -f "${target_out}/cover-epub.png" ]]; then
+      epub_cover_args=(--cover "${target_out}/cover-epub.png")
+    fi
+  elif [[ -f "${ASSETS_DIR}/cover-owl.png" ]]; then
+    epub_cover_args=(--cover "${ASSETS_DIR}/cover-owl.png")
+  fi
+
+  echo "[7/7] (${lang}) Building deterministic EPUB 3.3 via sorane-typeset..."
+  "${TYPESET_CMD[@]}" \
+    --webpub \
+    --extra-css "${print_css}" \
+    --highlight \
+    --title "${doc_title}" \
+    --author "Sorane Security Architecture Working Group" \
+    --publisher "SORANE BOOKS" \
+    --lang "${lang}" \
+    "${epub_cover_args[@]}" \
+    -o "${target_out}/sorane-security-textbook.epub" \
+    "${target_out}"
+
+  echo "Textbook (${lang}) built successfully in ${target_out}:"
+  ls -lh \
+    "${target_out}/toc.html" \
+    "${target_out}/spec-ir.json" \
+    "${target_out}/llms.txt" \
+    "${target_out}/llms-full.txt" \
+    "${target_out}/lint.sarif" \
+    "${target_out}/sorane-security-textbook.pdf" \
+    "${target_out}/sorane-security-textbook.epub"
+}
+
+case "${DOC_LANG}" in
+  en)
+    build_edition en "${OUT_DIR}"
+    ;;
+  ja)
+    build_edition ja "${OUT_DIR}"
+    ;;
+  all)
+    build_edition en "${OUT_DIR}"
+    build_edition ja "${OUT_DIR}/ja"
+    ;;
+  *)
+    echo "error: unsupported DOC_LANG=${DOC_LANG} (expected: en, ja, or all)" >&2
+    exit 1
+    ;;
+esac

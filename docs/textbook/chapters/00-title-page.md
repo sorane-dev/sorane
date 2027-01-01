@@ -1,6 +1,6 @@
 ---
-title: 扉
-lang: ja
+title: Title Page
+lang: en
 toc: false
 ---
 
@@ -8,13 +8,13 @@ toc: false
 
 SORANE BOOKS
 
-# AI駆動型セキュア設計・開発
+# AI-Driven Secure-by-Design Architecture & Engineering
 
-AI-Driven Secure-by-Design Architecture & Engineering
+From Vibe-Coded Prototypes to Verified, Operated Production Systems
 
-AI による試作から本番で回り続ける堅牢なシステムへ。脅威モデリング・認証認可・クラウド境界・暗号アジリティー・検証工学・サプライチェーン・AI 統治・運用レジリエンスを貫く実践の書。
+Moving from AI-assisted prototypes to resilient, operated production systems. A practical guide spanning threat modeling, authentication and authorization, cloud boundaries, crypto-agility, verification engineering, supply-chain integrity, AI governance, and operational resilience.
 
-Sorane Security Architecture Working Group 編
+Edited by the Sorane Security Architecture Working Group
 
 https://sorane.dev/books/security/
 

@@ -1,166 +1,162 @@
 ---
-title: 第0章 PoC の壁を越え、運用できるセキュア開発へ
-description: PoC や Vibe Coding が本番運用で詰まる構造的理由、AI がセキュリティを知っているのに最初から安全に実装してくれない 4 つの理由、LLM 任せにせず規約と決定的検証器の閉ループ（プロセス）で堅牢なソフトウェアをつくる思想、全 4 部・11 章＋付録 A〜E の自己完結した全体マップと読者別ルートを解説する。
-lang: ja
+title: Chapter 0. Crossing the PoC Chasm Toward Operable Secure Engineering
+description: Why PoCs and vibe-coded prototypes stall at production operations, four structural reasons AI fails to write secure code by default, the closed-loop verifier philosophy that turns probabilistic generation into reliable engineering, and a complete roadmap across Parts I–IV and Appendices A–E.
+lang: en
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
 status: published
 ---
 
-# 第0章 PoC の壁を越え、運用できるセキュア開発へ
+# Chapter 0. Crossing the PoC Chasm Toward Operable Secure Engineering
 
 :::lead
-生成 AI を使えば、画面が動き、デモが通る PoC（概念実証）を数時間で組み上げられる時代になりました。ところが実際の現場を見渡すと、**勢いで作った Vibe Coding の成果物が、本番運用・セキュリティ審査・継続保守の壁を越えられずに PoC 止まりになっている**事例が後を絶ちません。本書が伝えたい核心はきわめてシンプルです。**LLM の出来に賭けるのではなく、規約と決定的検証器で「ループを閉じる」ことによって、プロセスとして堅牢なソフトウェアをつくる。**
+With modern generative AI, a team can assemble a clickable, demo-ready proof of concept (PoC) in a single afternoon. Yet across real organizations, **vibe-coded prototypes keep stalling at the exact same wall: production operations, security review, and sustained maintenance.** The thesis of this book is direct: **do not gamble on what an LLM happens to emit. Close the loop with conventions and deterministic verifiers so resilient software becomes a repeatable engineering process.**
 :::
 
-## はじめに — 「AI で守る」と言われても、現場は何から始めればよいのか
+## Preface — Everyone Says "Defend with AI," But Where Do Engineering Teams Actually Start?
 
-「AI が攻撃を自動化するのだから、AI で守るしかない」――近年のセキュリティ議論では、この言葉が合言葉のように繰り返されます。しかし、いざ自社のシステムや受託案件へ持ち帰ってみると、「具体的に何をどう設計し、どう検証し、どう承認すれば安全と言えるのか」がピンと来ない現場がほとんどではないでしょうか。モデルの新機能やプロンプト術の記事は溢れていても、AI 駆動開発を前提に設計・暗号・検証・運用・契約までを一気通貫で通読できる実務の教科書は、これまでほとんど存在しませんでした。
+"Attackers are automating with AI, so defenders have to defend with AI too." That slogan shows up in almost every security keynote today. Yet when engineers and tech leads take it back to a live product or client engagement, the practical question goes unanswered: *what exactly do we design, verify, sign off on, and operate so we can truthfully call the system secure?* Articles about new model features and clever prompts are everywhere, yet remarkably few practical books trace AI-driven engineering end to end—from architecture and cryptography through verification, operations, and vendor contracting.
 
-生成 AI のおかげで、動く画面や業務プロトタイプ（PoC）を数時間で組み上げることは誰にでもできるようになりました。ところが、せっかく PoC を作っても「これを本番に載せて 24 時間 365 日運用してほしい」と持ち込んだ瞬間、重い現実にぶつかります。信頼境界の設計も負例テストも監査証跡もないコードの運用保守を、責任を持って引き取ってくれる相手――社内の運用チームであれ、外部の SI 事業者であれ――は、そうそう見つからないのです。
+Generative AI has made it effortless to spin up a working screen or internal prototype in hours. The moment you try to move that PoC into 24/7 production, however, reality hits hard. Nobody—neither an internal operations group nor an external systems integrator—wants to take accountability for running code that lacks trust boundaries, negative tests, or audit evidence.
 
-脆弱性対応の現場も同じです。AI によってコードの欠陥を見つけるスピードも、攻撃者が公開直後の脆弱性を自動悪用するスピードも、かつてとは桁違いに速くなりました。それにもかかわらず、多くの現場では「脆弱性が見つかっても、影響調査に何日もかかり、保守事業者との見積・契約調整・手動の回帰テストを経て本番デプロイするまでに何ヶ月もかかる」という現実がほとんど変わっていません。これでは、AI 時代の攻撃スピードの前でシステムを守りようがありません。
+Vulnerability remediation faces the exact same speed mismatch. AI has dramatically accelerated both defect discovery and automated weaponization of newly disclosed flaws. Meanwhile, too many organizations still need days just to assess exposure and months of vendor quotes, change-control meetings, and manual regression testing before a patch reaches production. At that cadence, traditional processes simply cannot keep pace with machine-speed attacks.
 
-本書は、この切実な危機感とギャップを埋めるために書きました。AI を「信用するかしないか」の精神論に終わらせるのではなく、規約・型・自動テスト・CI/CD・契約設計という **決定的な検証の枠組み** で囲い込むことで、PoC の先にある「運用し続け、マシン速度で守り続けられるシステム」を現実の現場へ届けるための実践書です。
+This book exists to close that gap. Instead of treating AI trust as a leap of faith, it shows how to surround probabilistic code generation with **deterministic verification boundaries**—conventions, type systems, automated tests, CI/CD gates, and aligned contracts—so teams can ship systems that stay secure, maintainable, and defensible long after launch.
 
-## 0.1 PoC から先へ進めない壁 — なぜ Vibe Coding は本番運用で詰まるのか
+## 0.1 The Wall Beyond the PoC — Why Vibe Coding Breaks in Production
 
-動くプロトタイプと、本番環境で何年も安心して運用を回せるシステムは、本質的に別の生き物です。画面の上でボタンが反応し、サンプルデータがデータベースに保存され、会議室のデモで拍手が起きる状態までは、生成 AI による試作（いわゆる [Vibe Coding]{.index term="Vibe Coding" sort="vibe coding"}）で驚くほど速く到達できます。しかし、いざ実際の顧客や市民のデータを預かり、24 時間 365 日の運用に乗せようとした瞬間、プロトタイプ時代には見えなかった重たい現実が一気に押し寄せてきます。
+A working prototype and a production system you can safely operate for years are fundamentally different creatures. Reaching a slick conference-room demo—where buttons respond, sample rows land in a database, and stakeholders applaud—is astonishingly fast with AI-assisted prototyping (often called [vibe coding]{.index term="vibe coding" sort="vibe coding"}). The trouble starts the moment real customer data arrives and the system has to stay upright 24/7.
 
-最初の壁は、**境界と責任の不在**です。PoC では「とりあえず動くこと」が最優先されるため、どこからが信頼できない外部入力なのか、どのデータを外部 API やログへ出してはいけないのか、依存サービスが落ちたときに「通す」のか「止める」のか（[フェイルクローズ]{.index term="フェイルクローズ (Fail-Closed)" sort="ふぇいるくろーず"}）が決められていません。さらに厄介なことに、AI は「動く最短経路」を選ぶ傾向があるため、認証トークンに広すぎる権限を与えたり、環境変数にテスト用の回避フラグを埋め込んだり、あらゆるエラーを黙って握り潰したりするコードを、さも自然な実装のように差し込んできます。
+The first wall is **the absence of boundaries and accountability**. In a PoC, "make it work" outranks everything else. Nobody defines where untrusted external input begins, which data must never reach third-party APIs or logs, or whether a failing dependency should allow or deny traffic ([fail-closed]{.index term="fail-closed" sort="fail-closed"}). Worse, AI naturally optimizes for the shortest path to green: it grants overly broad token scopes, slips in environment flags that bypass authentication during testing, and silently swallows errors as if that were idiomatic code.
 
-次の壁は、**正常系しか試されない脆さ**です。デモが成功するのは、開発者が知っている手順で、正しい形式の、小さなデータを送るからです。本番の攻撃者や異常系のトラフィックはその逆を突きます。他テナントの ID に 1 を足して叩く、期限切れや別サービス向けのトークンをそのまま流用する、100 段階にネストした巨大な JSON を送りつける、外部の PDF 文書に AI への隠し命令を混ぜる。こうした「壊れるケース」が自動検証されていないシステムは、公開初日に自動化スキャンにさらされただけであっけなく崩れます。
+The second wall is **fragility when tested outside the happy path**. Demos succeed because the presenter sends well-formed, tiny inputs in a rehearsed order. Attackers and production traffic do the exact opposite: they increment another tenant's UUID, replay an expired token meant for a different service, submit a 100-level nested JSON payload, or hide adversarial instructions inside an uploaded PDF. Without automated checks for how the system *refuses* bad input, an exposed service can unravel within hours of encountering automated scanners.
 
-そして最後の壁が、**継続運用とサプライチェーンの壁**です。ソフトウェアは公開した日がゴールではありません。毎週のように新しい脆弱性が依存ライブラリから見つかり、CI/CD パイプライン自体が乗っ取りの標的になり、暗号アルゴリズムにも将来の危殆化（[[term:pqc]] 移行）が迫っています。脆弱性が報告されたときにどのサービスが影響を受けるかを即座に把握し、本番を壊さずにパッチを当ててロールバックし、監査の問いに証跡付きで答えられなければ、それは「事業として運用できるシステム」とは呼べません。
+The third wall is **sustained operations and the supply chain**. Shipping day one is never the finish line. New dependency CVEs appear every week, CI/CD pipelines themselves are prime attack targets, and cryptographic algorithms face future deprecation and quantum migration ([[term:pqc]]). If a team cannot pinpoint which services are affected by a newly disclosed flaw, roll out a safe patch, roll back cleanly on failure, and answer auditors with verifiable evidence, the software is not yet production-grade.
 
-### 既存の学びの手段に存在する空白
+### The Gap in Existing Learning Resources
 
-この壁を越えようとするとき、実務のアーキテクトやテックリードが手に取れる資料には、実は大きな空白があります。
+When architects and tech leads try to cross this chasm, existing resources leave a striking gap.
 
-古典的な Web セキュリティの解説書は、[SQL インジェクション]{.index term="SQL インジェクション (SQLi)" sort="sql injection"}や [XSS]{.index term="XSS (Cross-Site Scripting)" sort="xss"}、[CSRF]{.index term="CSRF" sort="csrf"} といった定番脆弱性の説明には優れていますが、個別の対症療法に寄りがちです。トークンハンドリングの細部（なぜ万能な [[term:bearer-token]] が破綻するのか）、クラウドの [Egress 制御]{.index term="Egress 制御" sort="egress"}や [[term:workload-identity]]、メモリ安全と [[term:sans-io]] 設計、CI/CD のサプライチェーン防衛、[暗号アジリティー]{.index term="暗号アジリティー" sort="あんごうあじりてぃー"}、そして AI エージェントの統治までが、一つの設計体系として語られている本はほとんどありません。
+Classic web security guides excel at explaining familiar bugs such as [SQL injection]{.index term="SQL injection (SQLi)" sort="sql injection"}, [XSS]{.index term="XSS (Cross-Site Scripting)" sort="xss"}, and [CSRF]{.index term="CSRF" sort="csrf"}, but they tend to read like collections of isolated fixes. Very few books integrate modern token handling (why omnipotent [[term:bearer-token]] designs collapse), cloud [egress control]{.index term="egress control" sort="egress control"} and [[term:workload-identity]], memory safety and [[term:sans-io]] design, CI/CD supply-chain hardening, [crypto-agility]{.index term="crypto-agility" sort="crypto-agility"}, and AI-agent governance into one coherent engineering discipline.
 
-一方で、デジタル庁の DS シリーズや NIST / CISA / NCSC / EU CRA といった標準・ガイドライン文書は、「何を守るべきか（What / Must）」を網羅しています。しかし規格文書の性質上、「**なぜその設計を選ばなければならないのか」「現実の案件でどのようなトレードオフが生じるのか」「どこで多くのエンジニアがつまずき、どう運用に落とし込むのか**」という思考プロセスまでは書き切れません。
+Conversely, formal standards and regulatory frameworks—such as NIST, CISA, UK NCSC, OWASP, SLSA, and the EU Cyber Resilience Act—thoroughly catalog *what* must be protected. Because of their format, however, standards rarely explain *why* one architecture beats another, *which* trade-offs hurt real projects, or *where* engineers routinely stumble when turning controls into running code.
 
-さらに、攻撃側の環境も劇的に変わりました。いまや攻撃者も、偵察から脆弱性探索、悪用の連鎖（[[term:agentic-attack]]）までをマシン速度で自動化する基盤を手にしつつあります。人間が全行を目視で読み切り、週次や月次で手作業のパッチを当てる従来のやり方では、安全性と開発速度を両立させることはもはや不可能です。
+Meanwhile, the threat landscape has shifted underneath everyone's feet. Adversaries increasingly chain reconnaissance, vulnerability discovery, and exploitation automatically at machine speed ([[term:agentic-attack]]). Relying on humans to read every line manually and apply patches once a month can no longer deliver both speed and safety.
 
-本書は、開発事業者が**試作の先の「本番で回り続けるセキュアなシステム」へ到達するための設計原理・コード感覚・検証ループ・運用プロセス**を、物語とコードとトレードオフを交えながら体系化した教科書です。
+This book organizes the design principles, coding instincts, verification loops, and operational practices needed to move past fragile demos and build software that remains resilient under continuous change.
 
-## 0.2 素朴な疑問：なぜ AI はセキュリティを知っているのに、最初から安全につくってくれないのか？
+## 0.2 An Honest Question: If AI Knows Security, Why Doesn't It Build Securely From the Start?
 
-ここで、多くの開発者や学生が一度は抱く素朴な疑問に向き合っておきましょう。
+Before diving into architecture, let us address a question almost every developer asks at some point.
 
-生成 AI に「SQL インジェクションや [IDOR]{.index term="IDOR" sort="idor"}、トークン漏えいを防ぐにはどうすればよいですか？」と質問すると、驚くほど模範的な答えが返ってきます。パラメータ化クエリ、[BFF]{.index term="BFF (Backend for Frontend)" sort="bff"}＋保護 Cookie、[DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"}、[Argon2id]{.index term="Argon2id" sort="argon2id"}、[RLS]{.index term="RLS (Row-Level Security)" sort="rls"}、最小権限、フェイルクローズ——まるでセキュリティの専門家のような流暢さで解説してくれます。
+Ask a capable LLM how to prevent SQL injection, [IDOR]{.index term="IDOR" sort="idor"}, or token theft, and it produces textbook-quality advice: parameterized queries, [BFF]{.index term="BFF (Backend for Frontend)" sort="bff"} with hardened cookies, [DPoP]{.index term="DPoP (RFC 9449)" sort="dpop"}, [Argon2id]{.index term="Argon2id" sort="argon2id"}, [RLS]{.index term="RLS (Row-Level Security)" sort="rls"}, least privilege, and fail-closed error handling. It sounds like a principal security engineer.
 
-ところが、**そのまったく同じ AI に「ログイン付きの文書共有 API をつくってください」と頼むと**、どうなるでしょうか。平気で `localStorage` に長寿命の [JWT]{.index term="JWT" sort="jwt"} を置き、`cors({ origin: "*" })` を書き、`SELECT` で所有者を確認したあとに別クエリで `UPDATE` し、開発しやすさのために `if (dev) return next()` のような認証スキップまで差し込んでくることがあります。
+Now ask that **exact same AI** to "build a document-sharing API with login." Without guardrails, it will cheerfully stash a long-lived [JWT]{.index term="JWT" sort="jwt"} in `localStorage`, configure `cors({ origin: "*" })`, check ownership in one `SELECT` and run `UPDATE` in a separate query, and even drop in `if (dev) return next()` to keep local testing frictionless.
 
-「知っているなら、なぜ最初からそう作ってくれないのか？」——これは AI が意地悪をしているわけでも、セキュリティを忘れているわけでもありません。背景には、**構造的な 4 つの理由**があります。
+If AI clearly *knows* better, why doesn't it write secure code the first time? It isn't forgetful or malicious. **Four structural forces** drive this gap:
 
-1. **「一般論を語ること」と「あなたのシステムの境界を決断すること」は別物**: 抽象的なベストプラクティスを説明するだけなら、業務の文脈は要りません。しかし現実のコードを書くには、「何が秘密データか」「どこからが信頼できない外部入力か」「これは使い捨ての試作か、それとも複数企業が同居する本番基盤か」「鍵管理や IdP は誰が責任を持つのか」を決めなければなりません。人間がそこを指定しないまま頼むと、AI は統計的にいちばんありふれた「入門チュートリアルの平均値」で空白を埋めてしまいます。
-2. **学習データも対話の評価も「すぐ動くこと（Happy Path）」に強く偏っている**: Web 上に公開されている膨大なサンプルコードの多くは、解説を短く分かりやすくするために、厳格な CSP やレート制限、RLS、負例テスト、エラーのフェイルクローズを意図的に省略しています。さらに実際の対話でも、私たちが「厳しすぎて 401/403 で止まった」「設定が面倒だ」と不満を返せば、AI は摩擦を減らして**今すぐ画面が動く最短経路**を選ぶよう最適化されます。
-3. **セキュリティは「1 ファイルの知識」ではなく「つなぎ目」で壊れる**: AI は基本的に 1 ファイルや 1 つのプルリクエスト単位で編集を進めます。たとえ認証モジュール単体では完璧に JWT 署名を検証していても、別のファイルに書かれたバックグラウンドワーカーが同じ生トークンを下流サービスへそのまま転送してしまえば（[[term:confused-deputy]]）、全体としては破綻します。新しく追加された DB マイグレーションの 1 本で `FORCE ROW LEVEL SECURITY` が抜けても同じです。
-4. **人間は「できてほしいこと（正例）」は伝えるが、「起きてはいけないこと（負例）」は伝えにくい**: 依頼文には「チームメンバーと PDF を共有できるようにして」と書かれますが、「テナント A がテナント B の実在 UUID を送ったときは必ず `404` を返すこと」「100 段階ネストの JSON を送られてもメモリ枯渇やパニックを起こさないこと」といった不変条件はまず書かれません。言葉にもテストにもされていない制約は、実装の途中で最初にこぼれ落ちます。
+1. **Reciting general principles is different from deciding your system's boundaries.** Explaining abstract best practices requires no business context. Writing real code requires knowing which data is confidential, which inputs are untrusted, whether this is a throwaway script or a multi-tenant production platform, and who owns the keys and identity provider. When humans omit those decisions, the model fills the vacuum with the statistical average of introductory tutorials.
+2. **Training data and interactive feedback skew heavily toward the happy path.** Public sample code routinely omits strict CSPs, rate limits, row-level security, negative tests, and fail-closed branches to keep examples short and readable. During interactive sessions, whenever a developer pushes back with "this threw 401/403, just make it work," the model optimizes to remove friction and reach a running screen fast.
+3. **Security breaks at the seams, not inside a single file.** AI tools typically edit one file or pull request at a time. An authentication middleware may verify JWT signatures impeccably while a background worker in another file forwards the raw token unchanged to a downstream service ([[term:confused-deputy]]). One new database migration that forgets `FORCE ROW LEVEL SECURITY` quietly punches a hole in tenant isolation.
+4. **Humans naturally describe positive behavior, not invariants that must never happen.** A prompt says "let team members share PDFs." It rarely adds "if tenant A sends tenant B's real UUID, always return `404`" or "reject a 100-level nested JSON payload without exhausting memory or panicking." Constraints that exist neither in written specs nor in automated tests are always the first thing dropped during implementation.
 
-### 「プロンプトに『セキュリティに気をつけて』と足せば済むのでは？」
+### "Can't I Just Add 'Make It Secure' to Every Prompt?"
 
-次に浮かぶのが、「それなら毎回プロンプトに『セキュリティに配慮して、ベストプラクティスで書いて』と書き添えればよいのでは？」という疑問です。
+A natural follow-up is to append "follow security best practices" to every request. Unfortunately, that works about as well as telling a busy engineering team "remember not to ship bugs" during stand-up. As a conversation grows longer and features stack up, vague admonitions rapidly lose influence.
 
-残念ながら、これだけではほとんど効果がありません。忙しい人間の開発チームに向かって「バグを出さないでね」「気をつけてレビューしてね」と口頭で言い続けるだけで品質が上がらないのとまったく同じだからです。会話が長くなり、機能追加やリファクタリングを重ねるほど、抽象的な「気をつけて」という指示の影響力は薄れていきます。
-
-| ありがちな「AI へのお願い」 | 実際に起きること | 構造・規約・検証器による制約 |
+| Typical Prompt Request | What Usually Happens | Structural Constraint & Verifier |
 | --- | --- | --- |
-| 「他社のデータが見えないようにして」 | 1 つの API では直るが、別 API や集計クエリで漏れが出る | 型付き `VerifiedActor` を必須引数にし、負例認可マトリクスと RLS で自動検証 |
-| 「認証は安全に実装して」 | `localStorage` に万能 JWT を保存する定番構成が選ばれる | `AGENTS.md` で BFF＋保護 Cookie・Token Exchange を指定し、テストで固定 |
-| 「秘密情報をコードに書かないで」 | `.env.example` やデバッグログに実キーやトークンが混ざる | Secret Manager 前提・`SecretString` 型ラッパー・Gitleaks ゲートで遮断 |
-| 「最新の暗号を使って」 | 学習データに多い RSA-2048・AES-CBC・SHA-1 が紛れ込む | プロファイル ID 抽象層＋CBOM ドリフトゲート＋ダウングレード負例テスト |
+| "Make sure tenants can't see each other's data" | Fixed in one endpoint, missed in another query or export | Require a typed `VerifiedActor` parameter, backed by a negative authorization matrix and RLS |
+| "Implement secure authentication" | Defaults to a catch-all JWT stored in `localStorage` | Specify BFF + hardened cookies and Token Exchange in `AGENTS.md`, locked in by tests |
+| "Don't hardcode secrets" | Real keys leak into `.env.example` or debug logs | Mandate Secret Manager, wrap values in `SecretString`, and block merges with Gitleaks |
+| "Use modern cryptography" | Legacy RSA-2048, AES-CBC, or SHA-1 slips in from training data | Abstract behind profile IDs, enforce CBOM drift gates, and add downgrade negative tests |
 
-ここで大切なのは、**悲観する必要はまったくなく、むしろ希望が大きい**という点です。AI がセキュリティを知らないから失敗するのではありません。「**信頼境界の定義**」と「**合格／不合格の答え合わせの仕組み**」を渡されていないから、もっともらしい近道へ流れてしまうだけなのです。
+The encouraging takeaway is that **AI does not fail out of ignorance—it fails because nobody handed it explicit trust boundaries and an automated way to check its work.** The moment humans encode boundaries and invariants as schemas, types, and deterministic tests, the vast security knowledge already latent inside the model flips from liability to force multiplier.
 
-だからこそ、境界と不変条件を人間が言葉とスキーマで決め、コンパイラやテストで自動的に答え合わせする仕組みを周りに置いた瞬間、AI の中に眠っている膨大なセキュリティ知識が一気に味方へと変わります。次節では、その「[閉ループ]{.index term="閉ループ開発" sort="へいるーぷ"}のプロセス」を具体的に見ていきましょう。
+## 0.3 Trusting the Closed-Loop Process Instead of the LLM
 
-## 0.3 LLM を信じるのではなく「閉ループのプロセス」で堅牢性をつくる
+Engineers who watch a prototype fall apart—or catch an LLM hallucinating a nonexistent API—often conclude that AI simply cannot be trusted for serious software. That skepticism is healthy.
 
-PoC の段階で破綻したコードを見たり、生成 AI が存在しない API をでっち上げるハルシネーションを目撃したりすると、「やはり AI は信頼できないから、重要なシステム開発には使わない方がよい」と感じる技術者や意思決定者は少なくありません。その慎重さ自体は、エンジニアリングの感覚としてきわめて健全です。
+Yet the root failure is not that AI makes probabilistic mistakes. **Everyone makes mistakes.** Tired humans skip authorization checks, copy obsolete crypto snippets, and leave debug flags enabled in production. The real failure is an **open-loop workflow** where mistakes pass straight into production unnoticed.
 
-しかし、少し視点を引いて考えてみてください。問題の本質は「AI が確率的に間違えること」そのものではありません。「**誰が書いても間違いは起きるのに、間違えたことに気づけないまま本番まで流れてしまう、開きっぱなしの工程**」にこそ本当の問題があります。実際、人間のエンジニアであっても、疲労や納期、仕様の複雑さの前では、認可チェックの 1 行を書き忘れ、古い暗号実装をコピーし、本番設定にデバッグフラグを残します。
+Unlike open-ended prose generation, **software engineering has a decisive superpower: we can turn requirements and security invariants into executable oracles (verifiers) that deterministically answer pass or fail.**
 
-自由記述の文章生成と違い、**ソフトウェア開発には決定的な強みがあります。それは、仕様やセキュリティ制約を「機械で実行して答え合わせできる検証器（Oracle / Verifier）」へ落とせることです。**
-
-| 観点 | 自由記述の文章生成・Vibe Coding（開いた工程） | 規約 × 検証器でループを閉じた開発（プロセス） |
+| Dimension | Vibe Coding / Open-Loop Generation | Closed-Loop Process (Conventions × Verifiers) |
 | --- | --- | --- |
-| 出力の性質 | 確率的（もっともらしい誤りや抜け漏れが混入する） | 確率的（生成段階では同じように誤りや脆弱性が混入し得る） |
-| 正誤の判定手段 | 作成者の感覚、目視レビュー、デモの成功が中心 | **型システム・コンパイラ・静的解析・負例テスト・ファジング・スキーマ検証・CI ゲート**による決定的判定 |
-| 誤りを見つけた時の動き | 人間が都度パッチ当てし、次第に誰も触れない負債になる | 失敗ログ・型エラー・反例入力を戻し、**全ゲート通過まで自動修正と再検証**を繰り返す |
-| 人間が担う本質的役割 | 全行の目視確認と、本番障害時の火消し運用 | **信頼境界・不変条件・規約（`AGENTS.md`）・検証器そのものの設計**と、不可逆変更の承認（[[term:hitl]]） |
+| Nature of output | Probabilistic (plausible bugs and omissions slip in) | Probabilistic (generation can still introduce flaws) |
+| How correctness is judged | Vibes, manual skimming, and a successful demo | **Deterministic gates**: compilers, type systems, static analysis, negative tests, fuzzers, schema checks, and CI |
+| Response to failures | Ad-hoc manual patching that grows into fragile debt | Feed compiler errors, stack traces, and counterexamples back until **all gates pass** |
+| Core human role | Reading every line by eye and firefighting outages | **Designing trust boundaries, invariants, `AGENTS.md`, and the verifiers themselves**, plus approving irreversible changes ([[term:hitl]]) |
 
-言い換えれば、AI を「絶対に間違えない魔法の職人」として丸投げするから破綻するのです。そうではなく、**AI を「高速な確率的提案器（Generator）」として扱い、その周囲を厳格な規約と決定的な検証器（Verifier）で取り囲んでループを閉じる**のが、本書全体を貫く [[term:verifier-loop]] の思想です。しかもコンパイラ・静的解析・自動テストは **トークン消費ゼロ（0 円）** で数秒で回るため、高価な推論モデルやサイバー特化モデルを呼ぶ前に 9 割の欠陥を機械的に落とすことは、品質だけでなく **AI 駆動開発の最大のコスト制御** にもなります（第 9 章・第 11 章で詳述します）。
+Stop treating AI as an infallible craftsperson. Treat it as a **fast probabilistic generator** enclosed inside strict conventions and deterministic verifiers—the [[term:verifier-loop]] that runs through every chapter of this book. Better yet, compilers, linters, and automated tests execute in seconds at **zero token cost**. Catching 90% of defects mechanically before invoking expensive reasoning or security-specialist models is not only better engineering; it is the single strongest cost control in AI-driven development (covered in Chapters 9 and 11).
 
-```d2 alt="規約と型と不変条件がAIの確率的生成を制約し、コンパイラや負例テストやファジングなどの決定的検証器が機械的に答え合わせを行い、不合格なら反例を返して自動修正させ、全ゲート通過後に人間が最終承認する閉ループ図" caption="図 0.1 確率的生成 × 決定的検証の閉ループ（Verifier Loop）"
+```d2 alt="Human-designed conventions, types, and invariants constrain probabilistic AI generation; deterministic verifiers such as compilers, negative tests, fuzzers, and scanners check the output and feed counterexamples back until all gates pass, followed by human approval" caption="Figure 0.1 The closed loop of probabilistic generation and deterministic verification (Verifier Loop)"
 direction: right
 
-spec: "人間が設計する制約\n・信頼境界 / DFD\n・AGENTS.md / 規約\n・型 / スキーマ / 不変条件"
-gen: "確率的生成（AI）\n・設計案 / 実装コード\n・テスト候補 / 修正パッチ\n（※誤る前提で扱う）"
-ver: "決定的検証器（Verifier）\n・コンパイラ / #![forbid(unsafe_code)]\n・Clippy / Linter / 型検査\n・正例・負例テスト / ファジング\n・Gitleaks / zizmor / OSV / CBOM" { shape: cylinder }
-hitl: "人間承認ゲート（HITL）\n・設計妥当性の確認\n・検証器の抜け漏れ監査\n・Passkey 署名によるマージ承認"
+spec: "Human-Designed Constraints\n• Trust boundaries / DFD\n• AGENTS.md / conventions\n• Types / schemas / invariants"
+gen: "Probabilistic Generator (AI)\n• Design drafts / code\n• Test candidates / patches\n(Assumed to make mistakes)"
+ver: "Deterministic Verifiers\n• Compiler / #![forbid(unsafe_code)]\n• Clippy / linters / type checks\n• Positive & negative tests / fuzzers\n• Gitleaks / zizmor / OSV / CBOM" { shape: cylinder }
+hitl: "Human Approval Gate (HITL)\n• Architecture soundness\n• Verifier gap audit\n• Passkey-signed merge approval"
 
-spec -> gen: "探索空間を限定"
-gen -> ver: "成果物を提出"
-ver -> gen: "不合格：エラー・反例を返却"
-ver -> hitl: "全ゲート通過（証跡付き）"
+spec -> gen: "Constrain search space"
+gen -> ver: "Submit artifact"
+ver -> gen: "Fail: return error / counterexample"
+ver -> hitl: "All gates green (with evidence)"
 ```
 
-### 「答え合わせ」の質が、本番運用に耐える堅牢性を決める
+### The Strength of Your Oracle Determines System Resilience
 
-この閉ループが機能するかどうかの分かれ目は、「**検証器（答え合わせ）がどれだけ強く、ごまかしが効かないか**」に尽きます。
+Whether a closed loop actually produces resilient software boils down to one factor: **how strict and ungameable your verifiers are.**
 
-弱い検証器とは、たとえば「デモ手順で正常系が 1 回通ること」や「人間が差分をざっと眺めて違和感がなさそうと感じること」です。このような網は、もっともらしく見える重大な欠陥——権限チェックの 1 行漏れ、例外発生時の `unwrap()`、バックトラックで CPU を食い潰す正規表現、他サービス向けの [[term:bearer-token]] をそのまま受け入れる甘い検証、`alg: none` を通してしまう JWT ライブラリ設定——をいとも簡単に素通しします。
+A weak verifier checks that the demo works once or asks a tired reviewer whether the diff "looks okay." That kind of net waves through catastrophic defects: a missing authorization predicate, an unhandled `unwrap()`, a backtracking regex vulnerable to CPU exhaustion, an API accepting a [[term:bearer-token]] meant for another service, or a JWT library accepting `alg: none`.
 
-一方で強い検証器とは、間違えた瞬間に**人間の気分や疲労とは無関係に必ず赤く落ちる仕組み**です。Rust での `unsafe` やパニックのコンパイル時禁止、他テナントや誤った `aud` のトークンが確実に拒否される[負例認可マトリクス]{.index term="負例認可マトリクス" sort="ふれいにんかまとりくす"}、境界値や不正バイト列を何万回も叩き込む [[term:fuzzing]]、GitHub Actions の 40 桁コミット SHA 固定検査、CI における [[term:cbom]] ドリフト検出、そして配備直後の負例プローブ付き [[term:smoke-test]] と[自動ロールバック]{.index term="自動ロールバック" sort="じどうろーるばっく"}がこれにあたります。
+A strong verifier **fails loudly regardless of human mood or fatigue**: compile-time bans on `unsafe` and panics in Rust, a [negative authorization matrix]{.index term="negative authorization matrix" sort="negative authorization matrix"} proving cross-tenant and wrong-`aud` tokens are rejected, [[term:fuzzing]] that throws tens of thousands of malformed inputs at parsers, 40-character commit SHA pinning in CI workflows, [[term:cbom]] drift checks, and post-deploy [[term:smoke-test]] suites wired to [automatic rollback]{.index term="automatic rollback" sort="automatic rollback"}.
 
-ここまでループを閉じられると、実は非常に興味深い逆転が起きます。**個人の注意力や属人的なコードレビューに頼る従来開発よりも、再現性が高く堅牢なソフトウェアを「プロセスとして」組めるようになる**のです。人間は納期が迫ると境界条件テストや負例テストの記述を省きがちですが、人間が不変条件と仕様さえ設計しておけば、AI は数十パターンの負例テストやファズハーネスを短時間で書き上げ、すべての検証ゲートが緑になるまで何度でも粘り強く反復修正してくれます。
+Once the loop is properly closed, an interesting reversal happens: **you can achieve higher, more reproducible security than traditional manual coding.** Under deadline pressure, humans routinely skip edge-case and negative tests. Given clear invariants, an AI agent will gladly write dozens of negative test cases and fuzz harnesses and iterate until every gate turns green.
 
-もちろん、検証器そのものが間違っていたり、守るべき[信頼境界]{.index term="信頼境界" sort="しんらいきょうかい"}を引き間違えていたりすれば、閉ループは「間違った仕様を忠実に満たす」方向に収束してしまいます。AI が検証器をすり抜けるためにテストのアサーションを勝手に緩めることもあります。だからこそ、**「どこを信頼境界にするか」「何を不変条件として機械検査するか」「検証器や権限境界を変更してよいか」という判断だけは、必ず人間のアーキテクトとテックリードが握る**必要があります。本書は、その人間の判断力を鍛えるための本でもあります。
+Of course, if the verifier itself is flawed—or if the [trust boundary]{.index term="trust boundary" sort="trust boundary"} was drawn in the wrong place—a closed loop simply converges faithfully on the wrong design. An AI agent may even weaken test assertions to make a failing check pass. That is why human architects and tech leads must retain direct authority over **where trust boundaries sit, which invariants are enforced, and whether a verifier or permission boundary may ever change.**
 
-:::{note} 基礎補足: 「決定的（Deterministic）」とは何か？
-プログラミングやセキュリティの文脈で「決定的」とは、**同じ入力と環境を与えれば、いつ・誰が実行しても必ず同じ結果（合格／不合格、同じ出力ハッシュ）になる**性質を指します。生成 AI の出力は実行ごとに揺らぐ「確率的」な振る舞いをしますが、Rust のコンパイラや JSON Schema 検証、自動テスト、静的解析ルールは「決定的」に動作します。確率的な道具から高い信頼性を引き出す最も確実な工学手法は、決定的な検査器と組ませてループを閉じることです。
+:::{note} Background Note: What Does "Deterministic" Mean?
+In engineering and security, a **deterministic** check produces the exact same outcome (pass/fail or identical hash) every time it runs on the same input and environment. Generative AI behaves probabilistically—two runs can yield different outputs—whereas a Rust compiler, JSON Schema validator, static analyzer, or automated test suite behaves deterministically. Pairing probabilistic speed with deterministic checks is the most reliable way to engineer trustworthy outcomes.
 :::
 
-## 0.4 本書の全体構成（全 4 部・11 章＋付録 A〜E）と読者別ルート
+## 0.4 Book Structure (Parts I–IV, Chapters 1–11 & Appendices A–E) and Reading Paths
 
-本書は、読者が「要件定義・設計」から「基盤」「実装・暗号・テスト」「サプライチェーン・AI 統治」「本番運用・総合実践」へと迷わず歩けるよう、**システムライフサイクルに沿った全 4 部・序章＋11 章＋付録 A〜E** で構成しています。
+This book follows the real lifecycle of a software system—from requirements and architecture through implementation, cryptography, verification, supply-chain hardening, AI governance, and production operations.
 
-```d2 alt="序章から始まり、第I部 要件とアーキテクチャ設計、第II部 実装・暗号・検証エンジニアリング、第III部 サプライチェーンとAI時代の統治、第IV部 本番運用・検知・レジリエンスと総合実践へと段階的に進む本書の全体構成図" caption="図 0.2 本書の全 4 部・ライフサイクル構成マップ"
+```d2 alt="Roadmap progressing from Chapter 0 through Part I Requirements and Architecture, Part II Implementation Crypto and Verification, Part III Supply Chain and AI Governance, and Part IV Operations Detection Resilience and Synthesis" caption="Figure 0.2 Lifecycle roadmap across Parts I–IV"
 direction: right
 
-p0: "序章（第0章）\nPoCの壁と\n閉ループの思想"
-p1: "第 I 部（第1〜4章）\n壊れない構造を決める\n脅威 / データ / 認証・認可\nクラウド・シークレット"
-p2: "第 II 部（第5〜7章）\n構造と検証で封じる\nWeb・API・Rust / 暗号・PQC\nファジング・テスト工学"
-p3: "第 III 部（第8〜9章）\n開発基盤とAIの統治\nサプライチェーン・SLSA\nAGENTS.md・Agentic AI"
-p4: "第 IV 部（第10〜11章）\n本番を回し組織に残す\n観測・検知・修復・DR\n総合事例・ADR・Waiver"
+p0: "Chapter 0\nThe PoC Wall &\nClosed-Loop Model"
+p1: "Part I (Ch. 1–4)\nUnbreakable Structure\nThreats / Data / Auth\nCloud & Secrets"
+p2: "Part II (Ch. 5–7)\nSeal by Design & Proof\nWeb, API & Rust / PQC\nFuzzing & Test Eng."
+p3: "Part III (Ch. 8–9)\nBuild & AI Governance\nSupply Chain / SLSA\nAGENTS.md & Agentic AI"
+p4: "Part IV (Ch. 10–11)\nOperate & Institutionalize\nObservability / RBVM / DR\nCase Study, ADR & Waivers"
 
 p0 -> p1 -> p2 -> p3 -> p4
 ```
 
-**第 I 部**（第 1〜4 章）は、コードを書く前に決めておくべき「壊れない構造」です。[脅威モデリング]{.index term="脅威モデリング" sort="きょういもでりんぐ"}と発注者・事業者の合意形成（第 1 章）、[データ最小化]{.index term="データ最小化" sort="でーたさいしょうか"}と[マルチテナント]{.index term="マルチテナント分離" sort="まるちてなんと"}分離（第 2 章）、エンジニアがつまずきやすいトークンハンドリングと原子的認可（第 3 章）、そしてクラウド境界・Egress 制御・[[term:workload-identity]]・シークレット管理（第 4 章）をじっくり書き下します。
+**Part I (Chapters 1–4)** covers the structural decisions you must lock down before writing feature code: [threat modeling]{.index term="threat modeling" sort="threat modeling"} and buyer/vendor alignment (Chapter 1), [data minimization]{.index term="data minimization" sort="data minimization"} and [multi-tenant isolation]{.index term="multi-tenant isolation" sort="multi-tenant isolation"} (Chapter 2), token handling and atomic authorization (Chapter 3), and cloud boundaries, egress control, [[term:workload-identity]], and secrets management (Chapter 4).
 
-**第 II 部**（第 5〜7 章）は、実装と検証のエンジニアリングです。Web・HTTP・API の基礎から型安全・メモリ安全までを貫くセキュアコーディング（第 5 章）、暗号アジリティーと [[term:pqc]] 移行（第 6 章）、敵対的 [[term:fuzzing]]・[契約テスト]{.index term="契約テスト" sort="けいやくてすと"}・ゼロバイパスのテスト工学（第 7 章）を扱います。
+**Part II (Chapters 5–7)** turns architecture into hardened engineering: web, HTTP, API, and memory-safe coding (Chapter 5), crypto-agility and [[term:pqc]] migration (Chapter 6), and adversarial [[term:fuzzing]], [contract testing]{.index term="contract testing" sort="contract testing"}, zero-bypass testing, and the realistic scope of formal verification (Chapter 7).
 
-**第 III 部**（第 8〜9 章）は、現代の開発基盤そのものの防衛と AI 統治です。CI/CD ハードニングと[再現可能ビルド]{.index term="再現可能ビルド" sort="さいげんかのうびるど"}・[[term:slsa]] L3（第 8 章）、そして「AI で安全に開発する」プロセスと「プロダクトに AI/Agent を組み込む」防御を切り分けて整理する AI ガバナンス（第 9 章）に進みます。
+**Part III (Chapters 8–9)** secures the development engine itself: CI/CD hardening, [reproducible builds]{.index term="reproducible builds" sort="reproducible builds"}, and [[term:slsa]] L3 provenance (Chapter 8), followed by AI governance—separating "using AI safely to build software" from "defending AI/agents embedded inside products," including token-cost tiering (Chapter 9).
 
-**第 IV 部**（第 10〜11 章）は、本番運用と組織への定着です。監査ログ・振る舞い検知・マシン速度の脆弱性修復・[[term:feel]]・インシデント対応とレジリエンス（第 10 章）を扱い、最後の総合ケーススタディと [[term:adr]]・[[term:waiver]] 運用（第 11 章）で全知識を一本の設計書に統合します。
+**Part IV (Chapters 10–11)** covers keeping systems alive in production: audit logging, behavioral detection, risk-based vulnerability management (CISA BOD 26-04 / [[term:feel]] decision tables), incident response, and resilience (Chapter 10), culminating in an end-to-end case study, Security FinOps, [[term:adr]] examples, and [[term:waiver]] operations (Chapter 11).
 
-### 読者別の推奨ルート
+### Recommended Reading Paths
 
-| 読者タイプ | 推奨ルート | 注目ポイント |
+| Reader Profile | Suggested Path | Primary Focus |
 | --- | --- | --- |
-| **アーキテクト・設計責任者** | 第 0 章 → 第 1〜4 章 → 第 6 章 → 第 11 章 → 付録 A | 適合ティア、責任分界、暗号学的消去、マルチテナント、トークン設計、Egress / IAM 境界、ADR トレードオフ |
-| **テックリード・実装責任者** | 第 0 章 → 第 3〜5 章 → 第 7〜10 章 → 付録 A・C | 万能 Bearer 排除、原子的認可、Web/API 防御、テスト工学、CI/SLSA、MCP、観測・修復ランブック、テンプレート |
-| **学生・初学者・勉強会** | 第 0 章から通読（基礎補足＋付録 B 併読） | 事故シナリオで直感を掴み、基礎補足コラムで前提を補い、付録 B で演習の考え方と落とし穴を確認 |
-| **AI コーディングエージェント** | `llms-full.txt` をコンテキストに投入 | 各章の設計原則・アンチパターン・チェックリスト・付録 C テンプレートを設計レビューと実装の制約として参照 |
+| **Architects & Design Leads** | Ch. 0 → Ch. 1–4 → Ch. 6 → Ch. 11 → App. A | Conformance tiers, shared responsibility, crypto-shredding, multi-tenancy, token design, egress/IAM boundaries, ADR trade-offs |
+| **Tech Leads & Senior Engineers** | Ch. 0 → Ch. 3–5 → Ch. 7–10 → App. A & C | Eliminating catch-all bearer tokens, atomic authz, web/API defense, test engineering, CI/SLSA, MCP, detection/remediation runbooks, templates |
+| **Students & Study Groups** | Read straight through from Ch. 0 (with sidebars + App. B) | Build intuition through incident scenarios, fill gaps via background sidebars, and check reasoning against Appendix B solutions |
+| **AI Coding Agents** | Load `llms-full.txt` into context | Apply each chapter's principles, anti-patterns, checklists, and Appendix C templates as design and review constraints |
 
-:::{note} 本書の読み方：初見の用語や攻撃手法に出会ったら
-本書は設計から暗号・クラウド・CI/CD・運用まで広い領域を 1 冊に収めているため、どの読者にも初見の用語が必ず出てきます。最初からすべてを暗記する必要はありません。経験者は青い「基礎補足／攻撃の仕組み」コラムを読み飛ばして本論を追い、気になる用語や攻撃メカニズムが出てきたときだけ、各章の囲みコラムと巻末の **付録 E（用語・攻撃手法クイックリファレンス）** を辞書代わりに引いてください。
+:::{note} How to Read: When You Hit an Unfamiliar Term or Attack
+Because this book spans architecture, cryptography, cloud networking, CI/CD, and operations in one volume, every reader will encounter unfamiliar concepts. Do not try to memorize everything on the first pass. Experienced practitioners can skim the blue "Background Note / How the Attack Works" sidebars; whenever you want a refresher, jump to the sidebar or **Appendix E (Glossary & Attack Quick Reference)** at the back of the book.
 :::
 
-:::{tip} 演習 0.1：自チームの「検証器の強さ」を棚卸しする
-現在担当しているシステムについて、次の 3 つを書き出してみてください。(1) AI や新人エンジニアが「認証・認可チェックの 1 行」を書き忘れたとき、または「誰にでも使える万能 [Bearer トークン]{.index term="Bearer トークン" sort="bearer token"}」を設計してしまったとき、**人間の目視レビュー以外**でそれを検出できる仕組みはありますか？ (2) 外部入力が不正な巨大データだったとき、メモリ枯渇やパニックを起こさずに拒否することを証明する自動テストはありますか？ (3) 「このシステムで AI に任せてはいけない不可逆な操作」を明文化できていますか？ これらへの答えが、そのまま第 1 章以降の設計テーマになります。
+:::{tip} Exercise 0.1: Audit the Strength of Your Team's Verifiers
+Write down answers to three questions for a system you currently own: (1) If an AI agent or new hire forgets a single authorization check—or introduces a catch-all [bearer token]{.index term="bearer token" sort="bearer token"}—what mechanism **other than human code review** catches it? (2) What automated test proves an oversized or malformed payload is rejected without exhausting memory or panicking? (3) Have you written down which irreversible actions AI agents are forbidden from executing on their own? Your answers point straight to the topics in Chapter 1 onward.
 :::
