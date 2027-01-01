@@ -414,3 +414,11 @@ forensic-triage:
   title: "フォレンジックトリアージ"
   description: "外部公開かつ既知悪用の高リスク脆弱性に対し、パッチ適用と並行して対象特定・揮発性証拠保全・侵害有無の初動調査を行う手順"
   href: "https://www.cisa.gov/news-events/directives"
+security-finops:
+  title: "Security FinOps"
+  description: "クラウド・AI トークン・ログ・KMS・CI 等のセキュリティ運用コストを可視化・最適化し、過剰課金による統制形骸化や課金枯渇攻撃を防ぎながら安全性を継続運用する実践"
+  href: "https://www.finops.org/framework/"
+denial-of-wallet:
+  title: "Denial of Wallet (EDoS)"
+  description: "Economic Denial of Sustainability: 従量課金クラウドや高価な LLM / 変換 API を大量呼び出しして事業者の課金枠を枯渇させ、経済的にサービス停止へ追い込む攻撃"
+  href: "https://owasp.org/www-project-top-10-for-large-language-model-applications/"

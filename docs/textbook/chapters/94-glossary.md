@@ -1,6 +1,6 @@
 ---
 title: 付録 E 用語・攻撃手法クイックリファレンス
-description: 本書全体で登場する全 104 語の主要技術用語・攻撃手法・標準規格を 6 カテゴリ別に整理した巻末クイックリファレンス。PDF / EPUB 読者でも本文を読みながら即座に参照できる。
+description: 本書全体で登場する全 106 語の主要技術用語・攻撃手法・標準規格を 6 カテゴリ別に整理した巻末クイックリファレンス。PDF / EPUB 読者でも本文を読みながら即座に参照できる。
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
@@ -10,7 +10,7 @@ status: published
 # 付録 E 用語・攻撃手法クイックリファレンス
 
 :::lead
-本付録は、本書全体で登場する主要技術用語・攻撃手法・標準規格（全 104 語）を **6 つのカテゴリ** に分けて整理した巻末クイックリファレンスです。HTML 版では本文中の用語リンクから参照できますが、PDF / EPUB で通読される場合や勉強会での辞書引きにも活用してください。
+本付録は、本書全体で登場する主要技術用語・攻撃手法・標準規格（全 106 語）を **6 つのカテゴリ** に分けて整理した巻末クイックリファレンスです。HTML 版では本文中の用語リンクから参照できますが、PDF / EPUB で通読される場合や勉強会での辞書引きにも活用してください。
 :::
 
 ## E.1 攻撃手法・脆弱性
@@ -19,6 +19,7 @@ status: published
 | --- | --- |
 | **Confused Deputy** | 混乱した代理人問題: 権限を持つ中間サービスが、検証不足やトークン丸投げによって本来許可されない操作を代理実行してしまう脆弱性 |
 | **CSRF** | Cross-Site Request Forgery: 利用者のブラウザに付随する Cookie を悪用し、別サイトから意図しない状態変更リクエストを送信させる攻撃 |
+| **Denial of Wallet (EDoS)** | Economic Denial of Sustainability: 従量課金クラウドや高価な LLM / 変換 API を大量呼び出しして事業者の課金枠を枯渇させ、経済的にサービス停止へ追い込む攻撃 |
 | **DNS リバインディング** | 検証時の DNS 応答は公開 IP を返し、実接続時の短い TTL 後の再解決で内部 IP（127.0.0.1 等）へすり替えて SSRF を成立させる手口 |
 | **IDOR** | Insecure Direct Object Reference: オブジェクト識別子の差し替えだけで他者や他テナントのデータへ不正アクセスできる脆弱性 |
 | **Mass Assignment** | クライアントから受け取った JSON を検証・許可リスト化せずに ORM モデルへ丸ごと代入し、role 等の内部属性を書き換えられる脆弱性 |
@@ -136,6 +137,7 @@ status: published
 | **RAG** | Retrieval-Augmented Generation（検索拡張生成）: 外部知識ベースから検索した文書チャンクを LLM のプロンプトに与えて応答させる構成 |
 | **RPO / RTO** | 目標復旧時点（RPO: 許容できる最大データ損失期間）と目標復旧時間（RTO: 停止から復旧までに許容する最大時間） |
 | **SBOM** | Software Bill of Materials: ソフトウェア構成部品の機械可読台帳 (CycloneDX 1.6 / SPDX) |
+| **Security FinOps** | クラウド・AI トークン・ログ・KMS・CI 等のセキュリティ運用コストを可視化・最適化し、過剰課金による統制形骸化や課金枯渇攻撃を防ぎながら安全性を継続運用する実践 |
 | **Sigma** | SIEM 製品に依存せず YAML で振る舞い検知ルールを記述・Git 管理・テストできる汎用ログ検知フォーマット |
 | **SLSA** | Supply-chain Levels for Software Artifacts (v1.1): ビルド来歴と成果物完全性の基準 |
 | **SSVC** | Stakeholder-Specific Vulnerability Categorization: 悪用状況・自動化・技術的影響・事業影響の決定木で脆弱性対応の優先順位を決めるリスクベース手法 |
