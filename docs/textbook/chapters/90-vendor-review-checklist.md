@@ -84,7 +84,7 @@ status: published
 - [ ] **8.1** 監査ログが許可リスト構造化 JSON（`correlation_id` 必須・PII/秘密非格納）で、Tier 1 は別アカウントの **[[term:worm]]** 領域へ（単一アカウント段階では書込専用ロール分離＋Object Lock 保持領域へ）転送されているか。
 - [ ] **8.2** **[[term:sigma]]** 等のコード化検知ルールが CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けがあるか。
 - [ ] **8.3** 配備後 **[[term:smoke-test]]**（負例認証プローブ・ヘッダ検証含む）と、互換 DB マイグレーション（Expand-and-Contract）前提またはロールフォワード判断基準込みの直前固定ダイジェスト自動ロールバックが機能しているか。
-- [ ] **8.4** 6 ステップ修復ランブックと決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）、Red-Green 回帰テスト、Passkey **[[term:hitl]]** 承認が運用されているか。
+- [ ] **8.4** 6 ステップ修復ランブックとリスクベース優先順位付け（[[term:kev]] / [[term:epss]] / 外部公開 / 技術的影響、[[term:bod-26-04]]・[[term:ssvc]] 準拠）、最優先時の **[[term:forensic-triage]]**、決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）、Red-Green 回帰テスト、Passkey **[[term:hitl]]** 承認が運用されているか。
 - [ ] **8.5** **[[term:kill-switch]]**（テナント隔離・ルート遮断・トークン即時失効）、**[[term:immutable-backup]]**（Tier 1 は別アカウント分離、段階導入時は削除権限剥奪＋Object/Vault Lock）、**[[term:rpo-rto]]** 復旧訓練、**[[term:psirt]]**（`security.txt`・VEX・国内法定／契約上／CRA 報告手順）が稼働しているか。
 
 ## A.2 国内外主要規格・標準 クロスリファレンス
@@ -101,7 +101,7 @@ status: published
 | 第7章 検証工学・ファジング・ゼロバイパス | `cargo-fuzz` / libFuzzer・`proptest`・`fast-check`・JSON Schema 2020-12・OpenAPI 3.1 |
 | 第8章 サプライチェーン・再現可能ビルド | SLSA v1.1・in-toto・Reproducible Builds・CycloneDX 1.6 SBOM・OASIS CSAF 2.0 VEX |
 | 第9章 AI 駆動開発・Agentic AI 防御 | OWASP LLM / Agentic Top 10（`ASI01–ASI10`）・MCP・A2A・CycloneDX ML-BOM・NIST AI RMF |
-| 第10章 観測・検知・修復・レジリエンス | NIST SP 800-92 / 800-34・Sigma・OMG DMN/FEEL・FIRST PSIRT・RFC 9116・EU CRA・**付録 D.3** |
+| 第10章 観測・検知・修復・レジリエンス | NIST SP 800-92 / 800-34・CISA BOD 26-04 / KEV / SSVC・FIRST EPSS・Sigma・OMG DMN/FEEL・FIRST PSIRT・RFC 9116・EU CRA・**付録 D.3** |
 | 第11章 総合事例・ADR・ガバナンス | ADR（adr.github.io）・デジタル庁 DS シリーズ・NIST SSDF・EU CRA / GDPR |
 
 :::{note} 本チェックリストの実務での活用

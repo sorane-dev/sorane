@@ -137,13 +137,60 @@ smoke -> rb: "1 件でも失敗 / SLO 逸脱"
 アプリケーションコンテナだけを直前のダイジェストへ戻しても、すでに `DROP COLUMN` や非互換な型変更の DB マイグレーションが走っていれば、旧アプリは即座にエラーを起こして停止します。自動ロールバックを安全に成立させるには、**Expand-and-Contract（互換マイグレーション）** を徹底し、列追加などの後方互換変更とアプリ配備を分離したうえで、旧列の削除は次回の安定リリース以降へ先送りする必要があります。すでに不可逆なデータ変換が完了している場合は、盲目的に巻き戻すのではなく、事前に定めた **ロールフォワードまたは [[term:kill-switch]]** の手順へ切り替えてください。
 :::
 
-## 10.5 マシン速度の脆弱性修正ランブック（6 ステップ）と形式検証済み FEEL 決定表
+## 10.5 リスクベースのトリアージ・パッチ適用順序とマシン速度の修復ランブック
 
-自律型攻撃（[[term:agentic-attack]]）がマシン速度で進む以上、脆弱性検知から修正リリース・事後監視までの流れも人間手作業のままでは太刀打ちできません。本書では、次の 6 ステップを標準ランブックとしています。
+### CVSS 一律からの脱却：KEV・EPSS・SSVC と CISA BOD 26-04
+
+年間数万件もの新規脆弱性（CVE）が公表される時代において、**「[CVSS]{.index term="CVSS" sort="cvss"} スコア 7.0 以上を上から順に全部パッチ適用する」という運用はすでに破綻しています**。外部から到達できない内部ユーティリティの CVSS 9.8 に追われている間に、実際に世界中で自動悪用されている公開エッジの脆弱性が放置され、AI で高速化された攻撃に数時間で突破されてしまうからです。
+
+そこで現代の運用は、理論上の深刻度だけでなく「**実悪用の事実・悪用される確率・自社システムでの到達性と露出・資産の重要度**」を掛け合わせるリスクベース脆弱性管理（RBVM）へと転換しています。
+
+| 指標・判定軸 | 何を測るか | 単独で使うときの限界 |
+| --- | --- | --- |
+| **[[term:cvss]]** | 脆弱性の理論上の技術的深刻度（0.0〜10.0） | 悪用実績や自社環境での外部露出・緩和策を反映しない |
+| **[[term:kev]]** | 実際の攻撃で悪用が確認された事実（米 CISA カタログ） | 未掲載のゼロデイや公開直後の脆弱性は拾えない |
+| **[[term:epss]]** | 今後 30 日以内に現実の攻撃で悪用される予測確率 | 事業影響の大きさや対象資産が公開中かは別途必要 |
+| **到達性 / [[term:vex]]** | 自社のビルド・実行経路に脆弱コードが到達するか | 誤った到達不能判定を防ぐため根拠記録と再評価が必須 |
+| **Asset Exposure / Tier** | インターネット公開か、第 1 章の Tier 1/2/3 か | 単体ではどの脆弱性を急ぐべきか分からない |
+
+この流れを決定づけたのが、2026 年 6 月に米 CISA が発出した **[CISA BOD 26-04]{.index term="CISA BOD 26-04" sort="bod 26-04"}**（Prioritizing Security Updates Based on Risk：旧 BOD 19-02 / 22-01 を統合・刷新）です。[[term:bod-26-04]] は「[KEV]{.index term="KEV (CISA Known Exploited Vulnerabilities)" sort="kev"} 掲載なら一律 14 日」という画一ルールを改め、**[SSVC]{.index term="SSVC" sort="ssvc"}** の決定木思想を取り入れた次の **4 つの判定軸** で対応期限に明確な緩急を付けています。
+
+1. **Asset Exposure（資産の外部公開）**: インターネット等から信頼されていない通信が到達可能か
+2. **KEV Status（実悪用状況）**: CISA KEV カタログに掲載されているか
+3. **Exploit Automation（攻撃の自動化）**: 悪用手順がツール化・ワーム化・自動化可能か（高 [[term:epss]] も実務上の重要補助シグナル）
+4. **Technical Impact（技術的影響）**: 悪用時に資産の完全制御（Total Control）を奪われるか、部分的影響（Partial）に留まるか
+
+BOD 26-04 の法的拘束力は米国連邦民間行政機関（FCEB）に限定されますが、「**外部公開 × KEV × 自動化 × 完全制御なら最短 3 日以内＋[[term:forensic-triage]]、低リスク・非公開なら 60 日や次回システム更改へ合法的に回す**」という判断軸は、民間企業や国内システムの脆弱性管理SLAを設計するうえでも非常に実践的な国際ベンチマークになっています。
+
+### パッチ適用の実務順序、緩和策による露出低減、フォレンジックトリアージ
+
+現場で「何から先に直すか」を迷わないよう、本書では [[term:bod-26-04]] / [[term:ssvc]] の思想と第 1 章の適合ティア（Tier 1〜3）を結び付けた次の 4 段階でパッチ適用順序を運用します。
+
+| 優先段階（目安期限） | 該当する典型条件 | 現場での必須アクション |
+| --- | --- | --- |
+| **最優先（即時封じ込め＋3 日以内＋[[term:forensic-triage]]）** | 外部公開 × [[term:kev]] × 完全制御（自動化含む） | パッチ適用と**並行して**侵害調査（下記 4 手順）を実施 |
+| **高優先（数日〜14 日以内）** | 外部公開 × 自動化／高 [[term:epss]]、または内部限定でも KEV × 完全制御・Tier 1 認証／鍵境界 | 加速検証・ステージング確認後に早期配備（必要なら露出遮断を先行） |
+| **計画対応（30〜60 日以内）** | 内部限定 × 部分影響、外部非公開 × 非自動化の高深刻度 | 通常の計画リリース窓でバッチ適用・回帰テスト実施 |
+| **計画繰延べ／例外（次回更改・[[term:waiver]]）** | [[term:vex]] で到達不能（`not_affected`）と確認済み、または外部非公開 × 低影響 | 根拠と再評価期限を台帳記録し、次回システム更新時に解消 |
+
+特に最優先ケースで見落としてはいけないのが、**「パッチを当てて終わりにしない」** ことです。すでに世界中で悪用されている公開資産の重大欠陥は、気づいた時点で攻撃者が侵入・潜伏している可能性が高いとみなすべきです。したがってパッチ適用と並行し、次の **[フォレンジックトリアージ]{.index term="フォレンジックトリアージ" sort="ふぉれんじっくとりあーじ"}** を短時間で回します。
+
+1. **対象資産の特定（Scoping）**: [[term:sbom]] / [[term:cbom]] / 資産台帳から影響を受ける全インスタンスと外部公開状況を即座に洗い出す。
+2. **揮発性証拠・ログの保全**: 再起動や上書きで消えるメモリ・コンテナ状態・認証／エッジログを先に保全する。
+3. **暫定封じ込めと重要パッチ適用**: 対象ルートの隔離（[[term:kill-switch]]）やパッチ適用・ワークアラウンドを実施して進行中の攻撃を止める。
+4. **侵害有無のトリアージ分析**: 保全ログから不審な子プロセス、想定外の外部通信、不正アカウント・トークン利用の痕跡を調べ、侵害が疑われれば本格インシデント対応へ切り替える。
+
+:::{tip} 実務の現実解: ベンダー公式パッチが未提供・即時再起動できないとき
+業務影響や公式パッチ待ちで直ちに恒久修正できない場合でも、**資産のインターネット公開を遮断して露出（Exposure）を「公開 → 非公開」へ落とす**、あるいは **WAF / IPS の仮想パッチで攻撃経路を塞ぐ**ことで、一時的なリスク階級を大きく引き下げられます。ただしこれらはあくまで恒久パッチまでの時間稼ぎであり、**既知悪用が疑われる場合のフォレンジックトリアージと最終的な恒久修正は免除されません**。
+:::
+
+### マシン速度の脆弱性修正ランブック（6 ステップ）
+
+自律型攻撃（[[term:agentic-attack]]）がマシン速度で進む以上、上のトリアージ結果を人間手作業のまま回すだけでは太刀打ちできません。本書では、次の 6 ステップを標準ランブックとしています。
 
 :::steps 脆弱性検知から修正リリース・事後検証までの 6 ステップ
-1. **振る舞い検知・アドバイザリ取込**: 高頻度 401/403/404 バースト、廃止済み API 探索、OSV / GitHub Advisory、夜間[ファジング]{.index term="ファジング (Fuzzing)" sort="ふぁじんぐ"}クラッシュを構造化イベントとして受信し、[[term:sbom]] / [[term:cbom]] / [[term:aibom]] から影響コンポーネントを即時特定する。
-2. **自動トリアージと暫定封じ込め**: 次項の [[term:feel]]に従い、積極悪用やデータ露出懸念がある場合は対象ルートの一時遮断・トークン即時失効（[[term:kill-switch]]）を修正完了より先に実行する。
+1. **振る舞い検知・アドバイザリ取込**: 高頻度 401/403/404 バースト、廃止済み API 探索、OSV / GitHub Advisory、[[term:kev]]・[EPSS]{.index term="EPSS" sort="epss"} 更新、夜間[ファジング]{.index term="ファジング (Fuzzing)" sort="ふぁじんぐ"}クラッシュを構造化イベントとして受信し、[[term:sbom]] / [[term:cbom]] / [[term:aibom]] から影響コンポーネントを即時特定する。
+2. **リスクベーストリアージと暫定封じ込め**: 次項の [[term:feel]] 決定表に従い、最優先区分（`p0_3d_forensic_triage` 等）では揮発性証拠の保全と対象ルートの一時遮断・トークン即時失効（[[term:kill-switch]]）を修正完了より先に実行する。
 3. **隔離ワークスペースでの AI パッチ生成**: [[term:isolated-git-workspace]] 上に短命トークンで隔離フォークを作り、修正エージェントに「最小差分パッチ」と「**修正前で必ず失敗し修正後で通過する [[term:regression-test]]（Red-Green 証跡）**」の組を生成させる。
 4. **4 重の決定的検証ゲート**: ① [回帰テスト]{.index term="回帰テスト" sort="かいきてすと"}・ファズ全通過、② 静的解析・メモリ安全・ビルド通過、③ 依存脆弱性監査および SBOM/CBOM ドリフト検査、④ 構造化文書等の静的セキュリティ監査。不合格なら自動差し戻し（上限回数超過で人間へエスカレーション）。
 5. **Passkey 認証による人間承認（[[term:hitl]]）**: 差分サマリ・再現テスト結果・互換性影響・[[term:vex]] 草案を確認した担当者が Passkey でマージ承認し、一時フォークのトークンを即座に破棄する。
@@ -152,64 +199,92 @@ smoke -> rb: "1 件でも失敗 / SLO 逸脱"
 
 ### 運用ルール自体も「答え合わせ」する：形式検証済み FEEL 決定表
 
-セキュリティ運用のトリアージ基準を自然言語の「緊急度が高そうなら早めに直す」のままにしておくと、深夜や混乱時に条件の漏れ・重複が必ず起きます。本質的に必要なのは、**決定論的でバージョン管理され、テストで検証可能なポリシーコード／決定表**です。実装手段は **OPA/Rego・型付きルール関数＋網羅的単体テスト・OMG DMN/FEEL** などチームになじむものを選んで構いません。本書では、ツール（`sorane-render --verify-decisions-json`）によって **重複ゼロ・隙間ゼロ・テストケース全件一致** をビルド時に数学的・決定的に証明できる例として **[[term:feel]]** を用いています。
+セキュリティ運用のトリアージ基準を自然言語の「緊急度が高そうなら早めに直す」のままにしておくと、深夜や混乱時に条件の漏れ・重複が必ず起きます。本質的に必要なのは、**決定論的でバージョン管理され、テストで検証可能なポリシーコード／決定表**です。実装手段は **OPA/Rego・型付きルール関数＋網羅的単体テスト・OMG DMN/FEEL** などチームになじむものを選んで構いません。本書では、ツール（`sorane-render --verify-decisions-json`）によって **重複ゼロ・隙間ゼロ・テストケース全件一致** をビルド時に数学的・決定的に証明できる例として、[[term:bod-26-04]] / [[term:ssvc]] の 4 軸に着想を得た次の **[[term:feel]]** 決定表を示します（連邦機関等の規制対象組織は、CISA 公表の公式 16 行マトリクスを原文どおり適用してください）。
 
 ```decision-table id=DT-TEXTBOOK-TRIAGE
-title: 脆弱性自動トリアージ・AI 修正ディスパッチ決定表
+title: リスクベース脆弱性トリアージ決定表（BOD 26-04 / SSVC 4 軸モデル）
 hit_policy: UNIQUE
-inputs: [severity, exploited, data_exposure]
+inputs: [exposed, kev_exploited, automated, total_impact]
 outputs: [response_track]
 rules:
-  - id: R-EMERG-EXPLOIT
-    when: ["\"critical\", \"high\"", "true", "-"]
-    then: [p0_contain_ai_patch_24h]
-    note: 積極悪用あり -> 即時封じ込め + AI パッチ + 24h 以内対応・報告評価
-  - id: R-EMERG-EXPOSURE
-    when: ["\"critical\", \"high\"", "false", "true"]
-    then: [p0_contain_ai_patch_60m]
-    note: データ露出懸念あり -> 即時封じ込め + 60 分以内修正目標
-  - id: R-CRIT-STD
-    when: ["\"critical\"", "false", "false"]
-    then: [p1_ai_patch_passkey_60m]
-    note: Critical -> AI パッチ生成 + 60 分以内 Passkey 承認
-  - id: R-HIGH-STD
-    when: ["\"high\"", "false", "false"]
-    then: [p1_ai_patch_passkey_24h]
-    note: High -> AI パッチ生成 + 24 時間以内 Passkey 承認
-  - id: R-MED-EXPLOIT
-    when: ["\"medium\", \"low\"", "true", "-"]
-    then: [p1_ai_patch_24h]
-    note: 中低でも積極悪用あり -> 24 時間以内修正 + 報告評価
-  - id: R-MED-EXPOSURE
-    when: ["\"medium\", \"low\"", "false", "true"]
-    then: [p2_ai_patch_72h]
-    note: データ露出懸念あり -> 72 時間以内 AI パッチ PR
-  - id: R-LOW-MED-STD
-    when: ["\"medium\", \"low\"", "false", "false"]
-    then: [p3_scheduled_pr]
-    note: 通常スケジュールでバッチ修正
+  - id: R-BOD-3D-FORENSIC
+    when: ["true", "true", "-", "true"]
+    then: [p0_3d_forensic_triage]
+    note: 外部公開 x KEV x 完全制御 -> 即時封じ込め + 3日以内修正 + フォレンジックトリアージ
+  - id: R-BOD-3D-URGENT
+    when: ["true", "true", "true", "false"]
+    then: [p0_3d_urgent_patch]
+    note: 外部公開 x KEV x 自動化 x 部分影響 -> 3日以内緊急修正または露出遮断
+  - id: R-BOD-14D-EXP-KEV
+    when: ["true", "true", "false", "false"]
+    then: [p1_14d_accelerated]
+    note: 外部公開 x KEV x 非自動化 x 部分影響 -> 14日以内加速修正
+  - id: R-BOD-14D-EXP-AUTO
+    when: ["true", "false", "true", "-"]
+    then: [p1_14d_accelerated]
+    note: 外部公開 x 非KEV x 自動化/高EPSS -> 14日以内加速修正
+  - id: R-BOD-60D-EXP-TOT
+    when: ["true", "false", "false", "true"]
+    then: [p2_60d_scheduled]
+    note: 外部公開 x 非KEV x 非自動化 x 完全制御 -> 60日以内計画修正
+  - id: R-BOD-DEFER-EXP-LOW
+    when: ["true", "false", "false", "false"]
+    then: [p3_next_upgrade]
+    note: 外部公開 x 非KEV x 非自動化 x 部分影響 -> 通常保守または次回更新時対応
+  - id: R-BOD-14D-INT-KEV-TOT
+    when: ["false", "true", "-", "true"]
+    then: [p1_14d_accelerated]
+    note: 内部限定 x KEV x 完全制御 -> 14日以内加速修正（Tier 1 は侵害点検併用）
+  - id: R-BOD-60D-INT-KEV-PART
+    when: ["false", "true", "-", "false"]
+    then: [p2_60d_scheduled]
+    note: 内部限定 x KEV x 部分影響 -> 60日以内計画修正
+  - id: R-BOD-60D-INT-AUTO-TOT
+    when: ["false", "false", "true", "true"]
+    then: [p2_60d_scheduled]
+    note: 内部限定 x 非KEV x 自動化 x 完全制御 -> 60日以内計画修正
+  - id: R-BOD-DEFER-INT-AUTO-PART
+    when: ["false", "false", "true", "false"]
+    then: [p3_next_upgrade]
+    note: 内部限定 x 非KEV x 自動化 x 部分影響 -> 通常保守または次回更新時対応
+  - id: R-BOD-DEFER-INT-NOAUTO
+    when: ["false", "false", "false", "-"]
+    then: [p3_next_upgrade]
+    note: 内部限定 x 非KEV x 非自動化 -> 次回システム更改または計画保守時対応
 test_cases:
-  - id: TC-CRIT-ACTIVE
-    inputs: ["critical", true, false]
-    expected: [p0_contain_ai_patch_24h]
-  - id: TC-HIGH-EXPOSURE
-    inputs: ["high", false, true]
-    expected: [p0_contain_ai_patch_60m]
-  - id: TC-CRIT-CLEAN
-    inputs: ["critical", false, false]
-    expected: [p1_ai_patch_passkey_60m]
-  - id: TC-HIGH-CLEAN
-    inputs: ["high", false, false]
-    expected: [p1_ai_patch_passkey_24h]
-  - id: TC-LOW-ACTIVE
-    inputs: ["low", true, true]
-    expected: [p1_ai_patch_24h]
-  - id: TC-MED-EXPOSURE
-    inputs: ["medium", false, true]
-    expected: [p2_ai_patch_72h]
-  - id: TC-LOW-STD
-    inputs: ["low", false, false]
-    expected: [p3_scheduled_pr]
+  - id: TC-EXP-KEV-AUTO-TOT
+    inputs: [true, true, true, true]
+    expected: [p0_3d_forensic_triage]
+  - id: TC-EXP-KEV-MANUAL-TOT
+    inputs: [true, true, false, true]
+    expected: [p0_3d_forensic_triage]
+  - id: TC-EXP-KEV-AUTO-PART
+    inputs: [true, true, true, false]
+    expected: [p0_3d_urgent_patch]
+  - id: TC-EXP-KEV-MANUAL-PART
+    inputs: [true, true, false, false]
+    expected: [p1_14d_accelerated]
+  - id: TC-EXP-NOKEV-AUTO-TOT
+    inputs: [true, false, true, true]
+    expected: [p1_14d_accelerated]
+  - id: TC-EXP-NOKEV-MANUAL-TOT
+    inputs: [true, false, false, true]
+    expected: [p2_60d_scheduled]
+  - id: TC-EXP-NOKEV-MANUAL-PART
+    inputs: [true, false, false, false]
+    expected: [p3_next_upgrade]
+  - id: TC-INT-KEV-AUTO-TOT
+    inputs: [false, true, true, true]
+    expected: [p1_14d_accelerated]
+  - id: TC-INT-KEV-MANUAL-PART
+    inputs: [false, true, false, false]
+    expected: [p2_60d_scheduled]
+  - id: TC-INT-NOKEV-AUTO-TOT
+    inputs: [false, false, true, true]
+    expected: [p2_60d_scheduled]
+  - id: TC-INT-NOKEV-MANUAL-TOT
+    inputs: [false, false, false, true]
+    expected: [p3_next_upgrade]
 ```
 
 本書のビルドパイプライン（`scripts/build-textbook.sh`）自身も、ビルドのたびにこの決定表を自動検証し、`decisions-verification.json` を出力しています。コードだけでなく、**判断ルールまで検証器ループに乗せる**のが AI 時代のガバナンスです。
@@ -248,7 +323,7 @@ test_cases:
 - [ ] 監査ログが許可リスト方式の構造化 JSON（`correlation_id` 必須・PII/トークン非格納）で設計され、Tier 1 では別アカウントの **[[term:worm]]** 領域へ（単一アカウント段階では書込専用ロール分離＋Object Lock 保持領域へ）転送されているか。
 - [ ] **[[term:sigma]]** 等のコード化された検知ルールが Git 管理・CI テストされ、アラート疲れを防ぐ Page / Ticket 分離と Runbook 紐付けが行われているか。
 - [ ] 配備後の無人 E2E / **[[term:smoke-test]]** に**負例認証プローブとセキュリティヘッダ検証**が含まれ、互換 DB マイグレーション（Expand-and-Contract）前提またはロールフォワード判断基準込みで直前の固定ダイジェストへ安全に自動ロールバックできるか。
-- [ ] 6 ステップ修復ランブックと決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）が整備され、AI パッチに Red-Green 回帰テストと Passkey [[term:hitl]] 承認が必須化されているか。
+- [ ] 6 ステップ修復ランブックとリスクベース優先順位付け（[[term:kev]] / [[term:epss]] / 外部公開 / 技術的影響、[[term:bod-26-04]]・[[term:ssvc]] 準拠）、最優先時の **[[term:forensic-triage]]**、および決定論的なトリアージ規則（形式検証済み **[[term:feel]]**・OPA/Rego・テスト済み決定表等）が整備され、AI パッチに Red-Green 回帰テストと Passkey [[term:hitl]] 承認が必須化されているか。
 - [ ] **[[term:kill-switch]]**（テナント隔離・ルート遮断・トークン即時失効）、**[[term:immutable-backup]]**（Tier 1 は別アカウント分離、段階導入時は削除権限剥奪＋Object/Vault Lock）、**[[term:rpo-rto]]** に基づく復旧訓練、および **[[term:psirt]]**（`security.txt`・VEX・国内法定／契約上／CRA 報告手順）が稼働しているか。
 
 :::{tip} 運用設計演習 10.1：深夜 2 時の異常検知から復旧までの設計
@@ -262,3 +337,4 @@ test_cases:
 - OMG DMN / FEEL Specification（決定表の形式検証）
 - FIRST [PSIRT]{.index term="PSIRT" sort="psirt"} Services Framework v1.1・RFC 9116（`security.txt`）
 - EU Cyber Resilience Act（CRA: 24 時間 / 72 時間脆弱性報告要件）
+- CISA BOD 26-04（Prioritizing Security Updates Based on Risk）・CISA KEV Catalog・SSVC / FIRST EPSS

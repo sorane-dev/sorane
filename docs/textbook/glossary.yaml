@@ -390,3 +390,27 @@ blind-index:
   title: "ブラインドインデックス"
   description: "暗号化済みカラムに対する完全一致検索を可能にするため、秘密鍵付き HMAC 等で生成する決定的検索タグ。バージョン・鍵 ID 管理とデュアルルックアップで暗号アジリティーを確保する"
   href: "https://csrc.nist.gov/publications/detail/sp/800-57-part-1/rev-5/final"
+cvss:
+  title: "CVSS"
+  description: "Common Vulnerability Scoring System: 脆弱性の理論上の技術的深刻度を 0.0〜10.0 で表す共通評価指標。悪用実績や資産の外部露出は単独では反映されない"
+  href: "https://www.first.org/cvss/"
+kev:
+  title: "KEV"
+  description: "Known Exploited Vulnerabilities: 米 CISA が管理する、実際のサイバー攻撃で悪用が確認された脆弱性カタログ"
+  href: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+epss:
+  title: "EPSS"
+  description: "Exploit Prediction Scoring System: 今後 30 日以内に特定の CVE が現実の攻撃で悪用される確率を予測する FIRST のスコアリングモデル"
+  href: "https://www.first.org/epss/"
+ssvc:
+  title: "SSVC"
+  description: "Stakeholder-Specific Vulnerability Categorization: 悪用状況・自動化・技術的影響・事業影響の決定木で脆弱性対応の優先順位を決めるリスクベース手法"
+  href: "https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc"
+bod-26-04:
+  title: "CISA BOD 26-04"
+  description: "Binding Operational Directive 26-04 (Prioritizing Security Updates Based on Risk): 外部公開・KEV・攻撃自動化・技術的影響の 4 軸で 3 日＋フォレンジックトリアージ／14 日／60 日／次回更改へ振り分けるリスクベース指令"
+  href: "https://www.cisa.gov/news-events/directives"
+forensic-triage:
+  title: "フォレンジックトリアージ"
+  description: "外部公開かつ既知悪用の高リスク脆弱性に対し、パッチ適用と並行して対象特定・揮発性証拠保全・侵害有無の初動調査を行う手順"
+  href: "https://www.cisa.gov/news-events/directives"

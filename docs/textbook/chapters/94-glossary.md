@@ -1,6 +1,6 @@
 ---
 title: 付録 E 用語・攻撃手法クイックリファレンス
-description: 本書全体で登場する全 98 語の主要技術用語・攻撃手法・標準規格を 6 カテゴリ別に整理した巻末クイックリファレンス。PDF / EPUB 読者でも本文を読みながら即座に参照できる。
+description: 本書全体で登場する全 104 語の主要技術用語・攻撃手法・標準規格を 6 カテゴリ別に整理した巻末クイックリファレンス。PDF / EPUB 読者でも本文を読みながら即座に参照できる。
 lang: ja
 author: Sorane Security Architecture Working Group
 date: "2027-01-01"
@@ -10,7 +10,7 @@ status: published
 # 付録 E 用語・攻撃手法クイックリファレンス
 
 :::lead
-本付録は、本書全体で登場する主要技術用語・攻撃手法・標準規格（全 98 語）を **6 つのカテゴリ** に分けて整理した巻末クイックリファレンスです。HTML 版では本文中の用語リンクから参照できますが、PDF / EPUB で通読される場合や勉強会での辞書引きにも活用してください。
+本付録は、本書全体で登場する主要技術用語・攻撃手法・標準規格（全 104 語）を **6 つのカテゴリ** に分けて整理した巻末クイックリファレンスです。HTML 版では本文中の用語リンクから参照できますが、PDF / EPUB で通読される場合や勉強会での辞書引きにも活用してください。
 :::
 
 ## E.1 攻撃手法・脆弱性
@@ -122,9 +122,13 @@ status: published
 | --- | --- |
 | **A2A** | Agent2Agent Protocol: 異なる AI エージェント間で Agent Card や認証スキーマを介して安全にタスク連携するプロトコル |
 | **AI BOM** | ML-BOM: モデル・評価データセット・評価指標・既知制約を機械可読で記録する台帳 |
+| **CISA BOD 26-04** | Binding Operational Directive 26-04 (Prioritizing Security Updates Based on Risk): 外部公開・KEV・攻撃自動化・技術的影響の 4 軸で 3 日＋フォレンジックトリアージ／14 日／60 日／次回更改へ振り分けるリスクベース指令 |
+| **CVSS** | Common Vulnerability Scoring System: 脆弱性の理論上の技術的深刻度を 0.0〜10.0 で表す共通評価指標。悪用実績や資産の外部露出は単独では反映されない |
+| **EPSS** | Exploit Prediction Scoring System: 今後 30 日以内に特定の CVE が現実の攻撃で悪用される確率を予測する FIRST のスコアリングモデル |
 | **FEEL 決定表** | Friendly Enough Expression Language に基づく意思決定テーブル。ルールの重複・隙間・テストケース一致を機械的に形式検証できる |
 | **HITL** | Human-in-the-Loop: 本番リリース・権限昇格・重大判断など不可逆な操作の前に、フィッシング耐性認証を備えた人間承認を必須とする統制 |
 | **in-toto Provenance** | 誰が・どのコミットから・どのワークフローと依存関係を使って成果物を生成したかを暗号学的に署名・検証するための来歴フォーマット |
+| **KEV** | Known Exploited Vulnerabilities: 米 CISA が管理する、実際のサイバー攻撃で悪用が確認された脆弱性カタログ |
 | **Kill Switch** | 侵害や暴走を検知した瞬間に、特定テナント・ルート・API 鍵・エージェントを数秒で安全に遮断できるよう設計段階から仕込む緊急停止機構 |
 | **Kill-on-Anomaly** | エージェントの異常反復・規定外パス到達・未許可外部送信を検知した瞬間に、短命トークンと実行セッションを自動失効・遮断する統制 |
 | **MCP** | Model Context Protocol: AI エージェントが外部ツールやデータソースへ構造化スキーマ経由で安全にアクセスするための標準プロトコル |
@@ -134,9 +138,11 @@ status: published
 | **SBOM** | Software Bill of Materials: ソフトウェア構成部品の機械可読台帳 (CycloneDX 1.6 / SPDX) |
 | **Sigma** | SIEM 製品に依存せず YAML で振る舞い検知ルールを記述・Git 管理・テストできる汎用ログ検知フォーマット |
 | **SLSA** | Supply-chain Levels for Software Artifacts (v1.1): ビルド来歴と成果物完全性の基準 |
+| **SSVC** | Stakeholder-Specific Vulnerability Categorization: 悪用状況・自動化・技術的影響・事業影響の決定木で脆弱性対応の優先順位を決めるリスクベース手法 |
 | **VEX** | Vulnerability Exploitability eXchange: 脆弱性の実際の影響有無を機械可読で示す文書 |
 | **WORM** | Write Once, Read Many: 一度書き込んだ監査ログや証跡を保持期間中は管理者でも上書き・削除できない改ざん防止保存方式（Object Lock 等） |
 | **ZDR** | Zero Data Retention: 外部 AI API 等において送信データ・プロンプトを学習や長期保存に使わせない契約・技術統制 |
+| **フォレンジックトリアージ** | 外部公開かつ既知悪用の高リスク脆弱性に対し、パッチ適用と並行して対象特定・揮発性証拠保全・侵害有無の初動調査を行う手順 |
 | **不変バックアップ** | ランサムウェアや本番管理者侵害から隔離された別アカウント・別鍵・上書き削除禁止（WORM）の復旧用バックアップ |
 | **再現可能ビルド** | 同じソースコード・ロック済み依存・ビルド環境から誰がビルドしてもビット単位で同一の成果物（同一ハッシュ）が得られる性質 |
 | **隔離 Git ワークスペース基盤** | 短命トークンと自動失効を備えた隔離 Git フォーク実行環境（例: Google Cloud Secure Source Manager、Cloudflare Artifacts、一時 Git worktree） |
