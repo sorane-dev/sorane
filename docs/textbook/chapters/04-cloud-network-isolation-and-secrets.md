@@ -27,7 +27,7 @@ status: published
 
 ゼロトラスト・ネットワーク境界では、次の 3 つの考え方で被害の拡大（ラテラルムーブメント：横展開）を物理的に断ち切ります。
 
-```d2 alt="インターネットからのIngressをTLS終端とWAFとゲートウェイで受け、業務サブネット・内部DB/KMSサブネット・隔離パーササブネットをVPC分離とPrivate EndpointとmTLSで接続し、外向き通信はEgress許可リストプロキシ経由で許可された宛先とLLMのみに限定し、メタデータAPIや未知C2を遮断するクラウド境界構成図" caption="図 4.1 ゼロトラスト VPC・Private Endpoint・mTLS・Egress 制御の全体像"
+```d2 alt="インターネットからのIngressをTLS終端とWAFとゲートウェイで受け、業務サブネット・内部DB/KMSサブネット・隔離パーササブネットをVPC分離・Private Endpoint・TLS 1.3（DBやサービス間はmTLS）で接続し、外向き通信はEgress許可リストプロキシ経由で許可された宛先とLLMのみに限定し、メタデータAPIや未知C2を遮断するクラウド境界構成図" caption="図 4.1 ゼロトラスト VPC・Private Endpoint・mTLS・Egress 制御の全体像"
 direction: down
 
 inet: "インターネット\n利用者 / 攻撃者"
@@ -220,7 +220,7 @@ API キーや秘密鍵を誤って Git にコミットしてしまい、慌て�
 
 ## 4.7 事業者向け設計レビュー・受入チェックリスト
 
-- [ ] Ingress だけでなく **[[term:egress-control]]（既定拒否＋許可リスト）** が設計され、DB / KMS / Secret Manager への接続が **Private Endpoint** と **[[term:mtls]]** で保護され、メタデータ API（IMDSv1）が遮断されているか。
+- [ ] Ingress だけでなく **[[term:egress-control]]（既定拒否＋許可リスト）** が設計され、DB / KMS / Secret Manager への接続が **Private Endpoint（閉域接続）＋ TLS 1.3**（DB やサービス間通信では **[[term:mtls]]** または IAM 認証）で保護され、メタデータ API（IMDSv1）が遮断されているか。
 - [ ] **[[term:workload-identity]]（[[term:oidc]] / [[term:spiffe]]）** が使える基盤では長期の静的アクセスキーを廃止し、オンプレ・国産 IaaS・外部 API 等の制約で残る静的キーには最小権限・送信元制限・定期ローテーション・即時失効手順（補償統制）および組織レベルの IAM ガードレール（Permission Boundaries / SCP）が適用されているか。
 - [ ] 本番シークレットがコード・Git・共有 `.env` から排除されて **[[term:secret-manager]]** で管理され、ログ・エラー漏えいを防ぐ型ラッパーとゼロダウンタイムローテーション手順があるか。
 - [ ] 処理のリスクに応じて **Wasm / 硬化コンテナ / MicroVM / [[term:confidential-computing]]** が選定され、コンテナに非 root・読取専用 FS・Capabilities 破棄・ダイジェスト固定が適用されているか。
